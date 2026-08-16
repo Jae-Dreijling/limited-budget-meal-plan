@@ -165,7 +165,7 @@ function tallyHTML(count) {
 }
 
 // ---------- App state & rendering ----------
-let budget = 70;
+let budget = 45;
 let mealCount = 5;
 let plan = null; // null | "too-low" | result object
 
