@@ -8,6 +8,9 @@ function formatAmount(key, amt) {
   const u = ING[key].unit;
   return `${amt} ${plural(u, amt)}`;
 }
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 // Cost of a set of recipes: sums real quantity needed per ingredient,
 // then rounds UP to whole packs before pricing.
@@ -26,17 +29,39 @@ function planCost(recipes) {
   return { total, breakdown };
 }
 
-function cheapestFullCost() {
-  return Math.min(...RECIPES.map(r => planCost([r]).total));
+function cheapestFullCost(pool) {
+  return Math.min(...pool.map(r => planCost([r]).total));
 }
 
-function generatePlan(budget, mealCount) {
-  const pool = [...RECIPES];
+function buildPlanResult(selected, budgetAmount, requested) {
+  const current = planCost(selected);
+  const ledger = Object.entries(current.breakdown)
+    .map(([key, v]) => ({
+      key,
+      name: ING[key].name,
+      packLabel: ING[key].packLabel,
+      amount: v.amount,
+      packs: v.packs,
+      cost: v.cost,
+      meals: selected.filter(r => r.use.some(u => u[0] === key)).length,
+    }))
+    .sort((a, b) => b.meals - a.meals || a.name.localeCompare(b.name));
+
+  return {
+    selected,
+    spent: current.total,
+    remaining: budgetAmount - current.total,
+    ledger,
+    requested,
+  };
+}
+
+function generatePlan(budgetAmount, mealCount, pool) {
   const selected = [];
   let current = planCost([]);
 
   while (selected.length < mealCount) {
-    const remaining = budget - current.total;
+    const remaining = budgetAmount - current.total;
     const candidates = pool
       .filter(r => !selected.includes(r))
       .map(r => {
@@ -56,25 +81,7 @@ function generatePlan(budget, mealCount) {
     current = pick.trial;
   }
 
-  const ledger = Object.entries(current.breakdown)
-    .map(([key, v]) => ({
-      key,
-      name: ING[key].name,
-      packLabel: ING[key].packLabel,
-      amount: v.amount,
-      packs: v.packs,
-      cost: v.cost,
-      meals: selected.filter(r => r.use.some(u => u[0] === key)).length,
-    }))
-    .sort((a, b) => b.meals - a.meals || a.name.localeCompare(b.name));
-
-  return {
-    selected,
-    spent: current.total,
-    remaining: budget - current.total,
-    ledger,
-    requested: mealCount,
-  };
+  return buildPlanResult(selected, budgetAmount, mealCount);
 }
 
 function tallyHTML(count) {
@@ -93,10 +100,51 @@ function tallyHTML(count) {
   }).join("")}</div>`;
 }
 
+// ---------- Tag filtering ----------
+const ALL_TAGS = [...new Set(RECIPES.flatMap(r => r.tags || []))].sort();
+let activeTags = new Set();
+
+function matchingRecipes() {
+  if (activeTags.size === 0) return RECIPES;
+  return RECIPES.filter(r => r.tags && [...activeTags].every(t => r.tags.includes(t)));
+}
+
+// ---------- Saved menus (localStorage) ----------
+const SAVED_MENUS_KEY = "pantryLedgerSavedMenus";
+
+function loadSavedMenus() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+function persistSavedMenus(menus) {
+  try {
+    localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(menus));
+  } catch {}
+}
+function saveMenu(name, result) {
+  const menus = loadSavedMenus();
+  menus.unshift({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name,
+    recipeIds: result.selected.map(r => r.id),
+    budget,
+    mealCount: result.requested,
+    spent: result.spent,
+    savedAt: Date.now(),
+  });
+  persistSavedMenus(menus);
+}
+function deleteMenu(id) {
+  persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
+}
+
 // ---------- App state & rendering ----------
 let budget = 45;
 let mealCount = 5;
-let plan = null; // null | "too-low" | result object
+let plan = null; // null | "too-low" | "no-recipes" | result object
 
 const budgetInput = document.getElementById("budgetInput");
 const mealCountInput = document.getElementById("mealCountInput");
@@ -104,6 +152,9 @@ const budgetValue = document.getElementById("budgetValue");
 const mealCountValue = document.getElementById("mealCountValue");
 const generateBtn = document.getElementById("generateBtn");
 const resultsEl = document.getElementById("results");
+const tagFiltersEl = document.getElementById("tagFilters");
+const tagMatchCountEl = document.getElementById("tagMatchCount");
+const savedMenusEl = document.getElementById("savedMenus");
 
 budgetInput.addEventListener("input", (e) => {
   budget = Number(e.target.value);
@@ -114,9 +165,34 @@ mealCountInput.addEventListener("input", (e) => {
   mealCountValue.textContent = mealCount;
 });
 generateBtn.addEventListener("click", () => {
-  const minCost = cheapestFullCost();
-  plan = budget < minCost ? "too-low" : generatePlan(budget, mealCount);
+  const pool = matchingRecipes();
+  if (pool.length === 0) {
+    plan = "no-recipes";
+  } else {
+    const minCost = cheapestFullCost(pool);
+    plan = budget < minCost ? "too-low" : generatePlan(budget, mealCount, pool);
+  }
   render();
+});
+
+function renderTagFilters() {
+  tagFiltersEl.innerHTML = ALL_TAGS.map(tag =>
+    `<button type="button" class="pl-tag${activeTags.has(tag) ? " active" : ""}" data-tag="${tag}">${tag}</button>`
+  ).join("");
+}
+function updateTagCount() {
+  const n = matchingRecipes().length;
+  tagMatchCountEl.textContent = activeTags.size === 0
+    ? `${n} recipes total`
+    : `${n} recipe${n === 1 ? "" : "s"} match`;
+}
+tagFiltersEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pl-tag");
+  if (!btn) return;
+  const tag = btn.dataset.tag;
+  if (activeTags.has(tag)) activeTags.delete(tag); else activeTags.add(tag);
+  renderTagFilters();
+  updateTagCount();
 });
 
 function render() {
@@ -124,8 +200,12 @@ function render() {
     resultsEl.innerHTML = `<div class="pl-empty">Nothing planned yet — pick your numbers above and generate a ledger.</div>`;
     return;
   }
+  if (plan === "no-recipes") {
+    resultsEl.innerHTML = `<div class="pl-warn">No recipes match the selected tags. Try removing one.</div>`;
+    return;
+  }
   if (plan === "too-low") {
-    const minCost = cheapestFullCost();
+    const minCost = cheapestFullCost(matchingRecipes());
     resultsEl.innerHTML = `<div class="pl-warn">Even the cheapest dinner here runs about ${eur(minCost)}. Bump the budget up a bit and try again.</div>`;
     return;
   }
@@ -171,10 +251,79 @@ function render() {
       <div><span class="label">Left over</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
     </div>
     <p class="pl-note">Costs are the sum of every ingredient's total need across the week, rounded up to full packs — needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
+    <div class="pl-save-row">
+      <input type="text" id="menuNameInput" class="pl-save-input" placeholder="Name this menu…" maxlength="40" />
+      <button type="button" class="pl-save-btn" id="saveMenuBtn">Save menu</button>
+    </div>
   `;
+
+  document.getElementById("saveMenuBtn").addEventListener("click", () => {
+    const nameInput = document.getElementById("menuNameInput");
+    const name = nameInput.value.trim() || `Menu – ${new Date().toLocaleDateString()}`;
+    saveMenu(name, result);
+    nameInput.value = "";
+    renderSavedMenus();
+  });
 }
 
+function renderSavedMenus() {
+  const menus = loadSavedMenus();
+  if (menus.length === 0) {
+    savedMenusEl.innerHTML = `<div class="pl-empty">No saved menus yet — generate a plan and save it to keep it here.</div>`;
+    return;
+  }
+  savedMenusEl.innerHTML = menus.map(m => {
+    const names = m.recipeIds.map(id => RECIPES.find(r => r.id === id)?.name).filter(Boolean);
+    return `
+      <div class="pl-saved-card">
+        <div class="pl-saved-card-head">
+          <span class="pl-saved-name">${escapeHtml(m.name)}</span>
+          <span class="pl-saved-date">${new Date(m.savedAt).toLocaleDateString()}</span>
+        </div>
+        <div class="pl-saved-meta">${names.length} dinner${names.length === 1 ? "" : "s"} · ${eur(m.spent)} spent of ${eur(m.budget)} budget</div>
+        <div class="pl-saved-meals">${names.join(", ")}</div>
+        <div class="pl-saved-actions">
+          <button type="button" class="pl-saved-load" data-action="load" data-id="${m.id}">Load</button>
+          <button type="button" class="pl-saved-delete" data-action="delete" data-id="${m.id}">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+savedMenusEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const id = btn.dataset.id;
+
+  if (btn.dataset.action === "delete") {
+    deleteMenu(id);
+    renderSavedMenus();
+    return;
+  }
+
+  if (btn.dataset.action === "load") {
+    const menu = loadSavedMenus().find(m => m.id === id);
+    if (!menu) return;
+    const recipes = menu.recipeIds.map(rid => RECIPES.find(r => r.id === rid)).filter(Boolean);
+
+    budget = menu.budget;
+    budgetInput.value = budget;
+    budgetValue.textContent = eur(budget);
+    mealCount = menu.mealCount;
+    mealCountInput.value = mealCount;
+    mealCountValue.textContent = mealCount;
+
+    plan = buildPlanResult(recipes, budget, mealCount);
+    render();
+    resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+});
+
+renderTagFilters();
+updateTagCount();
 render();
+renderSavedMenus();
 
 // ---------- PWA service worker registration ----------
 if ("serviceWorker" in navigator) {
