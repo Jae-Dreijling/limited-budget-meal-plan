@@ -174,51 +174,51 @@ const ING = {
   dumplingwrappers:   { name: "dumpling wrappers",                unit: "wrapper",  packSize: 30,  packLabel: "300 g pack (~30)",       price: 2.69 },
 
   // ---- Japanese ----
-  misopaste:          { name: "miso paste",                       unit: "tbsp",     packSize: 15,  packLabel: "250 g tub (~15 tbsp)",   price: 3.49 },
-  mirin:              { name: "mirin",                            unit: "tbsp",     packSize: 33,  packLabel: "500 ml bottle (~33 tbsp)",price: 2.99 },
-  ricevinegar:        { name: "rice vinegar",                     unit: "tbsp",     packSize: 33,  packLabel: "500 ml bottle (~33 tbsp)",price: 1.99 },
-  panko:              { name: "panko breadcrumbs",                unit: "g",        packSize: 200, packLabel: "200 g bag",              price: 1.69 },
+  misopaste:          { name: "miso paste",                       unit: "tbsp",     packSize: 13,  packLabel: "200 g tub (~13 tbsp)",   price: 3.99 },
+  mirin:              { name: "mirin",                            unit: "tbsp",     packSize: 10,  packLabel: "150 ml bottle (~10 tbsp)",price: 3.69 },
+  ricevinegar:        { name: "rice vinegar",                     unit: "tbsp",     packSize: 10,  packLabel: "150 ml bottle (~10 tbsp)",price: 2.49 },
+  panko:              { name: "panko breadcrumbs",                unit: "g",        packSize: 200, packLabel: "200 g bag",              price: 2.99 },
   dashigranules:      { name: "dashi stock granules",             unit: "tsp",      packSize: 25,  packLabel: "50 g jar (~25 tsp)",     price: 2.49 },
-  teriyakisauce:      { name: "teriyaki sauce",                   unit: "tbsp",     packSize: 20,  packLabel: "300 ml bottle (~20 tbsp)",price: 2.29 },
-  nori:               { name: "nori seaweed sheets",              unit: "sheet",    packSize: 10,  packLabel: "10-sheet pack",          price: 2.49 },
+  teriyakisauce:      { name: "teriyaki sauce",                   unit: "tbsp",     packSize: 15,  packLabel: "225 g bottle (~15 tbsp)",price: 2.49 },
+  nori:               { name: "nori seaweed sheets",              unit: "sheet",    packSize: 10,  packLabel: "14 g pack (~10 sheets)", price: 2.29 },
 
   // ---- Korean ----
-  gochujang:          { name: "gochujang paste",                  unit: "tbsp",     packSize: 20,  packLabel: "300 g tub (~20 tbsp)",   price: 3.49 },
+  gochujang:          { name: "gochujang paste",                  unit: "tbsp",     packSize: 17,  packLabel: "250 g tub (~17 tbsp)",   price: 2.69 },
   gochugaru:          { name: "gochugaru (Korean chili flakes)",  unit: "tbsp",     packSize: 20,  packLabel: "100 g bag (~20 tbsp)",   price: 2.99 },
-  sesameseeds:        { name: "sesame seeds",                     unit: "tbsp",     packSize: 20,  packLabel: "100 g bag (~20 tbsp)",   price: 1.49 },
-  kimchi:             { name: "kimchi",                           unit: "g",        packSize: 400, packLabel: "400 g jar",              price: 3.29 },
+  sesameseeds:        { name: "sesame seeds",                     unit: "tbsp",     packSize: 13,  packLabel: "100 g bag (~13 tbsp)",   price: 2.99 },
+  kimchi:             { name: "kimchi",                           unit: "g",        packSize: 300, packLabel: "300 g jar",              price: 3.00 },
 
   // ---- Indonesian ----
-  tempeh:             { name: "tempeh",                           unit: "g",        packSize: 200, packLabel: "200 g pack",             price: 2.19 },
-  sambaloelek:        { name: "sambal oelek",                     unit: "tsp",      packSize: 40,  packLabel: "200 g jar (~40 tsp)",    price: 1.99 },
+  tempeh:             { name: "tempeh",                           unit: "g",        packSize: 250, packLabel: "250 g pack",             price: 1.49 },
+  sambaloelek:        { name: "sambal oelek",                     unit: "tsp",      packSize: 40,  packLabel: "200 g jar (~40 tsp)",    price: 0.99 },
 
   // ---- Mexican ----
-  tacoseasoning:      { name: "taco seasoning mix",               unit: "sachet",   packSize: 1,   packLabel: "per sachet",             price: 0.89 },
-  enchiladasauce:     { name: "enchilada sauce",                  unit: "g",        packSize: 400, packLabel: "400 g jar",              price: 2.29 },
-  jalapenos:          { name: "jalapeños",                        unit: "g",        packSize: 200, packLabel: "200 g jar",              price: 1.79 },
-  sourcream:          { name: "sour cream",                       unit: "g",        packSize: 200, packLabel: "200 g tub",              price: 1.19 },
-  avocado:            { name: "avocado",                          unit: "avocado",  packSize: 2,   packLabel: "2-pack",                 price: 2.29 },
-  refriedbeans:       { name: "refried beans",                    unit: "can",      packSize: 1,   packLabel: "430 g can",              price: 1.29 },
+  tacoseasoning:      { name: "taco seasoning mix",               unit: "sachet",   packSize: 1,   packLabel: "per sachet",             price: 0.75 },
+  enchiladasauce:     { name: "enchilada sauce",                  unit: "g",        packSize: 420, packLabel: "420 g bottle",           price: 3.29 },
+  jalapenos:          { name: "jalapeños",                        unit: "g",        packSize: 290, packLabel: "290 g jar",              price: 2.29 },
+  sourcream:          { name: "sour cream",                       unit: "g",        packSize: 125, packLabel: "125 g tub",              price: 0.85 },
+  avocado:            { name: "avocado",                          unit: "avocado",  packSize: 2,   packLabel: "2-pack",                 price: 2.99 },
+  refriedbeans:       { name: "refried beans",                    unit: "can",      packSize: 1,   packLabel: "450 g can",              price: 2.29 },
 
   // ---- American ----
-  bbqsauce:           { name: "BBQ sauce",                        unit: "tbsp",     packSize: 20,  packLabel: "300 ml bottle (~20 tbsp)",price: 2.29 },
-  breadcrumbs:        { name: "breadcrumbs",                      unit: "g",        packSize: 400, packLabel: "400 g bag",              price: 1.19 },
-  bacon:              { name: "bacon strips",                     unit: "g",        packSize: 150, packLabel: "150 g pack",             price: 2.19 },
-  burgerbuns:         { name: "burger buns",                      unit: "bun",      packSize: 4,   packLabel: "4-pack",                 price: 1.79 },
+  bbqsauce:           { name: "BBQ sauce",                        unit: "tbsp",     packSize: 20,  packLabel: "300 ml bottle (~20 tbsp)",price: 1.19 },
+  breadcrumbs:        { name: "breadcrumbs",                      unit: "g",        packSize: 400, packLabel: "400 g bag",              price: 0.79 },
+  bacon:              { name: "bacon strips",                     unit: "g",        packSize: 250, packLabel: "250 g pack",             price: 4.59 },
+  burgerbuns:         { name: "burger buns",                      unit: "bun",      packSize: 4,   packLabel: "4-pack",                 price: 1.99 },
 
   // ---- Moroccan ----
-  couscous:           { name: "couscous",                         unit: "g",        packSize: 500, packLabel: "500 g",                  price: 1.49 },
-  raselhanout:        { name: "ras el hanout spice mix",          unit: "tsp",      packSize: 25,  packLabel: "45 g jar (~25 tsp)",     price: 2.29 },
-  driedapricots:      { name: "dried apricots",                   unit: "g",        packSize: 200, packLabel: "200 g bag",              price: 1.99 },
-  harissa:            { name: "harissa paste",                    unit: "tsp",      packSize: 25,  packLabel: "125 g jar (~25 tsp)",    price: 2.29 },
+  couscous:           { name: "couscous",                         unit: "g",        packSize: 400, packLabel: "400 g",                  price: 1.39 },
+  raselhanout:        { name: "ras el hanout spice mix",          unit: "tsp",      packSize: 20,  packLabel: "30 g jar (~20 tsp)",     price: 1.99 },
+  driedapricots:      { name: "dried apricots",                   unit: "g",        packSize: 250, packLabel: "250 g bag",              price: 2.49 },
+  harissa:            { name: "harissa paste",                    unit: "tsp",      packSize: 29,  packLabel: "145 g jar (~29 tsp)",    price: 2.25 },
 
   // ---- German ----
-  bratwurst:          { name: "bratwurst sausages",               unit: "sausage",  packSize: 4,   packLabel: "4-pack",                 price: 3.29 },
-  sauerkraut:         { name: "sauerkraut",                       unit: "g",        packSize: 500, packLabel: "500 g jar",              price: 1.69 },
+  bratwurst:          { name: "bratwurst sausages",               unit: "sausage",  packSize: 4,   packLabel: "4-pack",                 price: 3.19 },
+  sauerkraut:         { name: "sauerkraut",                       unit: "g",        packSize: 500, packLabel: "500 g jar",              price: 1.79 },
 
   // ---- British ----
-  codfillet:          { name: "cod fillet",                       unit: "g",        packSize: 300, packLabel: "~300 g (2 fillets)",     price: 5.49 },
-  lambmince:          { name: "lamb mince",                       unit: "g",        packSize: 400, packLabel: "400 g pack",             price: 5.99 },
+  codfillet:          { name: "cod fillet",                       unit: "g",        packSize: 300, packLabel: "~300 g (2 fillets)",     price: 15.98 },
+  lambmince:          { name: "lamb mince",                       unit: "g",        packSize: 400, packLabel: "400 g pack",             price: 6.39 },
 
   // ---- Greek ----
   feta:               { name: "feta cheese",                      unit: "g",        packSize: 200, packLabel: "200 g block",            price: 2.49 },
