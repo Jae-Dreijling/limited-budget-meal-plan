@@ -217,28 +217,28 @@ const ING = {
   sauerkraut:         { name: "sauerkraut",                       unit: "g",        packSize: 500, packLabel: "500 g jar",              price: 1.79 },
 
   // ---- British ----
-  codfillet:          { name: "cod fillet",                       unit: "g",        packSize: 300, packLabel: "~300 g (2 fillets)",     price: 15.98 },
+  codfillet:          { name: "cod fillet",                       unit: "g",        packSize: 300, packLabel: "~300 g (2 fillets)",     price: 10.99 },
   lambmince:          { name: "lamb mince",                       unit: "g",        packSize: 400, packLabel: "400 g pack",             price: 6.39 },
 
   // ---- Greek ----
-  feta:               { name: "feta cheese",                      unit: "g",        packSize: 200, packLabel: "200 g block",            price: 2.49 },
-  olives:             { name: "kalamata olives",                  unit: "g",        packSize: 200, packLabel: "200 g jar",              price: 2.29 },
-  pita:               { name: "pita bread",                       unit: "piece",    packSize: 4,   packLabel: "4-pack",                 price: 1.49 },
-  oregano:            { name: "dried oregano",                    unit: "tsp",      packSize: 30,  packLabel: "20 g jar (~30 tsp)",     price: 1.49 },
+  feta:               { name: "feta cheese",                      unit: "g",        packSize: 200, packLabel: "200 g block",            price: 2.09 },
+  olives:             { name: "kalamata olives",                  unit: "g",        packSize: 195, packLabel: "195 g jar",              price: 3.00 },
+  pita:               { name: "pita bread",                       unit: "piece",    packSize: 4,   packLabel: "4-pack",                 price: 1.99 },
+  oregano:            { name: "dried oregano",                    unit: "tsp",      packSize: 5,   packLabel: "8 g jar (~5 tsp)",       price: 1.49 },
 
   // ---- Spanish ----
-  chorizo:            { name: "chorizo sausage",                  unit: "g",        packSize: 225, packLabel: "225 g",                  price: 2.99 },
-  saffron:            { name: "saffron threads",                  unit: "pinch",    packSize: 20,  packLabel: "0.5 g tube (~20 pinches)",price: 4.49 },
-  mussels:            { name: "mussels",                          unit: "g",        packSize: 1000,packLabel: "1 kg net (frozen)",      price: 4.49 },
-  prawns:             { name: "peeled prawns",                    unit: "g",        packSize: 200, packLabel: "200 g bag (frozen)",     price: 4.29 },
+  chorizo:            { name: "chorizo sausage",                  unit: "g",        packSize: 250, packLabel: "250 g",                  price: 2.99 },
+  saffron:            { name: "saffron threads",                  unit: "pinch",    packSize: 20,  packLabel: "0.5 g tube (~20 pinches)",price: 5.49 },
+  mussels:            { name: "mussels",                          unit: "g",        packSize: 1000,packLabel: "1 kg net (fresh)",       price: 4.99 },
+  prawns:             { name: "peeled prawns",                    unit: "g",        packSize: 200, packLabel: "200 g bag (frozen)",     price: 5.19 },
 
   // ---- French ----
-  redwine:            { name: "red wine (cooking)",                unit: "ml",       packSize: 750, packLabel: "750 ml bottle",          price: 4.99 },
-  baconlardons:       { name: "bacon lardons",                     unit: "g",        packSize: 150, packLabel: "150 g pack",             price: 2.29 },
-  ham:                { name: "cooked ham",                        unit: "g",        packSize: 150, packLabel: "150 g pack",             price: 2.29 },
+  redwine:            { name: "red wine (cooking)",                unit: "ml",       packSize: 750, packLabel: "750 ml bottle",          price: 4.29 },
+  baconlardons:       { name: "bacon lardons",                     unit: "g",        packSize: 250, packLabel: "250 g pack",             price: 4.59 },
+  ham:                { name: "cooked ham",                        unit: "g",        packSize: 150, packLabel: "150 g pack",             price: 2.39 },
 
   // ---- Pantry basics still missing ----
-  milk:                { name: "milk",                             unit: "ml",       packSize: 1000,packLabel: "1 L",                     price: 1.09 },
+  milk:                { name: "milk",                             unit: "ml",       packSize: 1000,packLabel: "1 L",                     price: 1.19 },
 };
 
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
