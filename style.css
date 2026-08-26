@@ -70,6 +70,7 @@ body {
 .pl-badge { font-size:10px; text-transform:uppercase; letter-spacing:0.07em; padding:3px 8px; border-radius:20px; }
 .pl-badge.quick { background: rgba(143,174,139,0.18); color: var(--sage); }
 .pl-badge.moderate { background: rgba(216,169,59,0.18); color: var(--mustard); }
+.pl-badge.involved { background: rgba(193,91,65,0.18); color: var(--rust); }
 .pl-ing { font-size:13px; color: var(--chalk-dim); line-height:1.6; }
 .pl-ing b { color: var(--chalk); font-weight:500; }
 
