@@ -103,10 +103,40 @@ function tallyHTML(count) {
 // ---------- Tag filtering ----------
 const ALL_TAGS = [...new Set(RECIPES.flatMap(r => r.tags || []))].sort();
 let activeTags = new Set();
+let favoritesOnly = false;
 
 function matchingRecipes() {
-  if (activeTags.size === 0) return RECIPES;
-  return RECIPES.filter(r => r.tags && [...activeTags].every(t => r.tags.includes(t)));
+  let pool = RECIPES;
+  if (favoritesOnly) {
+    const favs = loadFavorites();
+    pool = pool.filter(r => favs.includes(r.id));
+  }
+  if (activeTags.size > 0) {
+    pool = pool.filter(r => r.tags && [...activeTags].every(t => r.tags.includes(t)));
+  }
+  return pool;
+}
+
+// ---------- Favorites (localStorage) ----------
+const FAVORITES_KEY = "pantryLedgerFavorites";
+
+function loadFavorites() {
+  try {
+    return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+function persistFavorites(favs) {
+  try {
+    localStorage.setItem(FAVORITES_KEY, JSON.stringify(favs));
+  } catch {}
+}
+function toggleFavorite(id) {
+  const favs = loadFavorites();
+  const idx = favs.indexOf(id);
+  if (idx === -1) favs.push(id); else favs.splice(idx, 1);
+  persistFavorites(favs);
 }
 
 // ---------- Saved menus (localStorage) ----------
@@ -155,6 +185,11 @@ const resultsEl = document.getElementById("results");
 const tagFiltersEl = document.getElementById("tagFilters");
 const tagMatchCountEl = document.getElementById("tagMatchCount");
 const savedMenusEl = document.getElementById("savedMenus");
+const recipeModalBackdrop = document.getElementById("recipeModalBackdrop");
+const recipeModalClose = document.getElementById("recipeModalClose");
+const recipeModalContent = document.getElementById("recipeModalContent");
+
+const REPORT_EMAIL = "info@kaeljourney.com";
 
 budgetInput.addEventListener("input", (e) => {
   budget = Number(e.target.value);
@@ -176,13 +211,15 @@ generateBtn.addEventListener("click", () => {
 });
 
 function renderTagFilters() {
-  tagFiltersEl.innerHTML = ALL_TAGS.map(tag =>
+  const favBtn = `<button type="button" id="favoritesToggle" class="pl-tag pl-tag-fav${favoritesOnly ? " active" : ""}" data-tag="__favorites__">★ Favorites</button>`;
+  const tagBtns = ALL_TAGS.map(tag =>
     `<button type="button" class="pl-tag${activeTags.has(tag) ? " active" : ""}" data-tag="${tag}">${tag}</button>`
   ).join("");
+  tagFiltersEl.innerHTML = favBtn + tagBtns;
 }
 function updateTagCount() {
   const n = matchingRecipes().length;
-  tagMatchCountEl.textContent = activeTags.size === 0
+  tagMatchCountEl.textContent = (activeTags.size === 0 && !favoritesOnly)
     ? `${n} recipes total`
     : `${n} recipe${n === 1 ? "" : "s"} match`;
 }
@@ -190,7 +227,13 @@ tagFiltersEl.addEventListener("click", (e) => {
   const btn = e.target.closest(".pl-tag");
   if (!btn) return;
   const tag = btn.dataset.tag;
-  if (activeTags.has(tag)) activeTags.delete(tag); else activeTags.add(tag);
+  if (tag === "__favorites__") {
+    favoritesOnly = !favoritesOnly;
+  } else if (activeTags.has(tag)) {
+    activeTags.delete(tag);
+  } else {
+    activeTags.add(tag);
+  }
   renderTagFilters();
   updateTagCount();
 });
@@ -213,7 +256,7 @@ function render() {
   const result = plan;
 
   const mealsHTML = result.selected.map(r => `
-    <div class="pl-card">
+    <div class="pl-card" data-recipe-id="${r.id}">
       <div class="pl-card-name">${r.name}</div>
       <div class="pl-badges"><span class="pl-badge ${r.effort}">${r.effort} · ${r.time}</span></div>
       <div class="pl-ing">${r.use.map(([k, amt]) =>
@@ -263,6 +306,85 @@ function render() {
     saveMenu(name, result);
     nameInput.value = "";
     renderSavedMenus();
+  });
+}
+
+// ---------- Recipe detail modal ----------
+resultsEl.addEventListener("click", (e) => {
+  const card = e.target.closest(".pl-card");
+  if (!card) return;
+  const recipe = RECIPES.find(r => r.id === card.dataset.recipeId);
+  if (recipe) openRecipeModal(recipe);
+});
+
+function openRecipeModal(recipe) {
+  renderRecipeModal(recipe);
+  recipeModalBackdrop.classList.add("open");
+}
+function closeRecipeModal() {
+  recipeModalBackdrop.classList.remove("open");
+}
+recipeModalClose.addEventListener("click", closeRecipeModal);
+recipeModalBackdrop.addEventListener("click", (e) => {
+  if (e.target === recipeModalBackdrop) closeRecipeModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && recipeModalBackdrop.classList.contains("open")) closeRecipeModal();
+});
+
+function renderRecipeModal(recipe) {
+  const isFav = loadFavorites().includes(recipe.id);
+  const standaloneCost = planCost([recipe]).total;
+  const ingredientsHTML = recipe.use.map(([k, amt]) =>
+    `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}</li>`
+  ).join("");
+  const tagsHTML = recipe.tags.map(t => `<span class="pl-modal-tag">${t}</span>`).join("");
+  const stepsHTML = recipe.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("");
+
+  recipeModalContent.innerHTML = `
+    <div class="pl-modal-head">
+      <h2 class="pl-modal-name">${escapeHtml(recipe.name)}</h2>
+      <button type="button" class="pl-modal-fav${isFav ? " active" : ""}" id="modalFavBtn" title="${isFav ? "Remove from favorites" : "Add to favorites"}">${isFav ? "★" : "☆"}</button>
+    </div>
+    <div class="pl-modal-badges">
+      <span class="pl-badge ${recipe.effort}">${recipe.effort} · ${recipe.time}</span>
+      ${recipe.mealPrep ? `<span class="pl-mealprep-badge">Meal-preppable</span>` : ""}
+    </div>
+    <div class="pl-modal-meta">${eur(standaloneCost)} if made on its own · ${recipe.calories} kcal per serving</div>
+    <div class="pl-modal-tags">${tagsHTML}</div>
+
+    <p class="pl-modal-section-title">Ingredients</p>
+    <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
+
+    <p class="pl-modal-section-title">Method</p>
+    <ol class="pl-modal-steps">${stepsHTML}</ol>
+
+    <div class="pl-modal-actions">
+      <button type="button" class="pl-modal-report-btn" id="modalReportBtn">Report an issue with this recipe</button>
+    </div>
+    <div class="pl-report-panel" id="reportPanel">
+      <p class="pl-report-note">This opens your email app with a message to ${REPORT_EMAIL} pre-filled — Pantry Ledger is a static site with no server, so nothing is sent automatically until you hit send there.</p>
+      <textarea id="reportText" placeholder="What's wrong with this recipe?" maxlength="1000"></textarea>
+      <button type="button" class="pl-report-send" id="reportSendBtn">Open email to send</button>
+    </div>
+  `;
+
+  document.getElementById("modalFavBtn").addEventListener("click", () => {
+    toggleFavorite(recipe.id);
+    renderRecipeModal(recipe);
+    renderTagFilters();
+    updateTagCount();
+  });
+
+  document.getElementById("modalReportBtn").addEventListener("click", () => {
+    document.getElementById("reportPanel").classList.toggle("open");
+  });
+
+  document.getElementById("reportSendBtn").addEventListener("click", () => {
+    const text = document.getElementById("reportText").value.trim();
+    const subject = encodeURIComponent(`Pantry Ledger recipe report: ${recipe.name}`);
+    const body = encodeURIComponent(`Recipe: ${recipe.name} (${recipe.id})\n\n${text}`);
+    window.location.href = `mailto:${REPORT_EMAIL}?subject=${subject}&body=${body}`;
   });
 }
 
