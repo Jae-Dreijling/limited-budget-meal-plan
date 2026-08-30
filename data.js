@@ -239,6 +239,60 @@ const ING = {
 
   // ---- Pantry basics still missing ----
   milk:                { name: "milk",                             unit: "ml",       packSize: 1000,packLabel: "1 L",                     price: 1.19 },
+
+  // ---- Added for ramen / five-spice beef ----
+  corncob:             { name: "corn on the cob",                   unit: "cob",      packSize: 2,   packLabel: "2-pack",                 price: 2.89 },
+  driedramen:          { name: "dried ramen noodles",               unit: "g",        packSize: 300, packLabel: "300 g",                  price: 2.49 },
+  peanutoil:           { name: "peanut oil",                        unit: "tsp",      packSize: 100, packLabel: "500 ml bottle (~100 tsp)",price: 2.20 },
+  stewingbeef:         { name: "beef shank/stewing beef",           unit: "g",        packSize: 500, packLabel: "500 g",                  price: 4.99 },
+  darksoysauce:        { name: "dark soy sauce",                    unit: "tbsp",     packSize: 8,   packLabel: "150 g bottle (~8 tbsp)", price: 1.99 },
+  rockcandysugar:      { name: "yellow rock candy sugar",           unit: "g",        packSize: 500, packLabel: "500 g bag",              price: 1.79 }, // estimate — no clean AH.nl listing found
+
+  // ---- Added for the "national home dishes" batch ----
+  carrot:              { name: "carrots",                           unit: "g",        packSize: 1000,packLabel: "1 kg",                   price: 1.39 },
+  eggplant:            { name: "eggplant",                          unit: "eggplant", packSize: 1,   packLabel: "per piece",              price: 0.99 },
+  sweetpotato:         { name: "sweet potato",                      unit: "g",        packSize: 1000,packLabel: "1 kg",                   price: 3.38 },
+  mustard:             { name: "mustard",                           unit: "tbsp",     packSize: 22,  packLabel: "335 g jar (~22 tbsp)",   price: 1.59 },
+  worcestershiresauce: { name: "Worcestershire sauce",              unit: "tbsp",     packSize: 10,  packLabel: "150 ml bottle (~10 tbsp)",price: 2.29 },
+  capers:              { name: "capers",                            unit: "g",        packSize: 100, packLabel: "100 g jar",              price: 0.49 },
+  peanutbutter:        { name: "peanut butter",                     unit: "tbsp",     packSize: 40,  packLabel: "600 g jar (~40 tbsp)",   price: 3.99 },
+  kidneybeans:         { name: "kidney beans",                      unit: "can",      packSize: 1,   packLabel: "360 g can",              price: 1.29 },
+  pumpkin:             { name: "pumpkin",                           unit: "g",        packSize: 450, packLabel: "450 g bag (frozen chunks)",price: 1.79 },
+  cornmeal:            { name: "cornmeal",                          unit: "g",        packSize: 1000,packLabel: "1 kg",                   price: 1.95 },
+  palmoil:             { name: "red palm oil",                      unit: "tbsp",     packSize: 22,  packLabel: "325 ml bottle (~22 tbsp)",price: 9.95 },
+  okra:                { name: "okra",                              unit: "g",        packSize: 250, packLabel: "250 g bag (frozen)",     price: 2.49 }, // estimate — no clean AH.nl listing found
+  lambleg:             { name: "lamb leg joint",                    unit: "g",        packSize: 1000,packLabel: "~1 kg joint",             price: 14.99 }, // estimate — priced relative to lamb mince
+  attieke:             { name: "attiéké (cassava couscous)",        unit: "g",        packSize: 500, packLabel: "500 g bag (toko)",        price: 2.50 },
+  beefsteak:           { name: "beef steak",                        unit: "steak",    packSize: 2,   packLabel: "2-pack (~275 g)",         price: 7.16 },
+  veal:                { name: "veal schnitzel",                    unit: "g",        packSize: 260, packLabel: "260 g",                  price: 6.69 },
+  raisins:             { name: "raisins",                           unit: "g",        packSize: 250, packLabel: "250 g bag",              price: 1.99 },
+  walnuts:             { name: "walnuts",                           unit: "g",        packSize: 150, packLabel: "150 g bag",              price: 2.29 },
+  pigeonpeas:          { name: "pigeon peas",                       unit: "can",      packSize: 1,   packLabel: "425 g can (toko)",        price: 1.88 },
+  driedlime:           { name: "dried black lime (loomi)",          unit: "piece",    packSize: 8,   packLabel: "50 g bag (~8 dried limes, toko)", price: 4.99 }, // estimate
+  baharat:             { name: "baharat spice mix",                 unit: "tsp",      packSize: 20,  packLabel: "35 g jar (toko)",         price: 2.49 }, // estimate
+  milletflour:         { name: "millet/sorghum flour",              unit: "g",        packSize: 500, packLabel: "500 g bag (toko)",        price: 3.90 },
+  sweetcorn:           { name: "sweetcorn kernels",                 unit: "can",      packSize: 1,   packLabel: "340 g can",              price: 1.42 },
+  vineleaves:          { name: "vine leaves in brine",              unit: "g",        packSize: 250, packLabel: "250 g jar (toko)",        price: 2.99 }, // estimate
+  groundcinnamon:      { name: "ground cinnamon",                   unit: "tsp",      packSize: 25,  packLabel: "45 g jar (~25 tsp)",     price: 0.85 },
+  nigellaseeds:        { name: "nigella seeds",                     unit: "tsp",      packSize: 4,   packLabel: "9 g jar (~4 tsp)",       price: 0.99 },
+  driedanchovies:      { name: "dried anchovies (ikan teri)",       unit: "g",        packSize: 100, packLabel: "100 g bag (toko)",        price: 4.25 },
+  turnip:              { name: "turnip",                            unit: "turnip",   packSize: 1,   packLabel: "per piece",              price: 1.89 },
+  chilipepper:         { name: "fresh chili pepper",                unit: "pepper",   packSize: 3,   packLabel: "3-pack",                 price: 1.65 },
+  darkbeer:            { name: "dark abbey beer",                   unit: "ml",       packSize: 750, packLabel: "750 ml bottle",          price: 6.49 },
+  yeast:               { name: "instant dried yeast",               unit: "tsp",      packSize: 21,  packLabel: "63 g jar (~21 tsp)",     price: 1.69 },
+
+  // ---- Added for the Denmark-Finland batch ----
+  favabeans:           { name: "fava (broad) beans",                unit: "g",        packSize: 450, packLabel: "450 g can",              price: 1.69 },
+  freshdill:           { name: "fresh dill",                        unit: "g",        packSize: 15,  packLabel: "15 g bunch",             price: 1.49 }, // estimate — no clean AH.nl fresh price found
+  cloves:              { name: "ground cloves",                     unit: "tsp",      packSize: 25,  packLabel: "45 g jar (~25 tsp)",     price: 3.00 },
+  plantain:            { name: "plantain",                          unit: "plantain", packSize: 1,   packLabel: "per piece",              price: 0.79 },
+  tuna:                { name: "canned tuna",                       unit: "g",        packSize: 195, packLabel: "195 g can (in water)",   price: 2.05 },
+  chickpeaflour:       { name: "chickpea (gram) flour",             unit: "g",        packSize: 500, packLabel: "500 g bag (toko)",       price: 2.49 }, // estimate
+  berbere:             { name: "berbere spice mix",                 unit: "tsp",      packSize: 20,  packLabel: "35 g jar (toko)",        price: 2.45 },
+  cassava:             { name: "cassava root",                      unit: "g",        packSize: 500, packLabel: "~500 g piece",           price: 2.99 }, // estimate — toko item, no clean listing found
+
+  // ---- Added for the Gabon-Jordan batch ----
+  pumpkinseeds:        { name: "pumpkin seeds",                     unit: "g",        packSize: 100, packLabel: "100 g bag",              price: 3.29 },
 };
 
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
@@ -1362,4 +1416,917 @@ const RECIPES = [
       "Serve the roti alongside the chicken and potato filling, or wrapped around it."
     ],
     use: [["chicken",500],["wheatflour",200],["potatoes",300],["groundcumin",1],["freshturmeric",15],["garlic",3],["onion",1],["allspice",2],["sunfloweroil",60]] },
+
+  // ---- User-submitted ----
+  { id: "ramen-en-somen", name: "Ramen en Somen (Chashu Pork Ramen)",
+    effort: "moderate", time: "30 min", calories: 520, tags: ["japanese", "unhealthy"], mealPrep: false,
+    steps: [
+      "Thinly slice the roasted pork (chashu) and cut the corn kernels off the cobs with a sharp knife.",
+      "Cook the ramen in plenty of boiling water for about 4 minutes; drain and rinse under cold water.",
+      "Heat the peanut oil in a large saucepan over high heat and stir-fry the ginger for 1 minute; add the chicken stock and mirin and bring to the boil, then lower the heat and let the soup simmer for 8 minutes.",
+      "Add the pork to the soup and cook for about 5 minutes, then add the corn kernels and spring onion and simmer for a further 5 minutes, until the corn is tender.",
+      "Rinse the noodles under hot water to loosen the strands and divide between deep bowls. Ladle over the soup, top each bowl with a little butter, and garnish with spring onion. Serve immediately."
+    ],
+    use: [["pork",150],["corncob",1.5],["driedramen",150],["peanutoil",1.5],["ginger",4],["chickenstockliquid",1125],["mirin",1.5],["springonion",1.5],["butter",42]] },
+
+  { id: "five-spice-beef", name: "Five-Spice Braised Beef (Chinese Cold Cut)",
+    effort: "involved", time: "300 min", calories: 370, tags: ["chinese", "healthy", "fancy"], mealPrep: true,
+    steps: [
+      "Cut the beef into 2-3 long strips and place in a pot with the spring onion, ginger, and cognac; add the beef stock, bring to the boil, and skim off any foam.",
+      "Cover and simmer gently for 15-20 minutes.",
+      "Stir in the light and dark soy sauce, five-spice powder, and rock candy sugar; bring back to the boil, then cover and simmer for a further 25-30 minutes.",
+      "Let the beef cool in the braising liquid for 1 hour, then remove and drain, letting it cool completely for a further 3-4 hours.",
+      "Just before serving, slice the beef thinly against the grain and scatter over the extra spring onion and a drizzle of sesame oil. The braising liquid can be strained and reused as a base for future batches."
+    ],
+    use: [["stewingbeef",281],["springonion",1],["ginger",6],["cognac",1.5],["beefstockliquid",563],["soy",23],["darksoysauce",1],["fivespice",0.5],["rockcandysugar",56],["sesameoil",0.5]] },
+
+  // ---- "National home dishes" batch — recipes researched online per country, ingredients
+  // substituted for closest NL supermarket/toko availability where the authentic item
+  // isn't reasonably obtainable. Several traditional dishes were simplified (e.g. no
+  // vine-leaf pilota meatballs in Escudella, no yeasted dumplings in Svíčková) to stay
+  // home-cookable; see individual recipe steps for what was streamlined.
+  { id: "afghan-naan-dal", name: "Naan-e-Afghani with Red Lentil Dal",
+    effort: "moderate", time: "90 min", calories: 560, tags: ["afghan", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Mix the wheat flour with the yeast, yogurt, olive oil, and nigella seeds; knead in warm water until a soft dough forms. Cover and let rise for 45 minutes.",
+      "Meanwhile, rinse the red lentils and simmer with the onion, garlic, and cumin in plenty of water for 20-25 minutes until soft and thickened.",
+      "Stir the canned tomatoes into the lentils and season with pepper; simmer for a further 10 minutes.",
+      "Divide the dough into pieces, stretch into oval flatbreads, and bake in a very hot oven (or dry, hot pan) for 3-4 minutes per side until puffed and golden.",
+      "Serve the warm naan alongside the dal."
+    ],
+    use: [["wheatflour",150],["yeast",1],["plainyogurt",50],["oliveoil",1],["nigellaseeds",1],["redlentils",200],["onion",1],["garlic",2],["groundcumin",1],["tomatoes",1]] },
+
+  { id: "albanian-tave-kosi", name: "Tavë Kosi (Albanian Baked Lamb & Rice in Yogurt)",
+    effort: "involved", time: "100 min", calories: 700, tags: ["albanian", "fancy"], mealPrep: true,
+    steps: [
+      "Preheat the oven to 180°C. Brown the lamb in the butter with the garlic and oregano, about 8 minutes.",
+      "Stir in the rice and enough water to just cover; simmer for 10 minutes, then transfer to a baking dish.",
+      "Whisk the yogurt with the eggs and flour until smooth.",
+      "Pour the yogurt mixture over the lamb and rice.",
+      "Bake for 40-45 minutes until golden and set."
+    ],
+    use: [["lambmince",400],["rice",60],["butter",30],["garlic",2],["oregano",1],["plainyogurt",400],["eggs",3],["wheatflour",2]] },
+
+  { id: "algerian-couscous", name: "Algerian Couscous with Lamb & Vegetable Stew",
+    effort: "moderate", time: "55 min", calories: 620, tags: ["algerian", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the lamb in the olive oil with the onion for 5-6 minutes.",
+      "Add the carrot, potatoes, tomato puree, cumin, smoked paprika, and cinnamon stick, and enough water to cover; simmer for 25-30 minutes.",
+      "Stir in the chickpeas and simmer for a further 10 minutes.",
+      "Cook the couscous according to the package instructions.",
+      "Fluff the couscous, ladle the stew and vegetables over the top, and scatter with parsley."
+    ],
+    use: [["lambmince",350],["onion",1],["carrot",150],["potatoes",300],["chickpeas",1],["tomatopuree",40],["groundcumin",1],["smokedpaprika",1],["cinnamonstick",1],["couscous",250],["oliveoil",2],["freshparsley",8]] },
+
+  { id: "andorran-escudella", name: "Escudella i Carn d'Olla (Catalan Winter Stew)",
+    effort: "involved", time: "110 min", calories: 580, tags: ["andorran", "fancy"], mealPrep: true,
+    steps: [
+      "Place the chicken, chorizo, and bacon lardons in a large pot with plenty of water; bring to the boil and skim off any foam.",
+      "Add the carrot, turnip, and potatoes and simmer, partly covered, for 40 minutes.",
+      "Add the cabbage and chickpeas and simmer for a further 15 minutes.",
+      "Lift out the meats, slice, and set aside; add the vermicelli to the broth and cook for 5 minutes.",
+      "Serve the broth and vermicelli first, followed by the meats and vegetables, and a scatter of garlic and parsley."
+    ],
+    use: [["chicken",300],["chorizo",100],["baconlardons",100],["carrot",150],["turnip",1],["potatoes",300],["pointedcabbage",200],["chickpeas",1],["vermicelli",75],["garlic",1],["freshparsley",5]] },
+
+  { id: "angolan-funge-moamba", name: "Funge with Moamba de Galinha (Angolan Chicken Stew)",
+    effort: "moderate", time: "55 min", calories: 640, tags: ["angolan", "fancy"], mealPrep: true,
+    steps: [
+      "Heat the palm oil in a pot and brown the chicken pieces for 5-6 minutes.",
+      "Add the onion, garlic, and chili and cook for 3-4 minutes, then add the tomatoes and okra with enough water to just cover; simmer for 30-35 minutes until the chicken is tender.",
+      "Meanwhile, bring water to the boil in a separate pot and gradually whisk in the cornmeal, stirring constantly until it forms a smooth, thick, elastic dough, about 10 minutes.",
+      "Shape the funge into a mound on each plate.",
+      "Serve the chicken stew spooned over and around the funge."
+    ],
+    use: [["chicken",450],["palmoil",2],["onion",1],["garlic",2],["chilipepper",1],["tomatoes",1],["okra",100],["cornmeal",200]] },
+
+  { id: "antiguan-fungee-pepperpot", name: "Fungee and Pepperpot (Antigua & Barbuda)",
+    effort: "moderate", time: "50 min", calories: 560, tags: ["antiguan", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the pork and bacon in a pot for 5 minutes; add the onion, garlic, thyme, and chili and cook for 3-4 minutes.",
+      "Add the spinach and half the okra with enough water to cover; simmer for 25-30 minutes until the meat is tender.",
+      "Bring a separate pot of water to the boil with the remaining okra; gradually whisk in the cornmeal, stirring constantly until thick and smooth, about 10 minutes; stir in the butter.",
+      "Shape the fungee (cornmeal dough) into mounds on plates.",
+      "Ladle the pepperpot stew alongside."
+    ],
+    use: [["pork",300],["bacon",50],["spinach",200],["okra",150],["onion",1],["garlic",2],["freshthyme",3],["chilipepper",1],["cornmeal",150],["butter",20]] },
+
+  { id: "argentinian-milanesa", name: "Milanesa (Argentinian Breaded Beef Cutlets)",
+    effort: "quick", time: "25 min", calories: 650, tags: ["argentinian", "cheap"], mealPrep: false,
+    steps: [
+      "Pound the steaks thin between sheets of cling film.",
+      "Whisk the eggs with the garlic and parsley; dip each steak in the egg mixture, then coat in breadcrumbs.",
+      "Heat the olive oil in a pan and fry the cutlets for 3-4 minutes per side until golden and cooked through.",
+      "Meanwhile, cut the potatoes into wedges and roast or fry until golden.",
+      "Serve the milanesas with the potatoes and a squeeze of lemon."
+    ],
+    use: [["beefsteak",2],["eggs",2],["breadcrumbs",100],["garlic",2],["freshparsley",8],["oliveoil",2],["lemon",1],["potatoes",500]] },
+
+  { id: "armenian-khorovats", name: "Khorovats (Armenian Grilled Meat Skewers)",
+    effort: "moderate", time: "40 min", calories: 620, tags: ["armenian", "healthy"], mealPrep: false,
+    steps: [
+      "Mix the lamb with half the onion (grated), garlic, smoked paprika, cumin, and a little olive oil; shape onto skewers or into patties and marinate for at least 30 minutes.",
+      "Grill or pan-fry the skewers for 8-10 minutes, turning, until browned and cooked through.",
+      "Thinly slice the remaining onion and toss with a squeeze of lemon.",
+      "Warm the pita bread.",
+      "Serve the skewers with the pita, pickled onion, and parsley."
+    ],
+    use: [["lambmince",450],["onion",2],["garlic",2],["smokedpaprika",1],["groundcumin",1],["oliveoil",2],["lemon",1],["freshparsley",8],["pita",3]] },
+
+  { id: "australian-roast-lamb", name: "Sunday Roast Lamb with Vegetables",
+    effort: "involved", time: "90 min", calories: 680, tags: ["australian", "fancy"], mealPrep: true,
+    steps: [
+      "Preheat the oven to 200°C. Rub the lamb with olive oil, crushed garlic, thyme, and lemon zest.",
+      "Roast for 20 minutes, then reduce the heat to 180°C and roast for a further 45-50 minutes until cooked to your liking.",
+      "Toss the potatoes and carrot in a little oil and roast alongside for the last 40 minutes, turning once.",
+      "Boil the peas for the last 4-5 minutes.",
+      "Rest the lamb for 10 minutes before carving and serve with the roasted vegetables."
+    ],
+    use: [["lambleg",1000],["garlic",4],["freshthyme",4],["lemon",1],["oliveoil",2],["potatoes",600],["carrot",200],["peas",150]] },
+
+  { id: "austrian-wiener-schnitzel", name: "Wiener Schnitzel with Potato Salad",
+    effort: "quick", time: "30 min", calories: 700, tags: ["austrian", "cheap"], mealPrep: false,
+    steps: [
+      "Pound the veal thin, season, and coat in flour, then beaten egg, then breadcrumbs.",
+      "Fry in the butter for 2-3 minutes per side until golden and cooked through.",
+      "Meanwhile, boil the potatoes until tender, about 15 minutes; slice while warm.",
+      "Toss the warm potatoes with the mustard, olive oil, and thinly sliced onion.",
+      "Serve the schnitzel with the potato salad and a lemon wedge."
+    ],
+    use: [["veal",260],["wheatflour",6],["eggs",2],["breadcrumbs",100],["butter",30],["potatoes",500],["mustard",1],["oliveoil",2],["onion",1],["lemon",1]] },
+
+  { id: "azerbaijani-shah-plov", name: "Shah Plov (Azerbaijani Saffron Rice with Chicken)",
+    effort: "moderate", time: "55 min", calories: 720, tags: ["azerbaijani", "fancy"], mealPrep: true,
+    steps: [
+      "Soak the saffron in a spoonful of hot water.",
+      "Brown the chicken in half the butter with the onion for 8-10 minutes until cooked through; set aside.",
+      "Cook the rice according to the package instructions, stirring in the saffron water for the last few minutes so it turns golden.",
+      "Melt the remaining butter and gently warm the dried apricots, raisins, and walnuts for 2-3 minutes.",
+      "Serve the saffron rice topped with the chicken and the fruit-and-nut mixture."
+    ],
+    use: [["chicken",400],["rice",250],["butter",40],["saffron",4],["onion",1],["driedapricots",50],["raisins",40],["walnuts",30]] },
+
+  { id: "bahamian-peas-rice", name: "Bahamian Peas 'n' Rice with Chicken",
+    effort: "moderate", time: "45 min", calories: 650, tags: ["bahamian", "cheap"], mealPrep: true,
+    steps: [
+      "Fry the bacon in a pot for 3-4 minutes, then brown the chicken pieces for 6-8 minutes.",
+      "Add the onion and cook for 3-4 minutes, then stir in the tomato puree, canned tomatoes, and thyme.",
+      "Add the pigeon peas, rice, and enough water to cook the rice according to the package instructions.",
+      "Cover and simmer until the rice is tender and the liquid absorbed, about 18-20 minutes.",
+      "Fluff with a fork before serving."
+    ],
+    use: [["chicken",400],["pigeonpeas",1],["rice",250],["bacon",50],["onion",1],["tomatopuree",30],["freshthyme",3],["tomatoes",1]] },
+
+  { id: "bahraini-machboos", name: "Chicken Machboos (Bahraini Spiced Rice)",
+    effort: "moderate", time: "55 min", calories: 700, tags: ["bahraini", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the chicken in the butter for 6-8 minutes; set aside.",
+      "Soften the onion and garlic in the same pot for 4-5 minutes, then stir in the tomato puree, baharat, and cinnamon stick.",
+      "Return the chicken, add the pierced dried limes and enough water to cook the rice according to the package instructions.",
+      "Add the rice, cover, and simmer until tender and the liquid is absorbed, about 18-20 minutes.",
+      "Fluff and serve with the chicken on top."
+    ],
+    use: [["chicken",450],["rice",250],["onion",1],["garlic",2],["tomatopuree",40],["baharat",2],["driedlime",2],["cinnamonstick",1],["butter",20]] },
+
+  { id: "bangladeshi-chicken-pulao", name: "Morog Pulao (Bangladeshi Chicken Pulao)",
+    effort: "moderate", time: "45 min", calories: 680, tags: ["bangladeshi", "fancy"], mealPrep: true,
+    steps: [
+      "Marinate the chicken in the yogurt with the garlic and ginger for 15 minutes if time allows.",
+      "Melt the butter and soften the onion with the cinnamon stick and cardamom for 4-5 minutes.",
+      "Add the chicken and cook for 6-8 minutes, then add the rice and enough water to cook it according to the package instructions.",
+      "Stir in the raisins and cashews, cover, and simmer until the rice is tender, about 18 minutes.",
+      "Fluff with a fork before serving."
+    ],
+    use: [["chicken",400],["rice",250],["onion",1],["garlic",2],["ginger",15],["cinnamonstick",1],["groundcardamom",1],["plainyogurt",100],["raisins",30],["cashews",30],["butter",20]] },
+
+  { id: "barbadian-rice-peas", name: "Bajan Rice and Peas with Chicken",
+    effort: "moderate", time: "45 min", calories: 690, tags: ["barbadian", "cheap"], mealPrep: true,
+    steps: [
+      "Season the chicken with the five spice and pan-fry for 6-8 minutes until browned and cooked through.",
+      "In a pot, soften the onion and garlic for 3-4 minutes, then add the pigeon peas, coconut milk, thyme, and rice.",
+      "Add enough water to cook the rice according to the package instructions; cover and simmer until tender, about 18-20 minutes.",
+      "Fluff the rice and peas.",
+      "Serve topped with the chicken."
+    ],
+    use: [["chicken",400],["pigeonpeas",1],["rice",250],["coconutmilk",1],["onion",1],["garlic",2],["freshthyme",3],["fivespice",0.5]] },
+
+  { id: "belarusian-draniki", name: "Draniki (Belarusian Potato Pancakes)",
+    effort: "quick", time: "30 min", calories: 480, tags: ["belarusian", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Coarsely grate the potatoes and onion; squeeze out as much liquid as possible.",
+      "Mix with the eggs and cornstarch, and season with pepper.",
+      "Heat the olive oil in a pan and fry spoonfuls of the mixture, flattened, for 3-4 minutes per side until golden and crisp.",
+      "Drain on paper towels.",
+      "Serve hot with a dollop of sour cream."
+    ],
+    use: [["potatoes",600],["onion",1],["eggs",2],["cornstarch",2],["oliveoil",3],["sourcream",60]] },
+
+  { id: "belgian-carbonnade", name: "Carbonnade Flamande with Frites",
+    effort: "moderate", time: "140 min", calories: 720, tags: ["belgian", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the beef in batches in a pot; set aside.",
+      "Soften the onion in the same pot for 6-8 minutes, then return the beef and add the beer, thyme, and sugar.",
+      "Stir in the mustard and bring to a simmer.",
+      "Cover and simmer gently for 90-100 minutes until the beef is very tender, stirring occasionally.",
+      "Bake the frites according to the package instructions and serve alongside."
+    ],
+    use: [["stewingbeef",450],["darkbeer",500],["onion",2],["mustard",1],["driedthyme",2],["sugar",1],["frenchfries",450]] },
+
+  { id: "belizean-stew-chicken", name: "Belizean Stew Chicken with Coconut Rice & Beans",
+    effort: "moderate", time: "50 min", calories: 700, tags: ["belizean", "healthy"], mealPrep: true,
+    steps: [
+      "Marinate the chicken in lime juice, cumin, thyme, and smoked paprika for 15 minutes if time allows.",
+      "Heat the sugar in a pot until it just starts to caramelize, then add the chicken and brown for 5-6 minutes.",
+      "Add the onion and garlic and enough water to make a sauce; cover and simmer for 20-25 minutes until the chicken is cooked through.",
+      "Meanwhile, cook the rice with the coconut milk and black beans according to the rice package instructions.",
+      "Serve the stewed chicken over the coconut rice and beans."
+    ],
+    use: [["chicken",450],["lime",1],["groundcumin",1],["freshthyme",3],["smokedpaprika",1],["sugar",1],["oliveoil",2],["rice",250],["coconutmilk",1],["blackbeans",1],["onion",1],["garlic",2]] },
+
+  { id: "beninese-amiwo", name: "Amiwo (Beninese Corn Dough with Tomato Sauce)",
+    effort: "moderate", time: "40 min", calories: 480, tags: ["beninese", "cheap"], mealPrep: true,
+    steps: [
+      "Heat the oil in a pan and soften the onion and garlic for 3-4 minutes.",
+      "Stir in the tomato puree and chili, add the prawns, and cook for 3-4 minutes until pink.",
+      "In a separate pot, bring water to the boil and gradually whisk in the cornmeal, stirring constantly until it forms a smooth, thick dough, about 10 minutes.",
+      "Stir half the tomato-prawn sauce through the cornmeal dough.",
+      "Serve the cornmeal mounded on plates with the remaining sauce spooned over."
+    ],
+    use: [["prawns",150],["tomatopuree",70],["onion",1],["garlic",2],["chilipepper",1],["cornmeal",250],["oliveoil",2]] },
+
+  { id: "bhutanese-ema-datshi", name: "Ema Datshi (Bhutanese Chili Cheese Stew)",
+    effort: "quick", time: "25 min", calories: 520, tags: ["bhutanese", "vegetarian"], mealPrep: false,
+    steps: [
+      "Halve the chilies lengthwise (deseed for less heat) and slice the onion.",
+      "Melt the butter in a pan and soften the onion and garlic for 3-4 minutes.",
+      "Add the chilies and tomato with a splash of water; simmer for 8-10 minutes until the chilies are tender.",
+      "Crumble in the feta and stir gently until it softens into the sauce, about 3-4 minutes.",
+      "Scatter with spring onion and serve over cooked rice."
+    ],
+    use: [["chilipepper",6],["onion",1],["garlic",2],["butter",20],["feta",200],["freshtomato",2],["springonion",2],["rice",250]] },
+
+  { id: "bolivian-sopa-de-mani", name: "Sopa de Maní (Bolivian Peanut Soup)",
+    effort: "moderate", time: "40 min", calories: 560, tags: ["bolivian", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the beef in a pot for 5-6 minutes; add the onion, carrot, celery, pepper, and garlic and cook for 5 minutes.",
+      "Stir in the cumin, then add the chicken stock and potatoes; simmer for 15 minutes.",
+      "Whisk the peanut butter with a ladle of the hot broth until smooth, then stir back into the pot.",
+      "Add the peas and simmer for a further 5-8 minutes until the potatoes are tender.",
+      "Season with pepper and serve hot."
+    ],
+    use: [["beef",300],["onion",1],["carrot",150],["celery",50],["pepper",1],["garlic",2],["potatoes",300],["peanutbutter",6],["groundcumin",1],["chickenstockliquid",600],["peas",100]] },
+
+  { id: "botswanan-seswaa-pap", name: "Seswaa with Pap (Botswanan Shredded Beef & Maize Porridge)",
+    effort: "moderate", time: "75 min", calories: 560, tags: ["botswanan", "cheap"], mealPrep: true,
+    steps: [
+      "Place the beef in a pot with the onion and enough water to cover; bring to the boil and simmer, partly covered, for 60 minutes until very tender.",
+      "Remove the beef and shred or pound it coarsely with two forks; season with pepper and moisten with a little of the cooking liquid.",
+      "Bring fresh water to the boil in a separate pot and gradually whisk in the cornmeal, stirring constantly until thick and smooth, about 10 minutes.",
+      "Shape the pap into mounds.",
+      "Serve the shredded beef alongside the pap."
+    ],
+    use: [["stewingbeef",450],["onion",1],["cornmeal",250]] },
+
+  { id: "bosnian-burek", name: "Burek (Bosnian Meat-Filled Filo Pie)",
+    effort: "moderate", time: "60 min", calories: 620, tags: ["bosnian", "fancy"], mealPrep: true,
+    steps: [
+      "Preheat the oven to 190°C.",
+      "Mix the raw ground beef with the finely diced onion, parsley, and pepper — do not cook it first.",
+      "Layer the puff pastry sheets in a round baking dish, brushing lightly with oil between layers, then spread the raw meat filling over.",
+      "Roll or fold the pastry over the filling into a coil or layered pie shape.",
+      "Brush with oil and bake for 35-40 minutes until golden and the meat is cooked through."
+    ],
+    use: [["beef",350],["onion",1],["puffpastry",5],["oliveoil",2],["freshparsley",8]] },
+
+  { id: "brazilian-feijoada", name: "Feijoada-Style Black Beans and Rice",
+    effort: "moderate", time: "45 min", calories: 680, tags: ["brazilian", "cheap"], mealPrep: true,
+    steps: [
+      "Fry the bacon and chorizo in a pot for 5-6 minutes until browned.",
+      "Add the onion and garlic and cook for 4-5 minutes.",
+      "Stir in the black beans with their liquid and simmer for 20-25 minutes, mashing some beans for a thicker sauce.",
+      "Meanwhile, cook the rice according to the package instructions.",
+      "Serve the beans over the rice with the diced fresh tomato on top."
+    ],
+    use: [["blackbeans",3],["bacon",100],["chorizo",100],["onion",1],["garlic",3],["rice",250],["freshtomato",2]] },
+
+  { id: "bruneian-nasi-lemak", name: "Nasi Lemak (Coconut Rice with Sambal & Anchovies)",
+    effort: "moderate", time: "40 min", calories: 620, tags: ["bruneian", "fancy"], mealPrep: false,
+    steps: [
+      "Cook the rice with the coconut milk, ginger, and a pinch of salt according to the package instructions.",
+      "Fry the dried anchovies in a dry pan until crisp; set aside, then toast the peanuts in the same pan.",
+      "Soften the onion in a little oil and stir in the sambal oelek to make a quick sambal sauce.",
+      "Boil or fry the eggs to your liking.",
+      "Serve the coconut rice with the sambal, fried anchovies, peanuts, egg, and sliced cucumber arranged alongside."
+    ],
+    use: [["rice",250],["coconutmilk",1],["ginger",10],["driedanchovies",30],["peanuts",30],["eggs",3],["cucumber",1],["sambaloelek",2],["onion",1]] },
+
+  { id: "bulgarian-banitsa", name: "Banitsa (Bulgarian Cheese & Yogurt Filo Pie)",
+    effort: "moderate", time: "50 min", calories: 560, tags: ["bulgarian", "vegetarian"], mealPrep: true,
+    steps: [
+      "Preheat the oven to 180°C and melt the butter.",
+      "Crumble the feta and whisk with the eggs and yogurt into a loose mixture.",
+      "Brush a baking dish and each pastry sheet with butter; scrunch or layer the sheets loosely into the dish, spooning the cheese mixture between layers.",
+      "Pour any remaining mixture over the top.",
+      "Bake for 30-35 minutes until golden and puffed."
+    ],
+    use: [["puffpastry",6],["feta",250],["eggs",4],["plainyogurt",150],["butter",30]] },
+
+  { id: "burkinabe-to", name: "Tô with Peanut Sauce (Burkinabé Millet Porridge)",
+    effort: "quick", time: "35 min", calories: 520, tags: ["burkinabe", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat the oil and soften the onion, garlic, and chili for 3-4 minutes.",
+      "Add the canned tomatoes and simmer for 8-10 minutes, then whisk in the peanut butter until smooth.",
+      "Stir in the spinach and simmer for a further 5 minutes.",
+      "Bring water to the boil in a separate pot and gradually whisk in the millet flour, stirring constantly until it forms a smooth, thick dough, about 8-10 minutes.",
+      "Shape the tô into mounds and serve with the peanut sauce."
+    ],
+    use: [["milletflour",250],["peanutbutter",6],["tomatoes",1],["onion",1],["garlic",2],["spinach",150],["chilipepper",1]] },
+
+  { id: "burundian-ugali-beans", name: "Ugali with Bean Stew (Burundian Ibiharage)",
+    effort: "quick", time: "35 min", calories: 480, tags: ["burundian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    steps: [
+      "Heat a little oil and soften the onion and garlic for 3-4 minutes.",
+      "Add the canned tomatoes and kidney beans with their liquid; simmer for 15-20 minutes until thickened.",
+      "Season with pepper.",
+      "Bring water to the boil in a separate pot and gradually whisk in the cornmeal, stirring constantly until thick and smooth, about 10 minutes.",
+      "Shape the ugali into mounds and serve with the bean stew."
+    ],
+    use: [["kidneybeans",2],["onion",1],["tomatoes",1],["garlic",2],["cornmeal",250]] },
+
+  { id: "caboverdean-cachupa", name: "Cachupa (Cabo Verdean Corn & Bean Stew)",
+    effort: "involved", time: "90 min", calories: 620, tags: ["caboverdean", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the pork and chorizo in a large pot for 6-8 minutes.",
+      "Add the onion and garlic and cook for 4-5 minutes, then add the canned tomatoes and enough water to cover generously.",
+      "Simmer for 30 minutes, then add the sweet potato and simmer for 15 minutes more.",
+      "Stir in the sweetcorn, kidney beans, and cabbage, and simmer for a further 15-20 minutes until everything is tender.",
+      "Season with pepper and serve in deep bowls."
+    ],
+    use: [["pork",300],["chorizo",100],["sweetcorn",1],["kidneybeans",2],["onion",1],["garlic",2],["sweetpotato",250],["pointedcabbage",200],["tomatoes",1]] },
+
+  { id: "cambodian-samlor-korko", name: "Samlor Korko (Cambodian Mixed Vegetable & Pork Soup)",
+    effort: "moderate", time: "45 min", calories: 560, tags: ["cambodian", "healthy"], mealPrep: true,
+    steps: [
+      "Bruise the lemongrass and blend or finely chop with the turmeric, garlic, and shallot into a rough paste.",
+      "Brown the pork in a pot with the paste for 5-6 minutes.",
+      "Add enough water to make a soup, then add the pumpkin and simmer for 10 minutes.",
+      "Add the green beans and diced eggplant and simmer for a further 10-12 minutes until all the vegetables are tender.",
+      "Stir in the fish sauce and a cornstarch slurry to thicken slightly; serve with rice."
+    ],
+    use: [["pork",300],["lemongrass",2],["freshturmeric",10],["garlic",2],["shallot",2],["pumpkin",300],["greenbeans",200],["eggplant",1],["fishsauce",2],["cornstarch",1],["rice",250]] },
+
+  { id: "cameroonian-ndole", name: "Ndolé (Cameroonian Peanut & Spinach Stew)",
+    effort: "moderate", time: "45 min", calories: 620, tags: ["cameroonian", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the beef in a pot for 5-6 minutes; add the onion, garlic, ginger, and chili and cook for 4-5 minutes.",
+      "Stir in the peanut butter with enough water to make a thick sauce; simmer for 15 minutes.",
+      "Add the spinach and prawns and simmer for a further 8-10 minutes until the spinach is tender and the prawns pink.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["beef",300],["prawns",100],["spinach",400],["peanutbutter",8],["onion",1],["garlic",2],["ginger",10],["chilipepper",1],["rice",250]] },
+
+  { id: "canadian-kraft-dinner", name: "Canadian-Style Stovetop Mac and Cheese",
+    effort: "quick", time: "15 min", calories: 620, tags: ["canadian", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Cook the macaroni according to the package instructions; drain, reserving a splash of the cooking water.",
+      "Return the pasta to the pot over low heat and stir in the butter until melted.",
+      "Add the milk and cheese and stir until melted into a smooth, creamy sauce, loosening with the reserved cooking water if needed.",
+      "Season with pepper.",
+      "Serve immediately while still creamy."
+    ],
+    use: [["wholewheatmacaroni",300],["cheese",150],["butter",30],["milk",150]] },
+
+  { id: "centralafrican-poulet-moambe", name: "Poulet Moambé (Central African Peanut Chicken Stew)",
+    effort: "moderate", time: "50 min", calories: 680, tags: ["centralafrican", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the chicken in a pot for 6-8 minutes; add the onion, garlic, ginger, and chili and cook for 4-5 minutes.",
+      "Stir in the tomato puree and peanut butter with enough water to make a sauce; simmer for 20-25 minutes until the chicken is cooked through.",
+      "Add the spinach and simmer for a further 5 minutes until wilted.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["chicken",450],["peanutbutter",8],["onion",1],["garlic",2],["ginger",10],["chilipepper",1],["tomatopuree",40],["spinach",150],["rice",250]] },
+
+  { id: "chadian-boule-sauce", name: "Boule with Peanut Sauce (Chadian Millet Dough)",
+    effort: "quick", time: "35 min", calories: 500, tags: ["chadian", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat a little oil and soften the onion and chili for 3-4 minutes.",
+      "Add the canned tomatoes and diced sweet potato; simmer for 12-15 minutes until the sweet potato is tender.",
+      "Whisk in the peanut butter until smooth and simmer for a further 3-4 minutes.",
+      "Bring water to the boil in a separate pot and gradually whisk in the millet flour, stirring constantly until thick and smooth, about 8-10 minutes.",
+      "Shape the boule into mounds and serve with the peanut sauce."
+    ],
+    use: [["milletflour",250],["peanutbutter",6],["sweetpotato",200],["tomatoes",1],["onion",1],["chilipepper",1]] },
+
+  { id: "chilean-porotos-con-riendas", name: "Porotos con Riendas (Chilean Bean & Spaghetti Stew)",
+    effort: "moderate", time: "45 min", calories: 580, tags: ["chilean", "cheap"], mealPrep: true,
+    steps: [
+      "Brown the chorizo in a pot for 3-4 minutes; add the onion and cook for 4-5 minutes.",
+      "Add the pumpkin, white beans, oregano, and smoked paprika with the chicken stock; simmer for 15-18 minutes until the pumpkin is tender.",
+      "Break the spaghetti into short lengths and add to the pot.",
+      "Simmer for a further 10-12 minutes until the pasta is cooked.",
+      "Season with pepper and serve hot."
+    ],
+    use: [["whitebeans",2],["chorizo",150],["pumpkin",250],["onion",1],["oregano",1],["smokedpaprika",1],["spaghetti",150],["chickenstockliquid",400]] },
+
+  { id: "chinese-tomato-egg-rice", name: "Stir-Fried Tomato and Egg with Rice",
+    effort: "quick", time: "15 min", calories: 480, tags: ["chinese", "vegetarian", "cheap", "healthy"], mealPrep: false,
+    steps: [
+      "Cook the rice according to the package instructions.",
+      "Whisk the eggs with a pinch of pepper; scramble in a hot, oiled wok until just set, then remove.",
+      "Cut the tomatoes into wedges and stir-fry in the same wok for 2-3 minutes until softened.",
+      "Stir in the soy sauce and sugar, return the egg, and toss gently to combine, breaking the egg into large curds.",
+      "Drizzle with sesame oil, scatter with spring onion, and serve over rice."
+    ],
+    use: [["eggs",6],["freshtomato",4],["springonion",2],["soy",1],["sesameoil",1],["sugar",1],["rice",250]] },
+
+  { id: "colombian-ajiaco", name: "Ajiaco (Colombian Chicken & Potato Soup)",
+    effort: "moderate", time: "50 min", calories: 560, tags: ["colombian", "healthy"], mealPrep: true,
+    steps: [
+      "Simmer the chicken with the onion, garlic, oregano, and chicken stock for 20 minutes until cooked through; shred the chicken and return to the pot.",
+      "Add the potatoes and simmer for 15-18 minutes, mashing some of the potato against the side of the pot to thicken the soup.",
+      "Add the corn kernels (cut from the cob) and simmer for a further 5 minutes.",
+      "Season with pepper.",
+      "Serve with a spoonful of sour cream, capers, and sliced avocado on the side."
+    ],
+    use: [["chicken",400],["potatoes",500],["corncob",1.5],["onion",1],["garlic",2],["oregano",1],["chickenstockliquid",700],["sourcream",60],["capers",20],["avocado",1]] },
+
+  { id: "comorian-fish-coconut-curry", name: "Comorian Coconut Fish Curry",
+    effort: "quick", time: "30 min", calories: 540, tags: ["comorian", "healthy"], mealPrep: false,
+    steps: [
+      "Heat a little oil and soften the onion, garlic, and ginger for 3-4 minutes.",
+      "Add the tomato and turmeric and cook for 3-4 minutes, then add the coconut milk and diced potatoes; simmer for 12-15 minutes until the potatoes are tender.",
+      "Cut the cod into chunks and gently simmer in the sauce for 6-8 minutes until just cooked through.",
+      "Meanwhile, cook the rice according to the package instructions.",
+      "Serve the fish curry over the rice."
+    ],
+    use: [["codfillet",450],["coconutmilk",1],["onion",1],["garlic",2],["ginger",10],["freshtomato",2],["freshturmeric",10],["potatoes",300],["rice",250]] },
+
+  { id: "congolese-pondu", name: "Pondu (Congolese Spinach & Peanut Stew)",
+    effort: "moderate", time: "40 min", calories: 560, tags: ["congolese", "healthy"], mealPrep: true,
+    steps: [
+      "Heat the palm oil and brown the beef for 5 minutes; add the onion, garlic, and chili and cook for 4-5 minutes.",
+      "Add the spinach in batches with a splash of water and let it wilt down, about 8-10 minutes.",
+      "Whisk in the peanut butter and simmer for a further 5-8 minutes until well combined.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["spinach",500],["palmoil",2],["onion",1],["garlic",2],["peanutbutter",6],["beef",200],["chilipepper",1],["rice",250]] },
+
+  { id: "congo-republic-moambe", name: "Moambe Chicken with Rice (Republic of the Congo)",
+    effort: "moderate", time: "50 min", calories: 650, tags: ["congorepublic", "fancy"], mealPrep: true,
+    steps: [
+      "Heat the palm oil and brown the chicken pieces for 6-8 minutes.",
+      "Add the onion, garlic, and chili and cook for 4-5 minutes, then stir in the tomato puree and enough water to make a sauce.",
+      "Add the diced eggplant and simmer for 20-25 minutes until the chicken is cooked through and the eggplant tender.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["chicken",450],["palmoil",2],["onion",1],["garlic",2],["chilipepper",1],["tomatopuree",40],["eggplant",1],["rice",250]] },
+
+  { id: "costarican-gallo-pinto", name: "Gallo Pinto (Costa Rican Rice and Beans)",
+    effort: "quick", time: "20 min", calories: 480, tags: ["costarican", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat the olive oil and soften the onion, pepper, and garlic for 4-5 minutes.",
+      "Add the black beans with a little of their liquid and simmer for 5 minutes.",
+      "Stir in the cooked rice and Worcestershire sauce, and fry together for 5-6 minutes until well combined and lightly toasted.",
+      "Season with pepper.",
+      "Scatter with cilantro and serve, traditionally with eggs on the side."
+    ],
+    use: [["blackbeans",2],["rice",300],["onion",1],["pepper",1],["garlic",2],["freshcilantro",10],["worcestershiresauce",2],["oliveoil",2]] },
+
+  { id: "ivorian-attieke-poisson", name: "Attiéké with Grilled Fish (Ivorian Cassava Couscous)",
+    effort: "quick", time: "30 min", calories: 480, tags: ["ivorian", "healthy"], mealPrep: false,
+    steps: [
+      "Season the fish with garlic, pepper, and a squeeze of lime juice; let marinate for 10 minutes.",
+      "Grill or pan-fry the fish for 4-5 minutes per side until cooked through and lightly charred.",
+      "Steam the attiéké according to the package instructions (or microwave with a splash of water for 3-4 minutes) until fluffy.",
+      "Dice the tomatoes, cucumber, and onion, and toss with chili and a squeeze of lime for a fresh side salad.",
+      "Serve the attiéké with the grilled fish and salad."
+    ],
+    use: [["codfillet",450],["lime",1],["garlic",2],["attieke",300],["freshtomato",3],["cucumber",1],["onion",1],["chilipepper",1]] },
+
+  { id: "croatian-cevapi-potato-salad", name: "Grilled Ćevapi with Potato Salad",
+    effort: "quick", time: "35 min", calories: 620, tags: ["croatian", "cheap"], mealPrep: false,
+    steps: [
+      "Mix the ground beef with the garlic, smoked paprika, and pepper; shape into small finger-shaped sausages.",
+      "Boil the potatoes until tender, about 15-18 minutes; drain and slice while warm.",
+      "Toss the warm potatoes with the thinly sliced onion, olive oil, and a splash of lemon juice.",
+      "Grill or pan-fry the ćevapi for 8-10 minutes, turning, until browned and cooked through.",
+      "Serve the ćevapi with the warm potato salad."
+    ],
+    use: [["beef",400],["garlic",3],["smokedpaprika",1],["potatoes",600],["onion",1],["oliveoil",3]] },
+
+  { id: "cuban-moros-y-cristianos", name: "Moros y Cristianos (Cuban Black Beans and Rice)",
+    effort: "moderate", time: "40 min", calories: 580, tags: ["cuban", "cheap"], mealPrep: true,
+    steps: [
+      "Fry the bacon in a pot for 3-4 minutes; add the onion, pepper, and garlic and cook for 4-5 minutes.",
+      "Stir in the oregano and cumin, then add the black beans with their liquid and simmer for 10 minutes.",
+      "Add the rice and enough water to cook it according to the package instructions.",
+      "Cover and simmer until the rice is tender, about 18 minutes.",
+      "Fluff with a fork and serve with a squeeze of lime."
+    ],
+    use: [["blackbeans",2],["rice",250],["bacon",60],["onion",1],["pepper",1],["garlic",2],["oregano",1],["groundcumin",1],["lime",1]] },
+
+  { id: "cypriot-koupepia", name: "Koupepia (Cypriot Stuffed Vine Leaves)",
+    effort: "involved", time: "75 min", calories: 560, tags: ["cypriot", "fancy"], mealPrep: true,
+    steps: [
+      "Rinse the vine leaves. Mix the ground beef with the rice, grated onion, parsley, mint, and cinnamon.",
+      "Place a spoonful of filling on each vine leaf and roll up tightly, tucking in the sides.",
+      "Layer the rolls snugly in a pot, pour over the canned tomatoes and enough water to just cover, and weigh down with a small plate.",
+      "Cover and simmer gently for 45-50 minutes until the rice is cooked and the leaves tender.",
+      "Serve warm with a squeeze of lemon."
+    ],
+    use: [["vineleaves",200],["beef",350],["rice",100],["onion",1],["freshparsley",10],["freshmint",8],["groundcinnamon",1],["tomatoes",1],["lemon",1]] },
+
+  { id: "czech-svickova", name: "Svíčková (Czech Braised Beef in Cream Sauce)",
+    effort: "involved", time: "100 min", calories: 620, tags: ["czech", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the beef in the butter for 6-8 minutes; add the carrot, celery, and onion and cook for 6-8 minutes.",
+      "Add the allspice, cinnamon stick, and enough water to cover; cover and simmer gently for 60-70 minutes until the beef is very tender.",
+      "Lift out the beef and blend the vegetables and cooking liquid smooth with a stick blender.",
+      "Whisk the flour into the cooking cream, stir into the sauce, and simmer for 5 minutes until thickened; season with pepper.",
+      "Slice the beef, spoon over the sauce, and serve with slices of bread in place of traditional dumplings."
+    ],
+    use: [["stewingbeef",450],["carrot",200],["celery",50],["onion",1],["cookingcream",200],["wheatflour",4],["allspice",1],["cinnamonstick",1],["bread",6],["butter",20]] },
+
+  // ---- "National home dishes" batch 2 (Denmark–Finland) ----
+  { id: "danish-stegt-flaesk", name: "Stegt Flæsk med Persillesovs (Danish Crispy Pork & Parsley Sauce)",
+    effort: "quick", time: "35 min", calories: 720, tags: ["danish", "cheap"], mealPrep: false,
+    steps: [
+      "Cut the pork into thick strips (or use ready-sliced belly) and pan-fry in a dry pan for 8-10 minutes per side until golden and crisp.",
+      "Meanwhile, boil the potatoes until tender, about 15-18 minutes.",
+      "Melt the butter in a small pan, whisk in the flour, and cook for 1 minute.",
+      "Gradually whisk in the milk and simmer, stirring, until thickened, about 5 minutes; season with pepper.",
+      "Stir the parsley through the sauce and serve with the crispy pork and boiled potatoes."
+    ],
+    use: [["pork",450],["potatoes",600],["butter",30],["wheatflour",4],["milk",300],["freshparsley",15]] },
+
+  { id: "djiboutian-lahoh-fahfah", name: "Lahoh with Fah-fah (Djiboutian Spongy Bread & Lamb Stew)",
+    effort: "moderate", time: "70 min", calories: 620, tags: ["djiboutian", "healthy"], mealPrep: true,
+    steps: [
+      "Whisk the millet flour, wheat flour, and yeast with enough warm water to make a smooth, pourable batter; let stand for 30 minutes until bubbly.",
+      "Meanwhile, brown the lamb in a pot for 5-6 minutes; add the onion, garlic, chili, and spices and cook for 3-4 minutes.",
+      "Add the cabbage, potatoes, and enough water to cover; simmer for 25-30 minutes until the lamb and potatoes are tender.",
+      "Ladle the batter onto a hot, lightly oiled non-stick pan in a thin layer; cook for 2-3 minutes until bubbles form and set, without flipping.",
+      "Serve the spongy lahoh alongside the stew for scooping."
+    ],
+    use: [["milletflour",200],["wheatflour",50],["yeast",1],["lambmince",350],["pointedcabbage",200],["potatoes",200],["onion",1],["garlic",2],["groundcardamom",1],["groundcumin",1],["cloves",1],["cinnamonstick",1],["chilipepper",1]] },
+
+  { id: "dominica-callaloo", name: "Callaloo Soup with Dumplings & Prawns",
+    effort: "moderate", time: "40 min", calories: 480, tags: ["dominica", "healthy"], mealPrep: true,
+    steps: [
+      "Heat a little oil and soften the onion and celery for 4-5 minutes.",
+      "Add the spinach in batches and let it wilt, then add the coconut milk, thyme, and chili with enough water to make a soup; simmer for 15 minutes.",
+      "Blend smooth with a stick blender.",
+      "Mix the flour with a little water into a stiff dough, pinch off small dumplings, and drop into the soup with the prawns.",
+      "Simmer for a further 8-10 minutes until the dumplings and prawns are cooked through."
+    ],
+    use: [["spinach",500],["coconutmilk",1],["onion",1],["celery",50],["freshthyme",3],["chilipepper",1],["prawns",150],["wheatflour",4]] },
+
+  { id: "dominicanrepublic-la-bandera", name: "La Bandera Dominicana (Rice, Beans & Stewed Chicken)",
+    effort: "moderate", time: "50 min", calories: 680, tags: ["dominican", "cheap"], mealPrep: true,
+    steps: [
+      "Brown the chicken with half the onion and garlic for 8-10 minutes; add the canned tomatoes and oregano and simmer for 15-18 minutes until cooked through.",
+      "Meanwhile, soften the remaining onion, pepper, and garlic in a separate pot; add the kidney beans with a little water and simmer for 10-12 minutes until thickened.",
+      "Cook the rice according to the package instructions.",
+      "Scatter the cilantro over the beans and stewed chicken.",
+      "Serve the rice, beans, and chicken together on one plate with lime and sliced avocado."
+    ],
+    use: [["chicken",400],["kidneybeans",2],["rice",250],["onion",1],["pepper",1],["garlic",2],["tomatoes",1],["oregano",1],["freshcilantro",8],["lime",1],["avocado",1]] },
+
+  { id: "ecuadorian-encebollado", name: "Encebollado (Ecuadorian Tuna & Cassava Stew)",
+    effort: "moderate", time: "40 min", calories: 460, tags: ["ecuadorian", "healthy"], mealPrep: false,
+    steps: [
+      "Peel and cube the cassava; boil in salted water for 20-25 minutes until tender.",
+      "Meanwhile, thinly slice one onion and toss with lime juice and a little salt; set aside to pickle.",
+      "Soften the remaining onion with the tomato and cumin in a little oil for 5-6 minutes, then add enough water to make a broth; simmer for 10 minutes.",
+      "Flake in the tuna and simmer for 3-4 minutes to warm through.",
+      "Add the cooked cassava to the broth, and serve topped with the pickled onion, cilantro, and chili."
+    ],
+    use: [["tuna",390],["cassava",400],["onion",2],["freshtomato",2],["freshcilantro",10],["lime",2],["groundcumin",1],["chilipepper",1]] },
+
+  { id: "egyptian-ful-medames", name: "Ful Medames (Egyptian Stewed Fava Beans)",
+    effort: "quick", time: "25 min", calories: 480, tags: ["egyptian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    steps: [
+      "Warm the fava beans in a pan with a splash of their liquid; lightly mash some of them with a fork, leaving others whole.",
+      "Stir in the garlic, cumin, and a squeeze of lemon juice.",
+      "Season with pepper and drizzle generously with olive oil.",
+      "Top with diced tomato and parsley.",
+      "Serve warm with pita bread for scooping."
+    ],
+    use: [["favabeans",900],["garlic",3],["lemon",1],["oliveoil",3],["groundcumin",1],["freshtomato",2],["freshparsley",8],["pita",3]] },
+
+  { id: "salvadoran-pupusas", name: "Pupusas (Salvadoran Stuffed Corn Cakes)",
+    effort: "moderate", time: "45 min", calories: 560, tags: ["salvadoran", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Mix the cornmeal with warm water and a pinch of salt into a soft, pliable dough; let rest for 10 minutes.",
+      "Divide into balls, flatten each into a disc, place a spoonful of cheese and refried beans in the center, and fold the dough around the filling; flatten again into a thick patty.",
+      "Cook on a hot, lightly oiled griddle or pan for 4-5 minutes per side until golden with browned spots.",
+      "Meanwhile, toss the shredded cabbage with the diced tomato and a little oil for a quick slaw.",
+      "Serve the pupusas hot with the slaw alongside."
+    ],
+    use: [["cornmeal",300],["mozzarella",200],["refriedbeans",1],["pointedcabbage",200],["freshtomato",2],["oliveoil",2]] },
+
+  { id: "equatoguinean-pepesup", name: "Pepesup (Equatoguinean Spicy Fish Soup)",
+    effort: "quick", time: "30 min", calories: 420, tags: ["equatoguinean", "healthy"], mealPrep: false,
+    steps: [
+      "Heat a little oil and soften the onion, pepper, garlic, and ginger for 4-5 minutes.",
+      "Add the tomato and chili and cook for 3-4 minutes, then add enough water to make a broth; simmer for 10 minutes.",
+      "Cut the cod into chunks and simmer in the broth for 6-8 minutes until just cooked through.",
+      "Season with pepper.",
+      "Serve the spicy soup over cooked rice."
+    ],
+    use: [["codfillet",450],["onion",1],["freshtomato",2],["pepper",1],["chilipepper",2],["garlic",2],["ginger",10],["rice",250]] },
+
+  { id: "eritrean-shiro-wat", name: "Shiro Wat with Pita (Eritrean Spiced Chickpea Stew)",
+    effort: "quick", time: "30 min", calories: 420, tags: ["eritrean", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat the olive oil and soften the onion and garlic for 4-5 minutes.",
+      "Stir in the tomato puree and berbere and cook for 2 minutes.",
+      "Whisk the chickpea flour into a cup of water until smooth, then stir into the pot with more water to make a thick, pourable stew.",
+      "Simmer, stirring frequently, for 10-12 minutes until thickened and no longer floury-tasting.",
+      "Serve with warmed pita for scooping."
+    ],
+    use: [["chickpeaflour",100],["onion",1],["garlic",3],["tomatopuree",40],["berbere",2],["oliveoil",2],["pita",3]] },
+
+  { id: "estonian-sausage-mash", name: "Estonian Sausage with Mash & Sauerkraut",
+    effort: "quick", time: "35 min", calories: 620, tags: ["estonian", "cheap"], mealPrep: true,
+    steps: [
+      "Boil the potatoes until tender, about 15-18 minutes; drain and mash with the butter and milk.",
+      "Meanwhile, pan-fry the sausages for 10-12 minutes, turning, until browned and cooked through.",
+      "Warm the sauerkraut through in a small pan.",
+      "Season the mash with pepper.",
+      "Serve the sausages with the mash and sauerkraut."
+    ],
+    use: [["bratwurst",3],["potatoes",600],["butter",30],["milk",100],["sauerkraut",250]] },
+
+  { id: "eswatini-sishwala", name: "Sishwala with Bean Stew (Eswatini Maize Porridge)",
+    effort: "quick", time: "35 min", calories: 480, tags: ["eswatini", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat a little oil and soften the onion, ginger, and chili for 3-4 minutes.",
+      "Add the tomato and kidney beans with a little water; simmer for 15 minutes until thickened.",
+      "Season with pepper.",
+      "Bring water to the boil in a separate pot and gradually whisk in the cornmeal, stirring constantly until thick and smooth, about 10 minutes.",
+      "Shape the sishwala into mounds and serve with the bean stew."
+    ],
+    use: [["cornmeal",250],["kidneybeans",2],["onion",1],["freshtomato",2],["ginger",8],["chilipepper",1]] },
+
+  { id: "ethiopian-shiro-wat", name: "Shiro Wat with Rice (Ethiopian Spiced Chickpea Stew)",
+    effort: "quick", time: "30 min", calories: 460, tags: ["ethiopian", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Heat the olive oil and soften the onion and garlic for 4-5 minutes.",
+      "Stir in the tomato puree, berbere, and cardamom and cook for 2 minutes.",
+      "Whisk the chickpea flour into a cup of water until smooth, then stir into the pot with more water to make a thick, pourable stew.",
+      "Simmer, stirring frequently, for 10-12 minutes until thickened.",
+      "Serve over cooked rice."
+    ],
+    use: [["chickpeaflour",100],["onion",1],["garlic",3],["tomatopuree",40],["berbere",2],["groundcardamom",1],["oliveoil",2],["rice",250]] },
+
+  { id: "fijian-palusami", name: "Palusami (Fijian Beef & Coconut Baked Greens)",
+    effort: "moderate", time: "40 min", calories: 520, tags: ["fijian", "healthy"], mealPrep: false,
+    steps: [
+      "Preheat the oven to 180°C.",
+      "Brown the beef in a pan for 5 minutes with the onion and garlic.",
+      "Wilt the spinach briefly, then layer it in a small baking dish with the beef mixture and pour over the coconut milk.",
+      "Cover with foil and bake for 20-25 minutes until bubbling.",
+      "Serve with cooked rice."
+    ],
+    use: [["spinach",500],["coconutmilk",1],["beef",250],["onion",1],["garlic",1],["rice",250]] },
+
+  { id: "finnish-lohikeitto", name: "Lohikeitto (Finnish Creamy Salmon Soup)",
+    effort: "quick", time: "30 min", calories: 560, tags: ["finnish", "fancy", "healthy"], mealPrep: false,
+    steps: [
+      "Melt the butter in a pot and soften the sliced leek for 4-5 minutes.",
+      "Add the chicken stock, diced potatoes, and allspice; simmer for 12-15 minutes until the potatoes are tender.",
+      "Cut the salmon into chunks and add to the pot; simmer gently for 5-6 minutes until just cooked through.",
+      "Stir in the cooking cream and warm through without boiling.",
+      "Season with pepper and scatter with fresh dill before serving."
+    ],
+    use: [["salmon",350],["potatoes",400],["leek",1],["butter",20],["cookingcream",150],["freshdill",10],["allspice",1],["chickenstockliquid",600]] },
+
+  // ---- "National home dishes" batch 3 (Gabon–Jordan) ----
+  // Germany, Greece, India, Indonesia, and Italy already have matching
+  // recipes from earlier batches, so this round skips them to avoid
+  // duplication.
+  { id: "gabonese-poulet-nyembwe", name: "Poulet Nyembwé (Gabonese Chicken in Palm Nut Sauce)",
+    effort: "moderate", time: "50 min", calories: 680, tags: ["gabonese", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the chicken in the palm oil for 6-8 minutes.",
+      "Add the onion, garlic, and chili and cook for 4-5 minutes.",
+      "Stir in the canned tomatoes and enough water to make a thick sauce; simmer for 25-30 minutes until the chicken is very tender.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["chicken",450],["palmoil",3],["onion",1],["garlic",2],["chilipepper",1],["tomatoes",1],["rice",250]] },
+
+  { id: "gambian-domoda", name: "Domoda (Gambian Peanut Stew)",
+    effort: "moderate", time: "45 min", calories: 640, tags: ["gambian", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the beef in a pot for 5-6 minutes.",
+      "Add the sweet potato, carrot, canned tomatoes, and chili with enough water to cover; simmer for 20 minutes.",
+      "Whisk the peanut butter with a ladle of the hot liquid until smooth, then stir back into the pot.",
+      "Simmer for a further 10-15 minutes until the vegetables are tender and the sauce has thickened.",
+      "Season with a squeeze of lime and serve over cooked rice."
+    ],
+    use: [["beef",350],["peanutbutter",8],["sweetpotato",250],["carrot",150],["tomatoes",1],["chilipepper",1],["lime",1],["rice",250]] },
+
+  { id: "georgian-khachapuri", name: "Khachapuri (Georgian Cheese Bread)",
+    effort: "moderate", time: "75 min", calories: 700, tags: ["georgian", "vegetarian", "fancy"], mealPrep: false,
+    steps: [
+      "Mix the flour, yeast, milk, and half the butter with a pinch of salt into a soft dough; knead for 5 minutes and let rise for 45 minutes.",
+      "Crumble the feta and mix with the grated mozzarella.",
+      "Roll the dough into oval shapes with raised edges, like a boat, and fill with the cheese mixture.",
+      "Bake at 220°C for 15-18 minutes until the crust is golden.",
+      "Crack an egg into the center of each hot khachapuri and dot with the remaining butter; return to the oven for 2-3 minutes until the egg is just set, and serve immediately."
+    ],
+    use: [["wheatflour",150],["yeast",1],["milk",100],["butter",30],["mozzarella",200],["feta",150],["eggs",4]] },
+
+  { id: "ghanaian-groundnut-soup-fufu", name: "Groundnut Soup with Fufu (Ghanaian Peanut Chicken Stew)",
+    effort: "moderate", time: "50 min", calories: 680, tags: ["ghanaian", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the chicken in a pot for 6-8 minutes; add the onion, ginger, and chili and cook for 3-4 minutes.",
+      "Add the canned tomatoes and enough water to cover; simmer for 20 minutes until the chicken is cooked through.",
+      "Whisk the peanut butter with a ladle of the hot liquid until smooth, then stir back into the pot; simmer for a further 10 minutes.",
+      "Meanwhile, peel and boil the cassava and plantain together until very soft, about 20-25 minutes; drain and pound or mash into a smooth, stretchy dough.",
+      "Shape the fufu into mounds and serve with the groundnut soup ladled over."
+    ],
+    use: [["chicken",400],["peanutbutter",8],["tomatoes",1],["onion",1],["ginger",10],["chilipepper",1],["cassava",300],["plantain",2]] },
+
+  { id: "grenadian-oil-down", name: "Oil Down (Grenadian Coconut Vegetable & Pork Stew)",
+    effort: "moderate", time: "55 min", calories: 620, tags: ["grenadian", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the pork in a pot for 5-6 minutes; add the onion, garlic, turmeric, and chili and cook for 3-4 minutes.",
+      "Layer in the pumpkin, potatoes, and cabbage, and pour over the coconut milk with enough water to almost cover.",
+      "Add the thyme, cover, and simmer without stirring for 30-35 minutes, until the liquid has mostly reduced and the vegetables are tender.",
+      "Gently fold everything together.",
+      "Season with pepper and serve hot."
+    ],
+    use: [["pork",250],["pumpkin",300],["potatoes",300],["coconutmilk",1],["pointedcabbage",200],["freshturmeric",10],["chilipepper",1],["freshthyme",3],["onion",1],["garlic",2]] },
+
+  { id: "guatemalan-pepian", name: "Pepián (Guatemalan Spiced Chicken Stew)",
+    effort: "moderate", time: "50 min", calories: 660, tags: ["guatemalan", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the chicken in a pot for 6-8 minutes; set aside.",
+      "Toast the pumpkin seeds and sesame seeds in a dry pan for 2-3 minutes until fragrant, then blend with the canned tomatoes, chili, cinnamon, allspice, cloves, and oregano into a smooth sauce.",
+      "Return the chicken to the pot, pour over the sauce, and add enough water to cover; simmer for 25-30 minutes until the chicken is tender and the sauce has thickened.",
+      "Meanwhile, cook the rice according to the package instructions and warm the tortillas.",
+      "Serve the chicken and sauce with the rice and tortillas."
+    ],
+    use: [["chicken",450],["pumpkinseeds",40],["sesameseeds",20],["tomatoes",1],["chilipepper",1],["cinnamonstick",1],["allspice",1],["cloves",0.5],["oregano",1],["tortillas",6],["rice",200]] },
+
+  { id: "guinean-kansiye", name: "Kansiye (Guinean Peanut & Okra Beef Stew)",
+    effort: "moderate", time: "40 min", calories: 620, tags: ["guinean", "healthy"], mealPrep: true,
+    steps: [
+      "Brown the beef in a pot for 5-6 minutes; add the onion and cook for 4-5 minutes.",
+      "Add the canned tomatoes and enough water to cover; simmer for 15 minutes.",
+      "Whisk in the peanut butter until smooth, then add the okra and simmer for a further 10-12 minutes until the beef is tender.",
+      "Season with chili and pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["beef",350],["peanutbutter",8],["tomatoes",1],["onion",1],["okra",150],["chilipepper",1],["rice",250]] },
+
+  { id: "guineabissauan-fish-stew", name: "Guinea-Bissauan Okra Fish Stew with Rice",
+    effort: "quick", time: "30 min", calories: 480, tags: ["guineabissauan", "healthy"], mealPrep: false,
+    steps: [
+      "Heat the palm oil and soften the onion and garlic for 4-5 minutes.",
+      "Add the canned tomatoes and okra and simmer for 8-10 minutes.",
+      "Cut the cod into chunks and gently simmer in the sauce for 6-8 minutes until just cooked through.",
+      "Season with pepper.",
+      "Serve over cooked rice."
+    ],
+    use: [["codfillet",450],["okra",150],["tomatoes",1],["onion",1],["palmoil",2],["garlic",2],["rice",250]] },
+
+  { id: "guyanese-cookup-rice", name: "Guyanese Cook-Up Rice with Chicken & Pigeon Peas",
+    effort: "moderate", time: "45 min", calories: 680, tags: ["guyanese", "cheap"], mealPrep: true,
+    steps: [
+      "Brown the chicken in a pot for 6-8 minutes.",
+      "Add the onion, thyme, and chili and cook for 3-4 minutes.",
+      "Stir in the pigeon peas, rice, and coconut milk with enough water to cook the rice according to the package instructions.",
+      "Cover and simmer until the rice is tender and the liquid absorbed, about 18-20 minutes.",
+      "Fluff with a fork, scatter with spring onion, and serve."
+    ],
+    use: [["chicken",350],["pigeonpeas",1],["rice",250],["coconutmilk",1],["onion",1],["freshthyme",3],["springonion",2],["chilipepper",1]] },
+
+  { id: "haitian-griot-diri-kole", name: "Griot with Diri Kole (Haitian Crispy Pork & Rice and Beans)",
+    effort: "moderate", time: "50 min", calories: 700, tags: ["haitian", "fancy"], mealPrep: false,
+    steps: [
+      "Marinate the pork in the lime juice, garlic, parsley, thyme, and chili for at least 20 minutes (longer if time allows).",
+      "Simmer the pork in a little water for 20 minutes until tender, then drain and pan-fry in a hot, dry pan for 8-10 minutes until deeply browned and crisp.",
+      "Meanwhile, soften the onion and remaining garlic in a pot, add the kidney beans, cloves, and rice, and enough water to cook the rice according to the package instructions.",
+      "Cover and simmer until the rice is tender, about 18 minutes.",
+      "Serve the crispy pork with the rice and beans."
+    ],
+    use: [["pork",450],["lime",1],["garlic",3],["freshparsley",10],["freshthyme",3],["chilipepper",1],["kidneybeans",2],["rice",250],["cloves",0.5],["onion",1]] },
+
+  { id: "honduran-baleadas", name: "Baleadas (Honduran Bean & Cheese Tortillas)",
+    effort: "quick", time: "15 min", calories: 480, tags: ["honduran", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Warm the tortillas in a dry pan or microwave.",
+      "Heat the refried beans in a small pan until warmed through.",
+      "Spread a generous layer of refried beans over half of each tortilla.",
+      "Drizzle with sour cream and crumble over the feta.",
+      "Fold the tortillas in half and serve warm."
+    ],
+    use: [["tortillas",6],["refriedbeans",1],["sourcream",60],["feta",150]] },
+
+  { id: "hungarian-goulash", name: "Hungarian Goulash",
+    effort: "involved", time: "100 min", calories: 580, tags: ["hungarian", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the beef in a pot for 6-8 minutes; add the onion and garlic and cook for 4-5 minutes.",
+      "Stir in the smoked paprika and oregano, then add the beef stock; cover and simmer gently for 60 minutes until the beef is tender.",
+      "Add the potatoes, carrot, and pepper and simmer for a further 20-25 minutes until the vegetables are tender.",
+      "Season with pepper.",
+      "Serve hot in deep bowls."
+    ],
+    use: [["stewingbeef",450],["potatoes",400],["carrot",200],["pepper",1],["onion",1],["garlic",2],["smokedpaprika",2],["oregano",1],["beefstockliquid",500]] },
+
+  { id: "icelandic-plokkfiskur", name: "Plokkfiskur (Icelandic Fish & Potato Stew)",
+    effort: "quick", time: "35 min", calories: 480, tags: ["icelandic", "healthy"], mealPrep: true,
+    steps: [
+      "Boil the cod gently in water for 8-10 minutes until just cooked through; reserve the cooking liquid and flake the fish.",
+      "Boil the potatoes until tender, about 15 minutes; roughly mash.",
+      "Soften the onion in a little butter, whisk in the flour, and cook for 1 minute; gradually whisk in the milk and a little of the fish cooking liquid, and simmer until thickened.",
+      "Stir in the curry powder, then fold in the flaked fish and mashed potato.",
+      "Sprinkle with cheese and serve hot, or grill briefly until the cheese melts."
+    ],
+    use: [["codfillet",450],["potatoes",500],["onion",1],["wheatflour",4],["milk",300],["currypowder",1],["cheese",60]] },
+
+  { id: "iranian-ghormeh-sabzi", name: "Ghormeh Sabzi (Persian Herb & Lamb Stew)",
+    effort: "involved", time: "70 min", calories: 620, tags: ["iranian", "fancy"], mealPrep: true,
+    steps: [
+      "Brown the lamb in a pot for 6-8 minutes; add the turmeric and cook for 1 minute.",
+      "Finely chop the spinach, parsley, and cilantro and add to the pot with enough water to cover; simmer for 15 minutes.",
+      "Pierce the dried limes and add to the pot with the white beans.",
+      "Cover and simmer gently for 30-35 minutes until the lamb is tender and the sauce has darkened and thickened.",
+      "Serve over cooked rice."
+    ],
+    use: [["lambmince",400],["spinach",300],["freshparsley",20],["freshcilantro",15],["freshturmeric",10],["driedlime",3],["whitebeans",1],["rice",250]] },
+
+  { id: "iraqi-dolma", name: "Iraqi Dolma (Stuffed Peppers, Courgette & Tomatoes)",
+    effort: "involved", time: "80 min", calories: 560, tags: ["iraqi", "fancy"], mealPrep: true,
+    steps: [
+      "Mix the ground beef with the rice, grated onion, dill, parsley, allspice, and cumin.",
+      "Hollow out the peppers, courgettes, and tomatoes, reserving the tomato tops, and stuff each with the filling.",
+      "Arrange snugly in a pot, replace the tomato tops, and pour over the tomato puree diluted with water to come halfway up the vegetables.",
+      "Cover and simmer gently for 45-50 minutes until the vegetables are tender and the rice is cooked.",
+      "Serve warm."
+    ],
+    use: [["beef",350],["rice",100],["pepper",2],["courgette",2],["freshtomato",3],["onion",1],["tomatopuree",40],["freshdill",8],["freshparsley",8],["allspice",1],["groundcumin",1]] },
+
+  { id: "irish-stew", name: "Irish Stew",
+    effort: "moderate", time: "60 min", calories: 560, tags: ["irish", "cheap"], mealPrep: true,
+    steps: [
+      "Brown the lamb in a pot for 6-8 minutes; add the onion and cook for 4-5 minutes.",
+      "Add the beef stock and thyme; cover and simmer gently for 25 minutes.",
+      "Add the potatoes and carrot and simmer for a further 20-25 minutes until the vegetables are tender and the stew has thickened.",
+      "Season with pepper.",
+      "Scatter with parsley and serve hot."
+    ],
+    use: [["lambmince",450],["potatoes",500],["carrot",200],["onion",2],["freshparsley",8],["freshthyme",3],["beefstockliquid",400]] },
+
+  { id: "israeli-sabich", name: "Sabich (Israeli Fried Eggplant & Egg Pita)",
+    effort: "quick", time: "30 min", calories: 620, tags: ["israeli", "vegetarian", "healthy"], mealPrep: false,
+    steps: [
+      "Slice the eggplant and fry in the olive oil for 3-4 minutes per side until golden and soft.",
+      "Boil the eggs for about 10 minutes, then cool, peel, and slice.",
+      "Blend the chickpeas, tahini, garlic, and lemon juice with a little water into a smooth hummus.",
+      "Dice the cucumber and tomato and toss with parsley for a quick salad.",
+      "Warm the pita and fill with hummus, fried eggplant, egg, and the salad."
+    ],
+    use: [["eggplant",2],["eggs",6],["pita",3],["chickpeas",1],["tahini",3],["lemon",1],["garlic",1],["cucumber",1],["freshtomato",3],["freshparsley",8],["oliveoil",3]] },
+
+  { id: "jamaican-brown-stew-chicken", name: "Brown Stew Chicken with Rice & Peas",
+    effort: "moderate", time: "50 min", calories: 700, tags: ["jamaican", "fancy"], mealPrep: true,
+    steps: [
+      "Heat the sugar in a hot pan until it just starts to caramelize, then add the chicken and brown for 6-8 minutes, turning to coat.",
+      "Add the onion, garlic, allspice, thyme, and chili, and enough water to make a sauce; stir in the soy sauce.",
+      "Cover and simmer for 20-25 minutes until the chicken is cooked through and the sauce has thickened.",
+      "Meanwhile, cook the rice with the coconut milk and kidney beans according to the rice package instructions.",
+      "Serve the stewed chicken over the rice and peas."
+    ],
+    use: [["chicken",450],["sugar",1],["soy",2],["allspice",2],["freshthyme",3],["onion",1],["garlic",2],["chilipepper",1],["kidneybeans",1],["rice",250],["coconutmilk",1]] },
+
+  { id: "japanese-nikujaga", name: "Nikujaga (Japanese Meat & Potato Stew)",
+    effort: "quick", time: "30 min", calories: 480, tags: ["japanese", "healthy"], mealPrep: true,
+    steps: [
+      "Slice the beef thinly and brown in a pot for 3-4 minutes.",
+      "Add the onion and carrot and cook for 3-4 minutes.",
+      "Add the potatoes, soy sauce, mirin, sugar, and enough water to just cover; bring to a simmer.",
+      "Cover and simmer gently for 15-18 minutes until the potatoes are tender.",
+      "Stir in the peas for the last 3-4 minutes and serve."
+    ],
+    use: [["beef",350],["potatoes",500],["onion",1],["carrot",150],["soy",3],["mirin",5],["sugar",1],["peas",100]] },
+
+  { id: "jordanian-mujadara", name: "Mujadara (Jordanian Lentils & Rice with Caramelized Onions)",
+    effort: "moderate", time: "45 min", calories: 480, tags: ["jordanian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    steps: [
+      "Rinse the lentils and simmer in plenty of water for 12-15 minutes until just tender but not mushy; drain.",
+      "Thinly slice the onions and fry slowly in the olive oil for 20-25 minutes, stirring occasionally, until deeply caramelized.",
+      "Set aside two-thirds of the caramelized onions; add the cumin, coriander, and smoked paprika to the rest and stir for 1 minute.",
+      "Add the rice and lentils with enough water to cook the rice according to the package instructions; cover and simmer until tender, about 15-18 minutes.",
+      "Fluff and top with the reserved caramelized onions."
+    ],
+    use: [["redlentils",200],["rice",200],["onion",3],["groundcumin",1],["groundcoriander",1],["smokedpaprika",1],["oliveoil",3]] },
 ];
