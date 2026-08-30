@@ -100,10 +100,143 @@ function tallyHTML(count) {
   }).join("")}</div>`;
 }
 
-// ---------- Tag filtering ----------
-const ALL_TAGS = [...new Set(RECIPES.flatMap(r => r.tags || []))].sort();
-let activeTags = new Set();
+// ---------- Tag taxonomy: parent categories + child tag metadata ----------
+// Single source of truth for how tags group into categories. Adding a new
+// category or reclassifying a tag is a one-place edit here — nothing else
+// in the filtering/rendering code below needs to change. A tag category can
+// draw from real recipe.tags (authored in data.js) or be entirely derived
+// at runtime (see deriveFacetTags) — the filtering logic treats both the
+// same way, so a derived category costs zero per-recipe tagging work, now
+// or when new recipes are added later.
+const TAG_CATEGORIES = [
+  { key: "cuisine",   label: "Cuisine" },
+  { key: "diet",      label: "Diet" },
+  { key: "health",    label: "Health" },
+  { key: "price",     label: "Price" },
+  { key: "occasion",  label: "Occasion" },
+  { key: "protein",   label: "Main Protein" },
+  { key: "calorie",   label: "Calories" },
+  { key: "effort",    label: "Effort" },
+  { key: "practical", label: "Practical" },
+];
+
+const TAG_META = {
+  // ---- cuisine (authored tags) ----
+  dutch:         { category: "cuisine", label: "Dutch" },
+  italian:       { category: "cuisine", label: "Italian" },
+  french:        { category: "cuisine", label: "French" },
+  spanish:       { category: "cuisine", label: "Spanish" },
+  greek:         { category: "cuisine", label: "Greek" },
+  mediterranean: { category: "cuisine", label: "Mediterranean" },
+  indian:        { category: "cuisine", label: "Indian" },
+  thai:          { category: "cuisine", label: "Thai" },
+  vietnamese:    { category: "cuisine", label: "Vietnamese" },
+  chinese:       { category: "cuisine", label: "Chinese" },
+  japanese:      { category: "cuisine", label: "Japanese" },
+  korean:        { category: "cuisine", label: "Korean" },
+  indonesian:    { category: "cuisine", label: "Indonesian" },
+  mexican:       { category: "cuisine", label: "Mexican" },
+  american:      { category: "cuisine", label: "American" },
+  german:        { category: "cuisine", label: "German" },
+  moroccan:      { category: "cuisine", label: "Moroccan" },
+  british:       { category: "cuisine", label: "British" },
+  caribbean:     { category: "cuisine", label: "Caribbean" },
+  african:       { category: "cuisine", label: "African" },
+  surinamese:    { category: "cuisine", label: "Surinamese" },
+  asian:         { category: "cuisine", label: "Asian (general)" },
+
+  // ---- diet (authored) ----
+  vegetarian: { category: "diet", label: "Vegetarian" },
+
+  // ---- health (authored) ----
+  healthy:              { category: "health", label: "Healthy" },
+  unhealthy:            { category: "health", label: "Indulgent" },
+  "high-volume-low-cal": { category: "health", label: "High-Volume, Low-Cal" },
+
+  // ---- price (authored) ----
+  cheap: { category: "price", label: "Budget-Friendly" },
+  fancy: { category: "price", label: "Fancy" },
+
+  // ---- occasion (authored) ----
+  lunchbox: { category: "occasion", label: "Lunchbox-Friendly" },
+
+  // ---- main protein (derived — see deriveFacetTags) ----
+  chicken:      { category: "protein", label: "Chicken" },
+  beef:         { category: "protein", label: "Beef" },
+  pork:         { category: "protein", label: "Pork" },
+  lamb:         { category: "protein", label: "Lamb" },
+  seafood:      { category: "protein", label: "Fish & Seafood" },
+  plantprotein: { category: "protein", label: "Plant-Based" },
+
+  // ---- calories (derived from recipe.calories) ----
+  caloriesLight:    { category: "calorie", label: "Light (<450 kcal)" },
+  caloriesModerate: { category: "calorie", label: "Moderate (450–700 kcal)" },
+  caloriesHearty:   { category: "calorie", label: "Hearty (700+ kcal)" },
+
+  // ---- effort (derived from recipe.effort — already authored, just wasn't filterable) ----
+  quick:    { category: "effort", label: "Quick" },
+  moderate: { category: "effort", label: "Moderate" },
+  involved: { category: "effort", label: "Involved" },
+
+  // ---- practical (derived from recipe.mealPrep) ----
+  mealprep: { category: "practical", label: "Meal-Preppable" },
+};
+
+// Ingredient keys that mark a recipe as containing a given protein. A
+// recipe with none of these is bucketed as plant-based. To extend: add a
+// key list here — no recipe needs editing, since this reads the `use`
+// list that's already there.
+const PROTEIN_INGREDIENT_MAP = [
+  { tag: "chicken", keys: ["chicken"] },
+  { tag: "beef",    keys: ["beef", "beeftartare"] },
+  { tag: "pork",    keys: ["pork", "bacon", "baconlardons", "ham", "bratwurst", "chorizo"] },
+  { tag: "lamb",    keys: ["lambmince"] },
+  { tag: "seafood", keys: ["salmon", "codfillet", "mussels", "prawns"] },
+];
+
+function deriveFacetTags(recipe) {
+  const derived = [];
+  const usedKeys = recipe.use.map(([k]) => k);
+  let hasAnimalProtein = false;
+  PROTEIN_INGREDIENT_MAP.forEach(({ tag, keys }) => {
+    if (keys.some(k => usedKeys.includes(k))) {
+      derived.push(tag);
+      hasAnimalProtein = true;
+    }
+  });
+  if (!hasAnimalProtein) derived.push("plantprotein");
+
+  if (recipe.calories < 450) derived.push("caloriesLight");
+  else if (recipe.calories <= 700) derived.push("caloriesModerate");
+  else derived.push("caloriesHearty");
+
+  if (recipe.mealPrep) derived.push("mealprep");
+  derived.push(recipe.effort);
+
+  return derived;
+}
+
+// Precompute once: every recipe's full facet-tag list (authored + derived),
+// used for all filter matching and counting below.
+RECIPES.forEach(r => { r._facets = [...(r.tags || []), ...deriveFacetTags(r)]; });
+
+// ---------- Tag filtering (faceted: OR within a category, AND across categories) ----------
+let activeFilters = {}; // { categoryKey: Set(tagKey) }
+let openCategory = null; // which category's child drawer is expanded, or null
 let favoritesOnly = false;
+
+function toggleFilterTag(category, tag) {
+  if (!activeFilters[category]) activeFilters[category] = new Set();
+  const set = activeFilters[category];
+  if (set.has(tag)) set.delete(tag); else set.add(tag);
+  if (set.size === 0) delete activeFilters[category];
+}
+
+function matchesActiveFilters(recipe) {
+  return Object.values(activeFilters).every(tagSet =>
+    [...tagSet].some(t => recipe._facets.includes(t))
+  );
+}
 
 function matchingRecipes() {
   let pool = RECIPES;
@@ -111,10 +244,7 @@ function matchingRecipes() {
     const favs = loadFavorites();
     pool = pool.filter(r => favs.includes(r.id));
   }
-  if (activeTags.size > 0) {
-    pool = pool.filter(r => r.tags && [...activeTags].every(t => r.tags.includes(t)));
-  }
-  return pool;
+  return pool.filter(matchesActiveFilters);
 }
 
 // ---------- Favorites (localStorage) ----------
@@ -182,7 +312,8 @@ const budgetValue = document.getElementById("budgetValue");
 const mealCountValue = document.getElementById("mealCountValue");
 const generateBtn = document.getElementById("generateBtn");
 const resultsEl = document.getElementById("results");
-const tagFiltersEl = document.getElementById("tagFilters");
+const tagParentsEl = document.getElementById("tagParents");
+const tagChildrenEl = document.getElementById("tagChildren");
 const tagMatchCountEl = document.getElementById("tagMatchCount");
 const savedMenusEl = document.getElementById("savedMenus");
 const recipeModalBackdrop = document.getElementById("recipeModalBackdrop");
@@ -210,30 +341,67 @@ generateBtn.addEventListener("click", () => {
   render();
 });
 
+// Recipes carrying a given facet tag, scoped to the favorites toggle but
+// deliberately ignoring other active filters — this is "how many recipes
+// have this tag at all," not a live faceted preview of the current
+// selection, which keeps the count stable and easy to reason about while
+// you're browsing a category.
+function tagCount(tag) {
+  const base = favoritesOnly ? RECIPES.filter(r => loadFavorites().includes(r.id)) : RECIPES;
+  return base.filter(r => r._facets.includes(tag)).length;
+}
+
 function renderTagFilters() {
-  const favBtn = `<button type="button" id="favoritesToggle" class="pl-tag pl-tag-fav${favoritesOnly ? " active" : ""}" data-tag="__favorites__">★ Favorites</button>`;
-  const tagBtns = ALL_TAGS.map(tag =>
-    `<button type="button" class="pl-tag${activeTags.has(tag) ? " active" : ""}" data-tag="${tag}">${tag}</button>`
-  ).join("");
-  tagFiltersEl.innerHTML = favBtn + tagBtns;
+  const favActive = favoritesOnly;
+  const parentsHTML = `<button type="button" class="pl-tag-parent pl-tag-fav${favActive ? " active" : ""}" id="favoritesToggle">★ Favorites</button>` +
+    TAG_CATEGORIES.map(cat => {
+      const activeCount = activeFilters[cat.key] ? activeFilters[cat.key].size : 0;
+      const isOpen = openCategory === cat.key;
+      return `<button type="button" class="pl-tag-parent${isOpen ? " open" : ""}${activeCount ? " has-active" : ""}" data-category="${cat.key}">
+        ${cat.label}${activeCount ? `<span class="pl-tag-parent-count">${activeCount}</span>` : ""}
+        <span class="pl-tag-caret">${isOpen ? "▾" : "▸"}</span>
+      </button>`;
+    }).join("");
+  tagParentsEl.innerHTML = parentsHTML;
+
+  if (!openCategory) {
+    tagChildrenEl.innerHTML = "";
+    return;
+  }
+  const childTags = Object.keys(TAG_META)
+    .filter(t => TAG_META[t].category === openCategory)
+    .sort((a, b) => TAG_META[a].label.localeCompare(TAG_META[b].label));
+  const activeSet = activeFilters[openCategory] || new Set();
+  tagChildrenEl.innerHTML = childTags.map(t => {
+    const isActive = activeSet.has(t);
+    return `<button type="button" class="pl-tag${isActive ? " active" : ""}" data-category="${openCategory}" data-tag="${t}">
+      ${TAG_META[t].label}<span class="pl-tag-count">${tagCount(t)}</span>
+    </button>`;
+  }).join("");
 }
 function updateTagCount() {
   const n = matchingRecipes().length;
-  tagMatchCountEl.textContent = (activeTags.size === 0 && !favoritesOnly)
-    ? `${n} recipes total`
-    : `${n} recipe${n === 1 ? "" : "s"} match`;
+  const filtersActive = favoritesOnly || Object.keys(activeFilters).length > 0;
+  tagMatchCountEl.textContent = filtersActive
+    ? `${n} recipe${n === 1 ? "" : "s"} match`
+    : `${n} recipes total`;
 }
-tagFiltersEl.addEventListener("click", (e) => {
+tagParentsEl.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pl-tag-parent");
+  if (!btn) return;
+  if (btn.id === "favoritesToggle") {
+    favoritesOnly = !favoritesOnly;
+  } else {
+    const cat = btn.dataset.category;
+    openCategory = (openCategory === cat) ? null : cat;
+  }
+  renderTagFilters();
+  updateTagCount();
+});
+tagChildrenEl.addEventListener("click", (e) => {
   const btn = e.target.closest(".pl-tag");
   if (!btn) return;
-  const tag = btn.dataset.tag;
-  if (tag === "__favorites__") {
-    favoritesOnly = !favoritesOnly;
-  } else if (activeTags.has(tag)) {
-    activeTags.delete(tag);
-  } else {
-    activeTags.add(tag);
-  }
+  toggleFilterTag(btn.dataset.category, btn.dataset.tag);
   renderTagFilters();
   updateTagCount();
 });
@@ -244,7 +412,7 @@ function render() {
     return;
   }
   if (plan === "no-recipes") {
-    resultsEl.innerHTML = `<div class="pl-warn">No recipes match the selected tags. Try removing one.</div>`;
+    resultsEl.innerHTML = `<div class="pl-warn">No recipes match the selected filters. Try removing one.</div>`;
     return;
   }
   if (plan === "too-low") {

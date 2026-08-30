@@ -102,14 +102,37 @@ body {
 .pl-tags-head { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:8px; }
 .pl-tags-label { font-size:11px; text-transform:uppercase; letter-spacing:0.09em; color: var(--chalk-dim); }
 .pl-tags-count { font-family:'Space Mono', monospace; font-size:11px; color: var(--chalk-dim); }
-.pl-tag-list { display:flex; flex-wrap:wrap; gap:8px; }
 .pl-tag {
   background: var(--panel); border:1px solid var(--rule); color: var(--chalk-dim);
-  border-radius:20px; font-family:'Inter', sans-serif; font-size:12px; text-transform:capitalize;
+  border-radius:20px; font-family:'Inter', sans-serif; font-size:12px;
   padding:6px 13px; cursor:pointer; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  display:inline-flex; align-items:center; gap:6px;
 }
 .pl-tag:hover { border-color: var(--sage); color: var(--chalk); }
 .pl-tag.active { background: var(--sage); border-color: var(--sage); color:#20291f; font-weight:600; }
+.pl-tag-count { font-family:'Space Mono', monospace; font-size:10px; opacity:0.75; }
+
+.pl-tag-parents { display:flex; flex-wrap:wrap; gap:8px; }
+.pl-tag-parent {
+  background: var(--panel); border:1px solid var(--rule); color: var(--chalk);
+  border-radius:8px; font-family:'Inter', sans-serif; font-weight:500; font-size:12.5px;
+  padding:8px 12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.pl-tag-parent:hover { border-color: var(--sage); }
+.pl-tag-parent.open { border-color: var(--sage); background: rgba(143,174,139,0.12); }
+.pl-tag-parent.has-active { border-color: var(--mustard); }
+.pl-tag-parent-count {
+  background: var(--mustard); color:#20291f; font-family:'Space Mono', monospace; font-weight:700;
+  font-size:10px; min-width:16px; height:16px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; padding:0 3px;
+}
+.pl-tag-caret { font-size:9px; color: var(--chalk-dim); }
+
+.pl-tag-children {
+  display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; padding:12px; border-radius:10px;
+  background: rgba(0,0,0,0.15); border:1px solid var(--rule);
+}
+.pl-tag-children:empty { display:none; margin:0; padding:0; border:none; }
 
 .pl-save-row { margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; }
 .pl-save-input {
