@@ -67,15 +67,19 @@ function generatePlan(budgetAmount, mealCount, pool) {
       .map(r => {
         const trial = planCost([...selected, r]);
         const marginal = trial.total - current.total;
-        return { r, marginal, trial };
+        return { r, trial };
       })
-      .filter(c => c.marginal <= remaining + 0.005);
+      .filter(c => c.trial.total - current.total <= remaining + 0.005);
 
     if (candidates.length === 0) break;
 
-    candidates.forEach(c => { c.score = -c.marginal * 1.4 + Math.random() * 0.6; });
-    candidates.sort((a, b) => b.score - a.score);
-    const pick = candidates[0];
+    // Pick uniformly at random among everything that's currently affordable —
+    // no cost-based scoring. A previous version scored candidates by marginal
+    // cost with a small random nudge, but the cost term reliably swamped the
+    // nudge (recipe costs vary by whole euros; the nudge topped out at 0.6),
+    // so the same cheapest-first candidates won almost every time regardless
+    // of the randomness. This is a real random draw instead.
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
 
     selected.push(pick.r);
     current = pick.trial;
