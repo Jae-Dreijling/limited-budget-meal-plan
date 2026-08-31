@@ -335,7 +335,7 @@ const TAG_META = {
   // ---- occasion (authored) ----
   lunchbox: { category: "occasion", label: "Lunchbox-Friendly" },
 
-  // ---- main protein (derived — see deriveFacetTags) ----
+  // ---- main protein (derived, see deriveFacetTags) ----
   chicken:      { category: "protein", label: "Chicken" },
   beef:         { category: "protein", label: "Beef" },
   pork:         { category: "protein", label: "Pork" },
@@ -348,7 +348,7 @@ const TAG_META = {
   caloriesModerate: { category: "calorie", label: "Moderate (450–700 kcal)" },
   caloriesHearty:   { category: "calorie", label: "Hearty (700+ kcal)" },
 
-  // ---- effort (derived from recipe.effort — already authored, just wasn't filterable) ----
+  // ---- effort (derived from recipe.effort, which was already authored but wasn't filterable) ----
   quick:    { category: "effort", label: "Quick" },
   moderate: { category: "effort", label: "Moderate" },
   involved: { category: "effort", label: "Involved" },
@@ -634,7 +634,7 @@ function render() {
       <div><span class="label">Spent</span>${eur(result.spent)}</div>
       <div><span class="label">Left over</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
     </div>
-    <p class="pl-note">Costs are the sum of every ingredient's total need across the week, rounded up to full packs — needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
+    <p class="pl-note">Costs are the sum of every ingredient's total need across the week, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
     <div class="pl-save-row">
       <input type="text" id="menuNameInput" class="pl-save-input" placeholder="Name this menu…" maxlength="40" />
       <button type="button" class="pl-save-btn" id="saveMenuBtn">Save menu</button>

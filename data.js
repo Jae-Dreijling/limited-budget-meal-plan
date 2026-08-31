@@ -1,8 +1,8 @@
 // ---------- Ingredient master list ----------
 // packSize/unit = how the item is actually sold at an NL supermarket.
 // Quantities needed across the whole plan are summed in this unit, then
-// rounded UP to whole packs — so needing 600g of pasta means buying two
-// 500g bags, not 1.2 of one.
+// rounded UP to whole packs. Needing 600g of pasta means buying two 500g
+// bags, not 1.2 of one.
 const ING = {
   pasta:       { name: "pasta",              unit: "g",      packSize: 500,  packLabel: "500 g",                    price: 0.89 },
   rice:        { name: "rice",                unit: "g",      packSize: 1000, packLabel: "1 kg",                     price: 1.99 },
@@ -1714,7 +1714,7 @@ const RECIPES = [
     effort: "moderate", time: "60 min", calories: 620, tags: ["bosnian", "fancy"], mealPrep: true,
     steps: [
       "Preheat the oven to 190°C.",
-      "Mix the raw ground beef with the finely diced onion, parsley, and pepper — do not cook it first.",
+      "Mix the raw ground beef with the finely diced onion, parsley, and pepper. Do not cook it first.",
       "Layer the puff pastry sheets in a round baking dish, brushing lightly with oil between layers, then spread the raw meat filling over.",
       "Roll or fold the pastry over the filling into a coil or layered pie shape.",
       "Brush with oil and bake for 35-40 minutes until golden and the meat is cooked through."
@@ -2374,7 +2374,7 @@ const RECIPES = [
       "Marinate the beef steaks in lemon juice, crushed garlic, cumin, smoked paprika and a tablespoon of olive oil for 15 minutes.",
       "Pan-sear or grill the steaks over high heat, 3-4 minutes per side, then rest and slice.",
       "Meanwhile sauté the onion and chopped tomato in the remaining oil until soft.",
-      "Stir in the spinach (standing in for the traditional sukuma wiki collard greens) and wilt for 3-4 minutes with a pinch of salt.",
+      "Stir in the spinach, used here in place of the collard greens traditional to sukuma wiki, and wilt for 3-4 minutes with a pinch of salt.",
       "Serve the sliced beef over the greens."
     ],
     use: [["beefsteak",2],["lemon",1],["garlic",3],["groundcumin",1],["smokedpaprika",1],["oliveoil",2],["spinach",300],["onion",1],["freshtomato",2]] },
@@ -2462,7 +2462,7 @@ const RECIPES = [
       "Brown the chicken pieces in the palm oil.",
       "Add the onion, tomato and chili and cook until softened, about 5 minutes.",
       "Stir in the peanut butter and a splash of water, then simmer for 15 minutes.",
-      "Fold in the spinach (standing in for the jute or cocoyam leaves used locally) and cook until wilted.",
+      "Fold in the spinach, filling in for the jute or cocoyam leaves used locally, and cook until wilted.",
       "Serve over steamed rice."
     ],
     use: [["chicken",400],["spinach",300],["palmoil",2],["onion",2],["freshtomato",3],["chilipepper",1],["peanutbutter",2],["rice",250]] },
@@ -2503,7 +2503,7 @@ const RECIPES = [
   { id: "luxembourg-judd-gaardebounen", name: "Judd mat Gaardebounen (Luxembourg Smoky Bacon with Broad Beans)",
     effort: "moderate", time: "50 min", calories: 580, tags: ["luxembourgish", "hearty"], mealPrep: true,
     steps: [
-      "Simmer the bacon lardons (standing in for Luxembourg's traditional smoked pork collar joint) with the leek, carrot, celery and onion in plenty of water for 25 minutes; drain, reserving a cup of the stock.",
+      "Simmer the bacon lardons, a practical swap for Luxembourg's traditional smoked pork collar joint, with the leek, carrot, celery and onion in plenty of water for 25 minutes; drain, reserving a cup of the stock.",
       "Melt the butter in a pan and stir in the broad beans with a splash of the reserved stock; warm through gently.",
       "Boil the potatoes until tender.",
       "Slice the bacon and vegetables.",
@@ -2519,7 +2519,7 @@ const RECIPES = [
     steps: [
       "Brown the beef with the onion and garlic in a little oil.",
       "Add the grated ginger and canned tomatoes with enough water to cover; simmer 35 minutes until the beef is tender.",
-      "Stir in the spinach (standing in for Madagascar's anamamy leafy greens) and cook 5 minutes until wilted.",
+      "Stir in the spinach, which fills in here for Madagascar's anamamy leafy greens, and cook 5 minutes until wilted.",
       "Season with salt.",
       "Serve over steamed rice."
     ],
@@ -2553,7 +2553,7 @@ const RECIPES = [
       "Drain the tuna and flake it into a bowl.",
       "Mix in the desiccated coconut, finely chopped onion, lime juice and chopped chili.",
       "Season with salt to taste.",
-      "Warm the pita bread (standing in for Maldivian roshi flatbread).",
+      "Warm the pita bread, used here instead of Maldivian roshi flatbread.",
       "Serve the tuna salad with the warm flatbread for scooping."
     ],
     use: [["tuna",2],["desiccatedcoconut",60],["onion",1],["lime",2],["chilipepper",1],["pita",4]] },
@@ -2576,7 +2576,7 @@ const RECIPES = [
       "Pour it onto a board or plate and let it firm up slightly before slicing into wedges.",
       "Meanwhile fry the pork in its own fat until browned and cooked through.",
       "Fry the eggs separately, sunny-side up.",
-      "Serve the mămăligă topped with crumbled feta (standing in for brânză), sour cream, the fried pork and a fried egg."
+      "Serve the mămăligă topped with crumbled feta in place of brânză, plus sour cream, the fried pork and a fried egg."
     ],
     use: [["cornmeal",300],["pork",300],["eggs",3],["feta",100],["sourcream",1]] },
 
@@ -2596,7 +2596,7 @@ const RECIPES = [
     steps: [
       "Boil the potatoes until tender, then mash roughly.",
       "Bring salted water to the boil, melt in the butter, and whisk in the cornmeal, stirring constantly for 15-20 minutes until very thick.",
-      "Beat the mashed potato into the cornmeal along with the grated gouda (standing in for kajmak) until stretchy and well combined.",
+      "Beat the mashed potato into the cornmeal along with the grated gouda, a stand-in for kajmak, until stretchy and well combined.",
       "Taste and adjust the seasoning.",
       "Serve hot with a dollop of sour cream."
     ],
@@ -2608,7 +2608,7 @@ const RECIPES = [
       "Sauté the onion and garlic until soft.",
       "Add the canned tomatoes and simmer 5 minutes.",
       "Stir in the peanut butter and coconut milk until smooth.",
-      "Add the spinach (standing in for young cassava leaves) and prawns, and simmer 12-15 minutes until the greens are very soft and the sauce has thickened.",
+      "Add the spinach, used here for the young cassava leaves this dish traditionally calls for, and the prawns, and simmer 12-15 minutes until the greens are very soft and the sauce has thickened.",
       "Serve over rice."
     ],
     use: [["onion",1],["garlic",3],["tomatoes",1],["peanutbutter",3],["coconutmilk",1],["spinach",300],["prawns",150],["rice",250]] },
@@ -2672,7 +2672,7 @@ const RECIPES = [
     effort: "moderate", time: "45 min", calories: 560, tags: ["nicaraguan", "cheap"], mealPrep: false,
     steps: [
       "Boil the cassava in salted water for 20-25 minutes until tender.",
-      "Meanwhile roast or fry the pork belly until deeply crisp, then chop into pieces (standing in for chicharrones).",
+      "Meanwhile roast or fry the pork belly until deeply crisp, then chop into pieces; this takes the place of chicharrones.",
       "Toss the shredded cabbage with the chopped tomato, onion and rice vinegar for a quick curtido-style salad.",
       "Drain the cassava.",
       "Serve the cassava topped with the crispy pork and the cabbage salad."
@@ -2686,7 +2686,7 @@ const RECIPES = [
       "Add the onion and chili and cook until soft.",
       "Stir the egusi seeds into a little water to form a paste, then add to the pot along with the dried anchovies.",
       "Simmer 15-20 minutes, stirring occasionally, until the egusi has cooked through and thickened the soup.",
-      "Fold in the spinach (standing in for ugu or bitter leaf) and cook a further 5 minutes; serve with rice."
+      "Fold in the spinach in place of ugu or bitter leaf, and cook a further 5 minutes; serve with rice."
     ],
     use: [["stewingbeef",400],["palmoil",2],["onion",1],["chilipepper",1],["egusiseeds",150],["driedanchovies",20],["spinach",300],["rice",250]] },
 
@@ -2694,7 +2694,7 @@ const RECIPES = [
     effort: "moderate", time: "30 min (plus chilling)", calories: 460, tags: ["northkorean", "healthy"], mealPrep: false,
     steps: [
       "Chill the beef stock in the fridge, seasoned with rice vinegar and sugar, until very cold.",
-      "Cook the rice noodles (standing in for the traditional buckwheat naengmyeon noodles) according to the pack, then rinse under cold water until chilled.",
+      "Cook the rice noodles, used here instead of the traditional buckwheat naengmyeon noodles, according to the pack, then rinse under cold water until chilled.",
       "Sear the beef steak and slice thinly once rested.",
       "Divide the noodles among bowls and ladle over the icy broth.",
       "Top with the sliced beef, cucumber ribbons and a halved boiled egg."
@@ -2765,7 +2765,7 @@ const RECIPES = [
       "Brown the chicken pieces, then add the onion and garlic and cook until soft.",
       "Add water to cover, the corn on the cob, cassava and sweet potato, and simmer 30 minutes.",
       "Stir in the shredded cabbage and oregano and cook a further 10 minutes until the vegetables are tender.",
-      "Finish with plenty of chopped cilantro (standing in for the traditional culantro herb).",
+      "Finish with plenty of chopped cilantro in place of the traditional culantro herb.",
       "Serve with rice."
     ],
     use: [["chicken",500],["onion",2],["garlic",3],["corncob",2],["cassava",300],["sweetpotato",300],["pointedcabbage",200],["oregano",1],["freshcilantro",15],["rice",250]] },
@@ -2852,7 +2852,7 @@ const RECIPES = [
     steps: [
       "Sauté the onion and garlic in the palm oil until soft.",
       "Add the diced eggplant and cook 5 minutes.",
-      "Stir in the spinach (standing in for pounded cassava leaves) and chopped tomato; cover and simmer 20-25 minutes until very soft.",
+      "Stir in the spinach, used here for the pounded cassava leaves this dish traditionally uses, and chopped tomato; cover and simmer 20-25 minutes until very soft.",
       "Stir in the peanut butter until well combined.",
       "Serve with rice or steamed plantain."
     ],
@@ -2864,7 +2864,7 @@ const RECIPES = [
   { id: "kittitian-saltfish", name: "Stewed Saltfish with Spicy Plantains (Saint Kitts and Nevis)",
     effort: "moderate", time: "35 min", calories: 480, tags: ["kittitian", "healthy"], mealPrep: false,
     steps: [
-      "Poach the cod in simmering water for 8 minutes until it flakes easily, then flake it (standing in for salted, dried codfish).",
+      "Poach the cod in simmering water for 8 minutes until it flakes easily, then flake it; fresh cod stands in here for the salted, dried codfish traditionally used.",
       "Sauté the onion, pepper and chili in oil until soft.",
       "Add the flaked cod, thyme and parsley, and cook together for 5 minutes.",
       "Slice the plantain and fry in a separate pan until golden and caramelized.",
@@ -2875,7 +2875,7 @@ const RECIPES = [
   { id: "saintlucian-green-fig-saltfish", name: "Green Fig and Saltfish (Saint Lucian Plantain & Cod)",
     effort: "moderate", time: "40 min", calories: 460, tags: ["saintlucian", "healthy"], mealPrep: false,
     steps: [
-      "Boil the plantain (standing in for unripe green banana) in salted water for 15 minutes until just tender; slice.",
+      "Boil the plantain, used in place of unripe green banana, in salted water for 15 minutes until just tender; slice.",
       "Poach the cod for 8 minutes until it flakes easily, then flake it.",
       "Sauté the onion, garlic and pepper until soft, then add the tomato, thyme and allspice.",
       "Stir in the flaked cod and cook together for 5 minutes.",
@@ -2886,7 +2886,7 @@ const RECIPES = [
   { id: "vincentian-breadfruit-saltfish", name: "Roast Breadfruit and Saltfish (Saint Vincent and the Grenadines)",
     effort: "moderate", time: "45 min", calories: 460, tags: ["vincentian", "healthy"], mealPrep: false,
     steps: [
-      "Roast the sweet potato (standing in for breadfruit) at 200°C for 30-35 minutes until tender; slice when cool enough to handle.",
+      "Roast the sweet potato in place of breadfruit at 200°C for 30-35 minutes until tender; slice when cool enough to handle.",
       "Poach the cod for 8 minutes until it flakes easily, then flake it.",
       "Sauté the onion and tomato in oil until soft.",
       "Add the flaked cod, sliced cucumber and butter, and simmer 5 minutes.",
@@ -2977,7 +2977,7 @@ const RECIPES = [
       "Grate the potatoes finely and mix with the flour, egg and a pinch of salt into a sticky dough.",
       "Press small pieces of the dough directly into a pot of boiling salted water and cook until they float, 2-3 minutes; drain.",
       "Fry the bacon lardons until crisp.",
-      "Toss the warm dumplings with the crumbled feta (standing in for bryndza) until creamy.",
+      "Toss the warm dumplings with the crumbled feta, used here in place of bryndza, until creamy.",
       "Top with the crispy bacon to serve."
     ],
     use: [["potatoes",800],["wheatflour",6],["eggs",1],["feta",150],["baconlardons",150]] },
@@ -3000,7 +3000,7 @@ const RECIPES = [
       "Sear the beef over high heat until browned.",
       "Add the onion, pepper and potatoes and cook 15-18 minutes, covered, until the potatoes are tender.",
       "Finish with plenty of fresh cilantro.",
-      "Warm the pita bread (standing in for Somali canjeero flatbread) and serve alongside."
+      "Warm the pita bread in place of Somali canjeero flatbread, and serve alongside."
     ],
     use: [["stewingbeef",450],["groundcumin",1],["groundcoriander",1],["groundcardamom",1],["groundcinnamon",1],["onion",1],["pepper",1],["potatoes",300],["freshcilantro",15],["pita",4]] },
 
@@ -3041,7 +3041,7 @@ const RECIPES = [
     effort: "moderate", time: "65 min", calories: 560, tags: ["surinamese", "hearty"], mealPrep: true,
     steps: [
       "Poach the chicken in water with the lime juice until cooked through, about 20 minutes; shred and reserve the stock.",
-      "Grate the sweet potato (standing in for pomtajer root) coarsely.",
+      "Grate the sweet potato coarsely; it fills in here for pomtajer root.",
       "Mix the grated sweet potato with the shredded chicken, tomato puree, nutmeg and a splash of the reserved stock.",
       "Spread into a baking dish and top with breadcrumbs.",
       "Bake at 190°C for 30-35 minutes until golden and set."
@@ -3095,7 +3095,7 @@ const RECIPES = [
   { id: "tajik-qurutob", name: "Qurutob (Tajik Layered Flatbread & Yogurt Salad)",
     effort: "quick", time: "20 min", calories: 460, tags: ["tajik", "vegetarian", "cheap"], mealPrep: false,
     steps: [
-      "Whisk the yogurt with a splash of water until it becomes a thin, pourable sauce (standing in for qurut).",
+      "Whisk the yogurt with a splash of water until it becomes a thin, pourable sauce that takes the place of qurut.",
       "Tear the pita bread into bite-sized strips and layer in a large shallow dish.",
       "Pour the yogurt sauce evenly over the bread.",
       "Fry the onion in oil until golden and scatter over the top.",
@@ -3142,7 +3142,7 @@ const RECIPES = [
       "Sauté the onion and garlic in olive oil for 2 minutes.",
       "Add the pepper and canned tomatoes, then stir in the harissa, cumin and smoked paprika.",
       "Cover and simmer 15 minutes.",
-      "Add the sliced chorizo (standing in for merguez sausage) and cook a further 10 minutes.",
+      "Add the sliced chorizo in place of merguez sausage, and cook a further 10 minutes.",
       "Crack the eggs directly into the sauce, cover, and cook 5-6 minutes until just set; serve with crusty bread."
     ],
     use: [["onion",1],["garlic",2],["oliveoil",2],["pepper",1],["tomatoes",1],["harissa",2],["groundcumin",1],["smokedpaprika",1],["chorizo",200],["eggs",4],["bread",4]] },
@@ -3177,7 +3177,7 @@ const RECIPES = [
   { id: "ugandan-matooke", name: "Matooke (Ugandan Steamed Mashed Plantain)",
     effort: "moderate", time: "45 min", calories: 460, tags: ["ugandan", "vegetarian", "cheap", "healthy"], mealPrep: false,
     steps: [
-      "Peel the plantains (standing in for Uganda's starchy matooke bananas) and cut into large chunks.",
+      "Peel the plantains, used here for Uganda's starchy matooke bananas, and cut into large chunks.",
       "Sauté the onion in oil until soft, then stir in the garlic and ginger for 1 minute.",
       "Add the chopped tomato and cook until it breaks down.",
       "Add the plantain chunks and a splash of water; cover and steam gently for 30-35 minutes until very tender.",
@@ -3199,7 +3199,7 @@ const RECIPES = [
   { id: "emirati-harees", name: "Harees (Emirati Wheat & Chicken Porridge)",
     effort: "moderate", time: "60 min", calories: 520, tags: ["emirati", "hearty"], mealPrep: true,
     steps: [
-      "Simmer the chicken with the bulgur (standing in for whole wheat berries), cinnamon stick and a good pinch of salt in plenty of water for 40-45 minutes until the chicken is falling-apart tender and the bulgur is very soft.",
+      "Simmer the chicken with the bulgur, used in place of whole wheat berries, the cinnamon stick and a good pinch of salt in plenty of water for 40-45 minutes until the chicken is falling-apart tender and the bulgur is very soft.",
       "Remove any bones and shred the chicken back into the pot.",
       "Beat vigorously with a wooden spoon over low heat for 5-10 minutes until smooth and porridge-like, adding water as needed.",
       "Stir in a knob of butter.",
