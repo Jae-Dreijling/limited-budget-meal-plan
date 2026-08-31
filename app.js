@@ -789,8 +789,10 @@ render();
 renderSavedMenus();
 
 // ---------- PWA service worker registration ----------
+// Registered immediately rather than deferred to the load event: modern
+// browsers handle this fine without competing for initial-load bandwidth,
+// and some PWA auditing tools (PWABuilder included) can miss a registration
+// that only happens after their own scan timeout.
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
-  });
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
 }

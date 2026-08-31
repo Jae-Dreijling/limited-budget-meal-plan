@@ -1,4 +1,4 @@
-const CACHE_NAME = "tally-and-thyme-v2";
+const CACHE_NAME = "tally-and-thyme-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,8 @@ const ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./privacy-policy.html",
+  "./screenshot-narrow.png",
+  "./screenshot-wide.png",
 ];
 
 self.addEventListener("install", (event) => {
