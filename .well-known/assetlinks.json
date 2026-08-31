@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.kaeljourney.tallyandthyme.twa",
+    "sha256_cert_fingerprints": ["E9:CF:75:B1:7D:39:87:81:60:1E:CD:14:11:B9:4E:D4:40:0D:10:C9:92:67:5F:48:D0:75:25:6F:FE:E2:D9:F5"]
+  }
+}]
