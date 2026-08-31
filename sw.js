@@ -1,4 +1,4 @@
-const CACHE_NAME = "pantry-ledger-v15";
+const CACHE_NAME = "tally-and-thyme-v1";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
+  "./privacy-policy.html",
 ];
 
 self.addEventListener("install", (event) => {

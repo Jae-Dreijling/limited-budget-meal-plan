@@ -67,6 +67,39 @@ prompt you automatically).
 Either way it opens full-screen, with its own icon, no browser bar — the
 manifest + service worker are what make that possible.
 
+## Publishing to the Google Play Store
+
+The app is already PWA-ready (manifest with maskable icons, service
+worker, offline caching), so it can go to Play Store as a **Trusted Web
+Activity (TWA)** — a thin native wrapper that shows this same site
+full-screen, no browser chrome. No rewrite needed.
+
+**Recommended tool: [PWABuilder](https://www.pwabuilder.com/).** Paste
+your live Cloudflare Pages URL in, it audits the manifest/service worker
+and generates a signed Android App Bundle (`.aab`) — no Android Studio or
+local SDK required. (Bubblewrap CLI is the alternative if you later want
+deeper native customization; it needs Node + JDK + the Android SDK
+installed locally.)
+
+Steps, once you're ready:
+
+1. Deploy the current code to Cloudflare Pages (see above) and confirm
+   the live URL loads correctly.
+2. Go to pwabuilder.com, enter that URL, and generate the Android package.
+   It will also generate a `assetlinks.json` file (proves you own the
+   domain, so the wrapped app opens without any browser UI).
+3. Upload that `assetlinks.json` to `/.well-known/assetlinks.json` on
+   this same site (create a `.well-known` folder alongside `index.html`
+   and re-deploy).
+4. Create a Google Play Developer account ($25 one-time) at
+   [play.google.com/console](https://play.google.com/console).
+5. In the store listing, set the privacy policy URL to
+   `https://<your-domain>/privacy-policy.html` (already included in this
+   repo — see `privacy-policy.html`). Fill out the data-safety
+   questionnaire truthfully: no data is collected (see that page for why).
+6. Upload the `.aab` PWABuilder generated, add screenshots + a feature
+   graphic, and submit for review.
+
 ## Customizing later
 
 - **Add/change recipes or prices:** edit the `ING` and `RECIPES` objects

@@ -60,15 +60,10 @@ function generatePlan(budgetAmount, mealCount, pool) {
   const selected = [];
   let current = planCost([]);
 
-  // Phase 1: random picks, but each one is only allowed if enough budget
-  // is left afterward to still cover every remaining dinner slot at worst
-  // case (each remaining slot costed at the cheapest still-available
-  // recipe's own standalone price, ignoring any pack-sharing discount).
-  // Without this reserve, a random early pick can eat most of the budget
-  // and leave too little for the rest, so the plan falls short of the
-  // requested count even though a full-count, lower-cost combination was
-  // possible — hitting the requested dinner count matters more than any
-  // single pick being cost-optimal or "interesting."
+  // Phase 1: random picks, but reserve enough budget first to still cover
+  // every remaining slot at worst case (cheapest available recipe, no pack
+  // sharing). Otherwise one early random pick can eat the budget and leave
+  // the plan short of the requested count.
   while (selected.length < mealCount) {
     const remainingPool = pool.filter(r => !selected.includes(r));
     if (remainingPool.length === 0) break;
@@ -90,11 +85,9 @@ function generatePlan(budgetAmount, mealCount, pool) {
     current = pick.trial;
   }
 
-  // Phase 2: the reserve above is a conservative, no-sharing estimate, so it
-  // can occasionally stop short even when real (sharing-aware) marginal
-  // costs would still fit the requested count. If we're short, keep filling
-  // remaining slots cheapest-first using actual marginal cost, to maximize
-  // the chance of still reaching the requested number of dinners.
+  // Phase 2: that reserve is conservative and can stop short even when real
+  // (pack-sharing-aware) costs would still fit. If we're short, fill the
+  // rest cheapest-first using actual marginal cost.
   while (selected.length < mealCount) {
     const remainingBudget = budgetAmount - current.total;
     const affordable = pool
@@ -130,13 +123,10 @@ function tallyHTML(count) {
 }
 
 // ---------- Tag taxonomy: parent categories + child tag metadata ----------
-// Single source of truth for how tags group into categories. Adding a new
-// category or reclassifying a tag is a one-place edit here — nothing else
-// in the filtering/rendering code below needs to change. A tag category can
-// draw from real recipe.tags (authored in data.js) or be entirely derived
-// at runtime (see deriveFacetTags) — the filtering logic treats both the
-// same way, so a derived category costs zero per-recipe tagging work, now
-// or when new recipes are added later.
+// New category or tag reclassification: edit here, nothing else needs to
+// change. Categories can pull from authored recipe.tags or be derived at
+// runtime (see deriveFacetTags); filtering treats both the same way, so
+// derived categories need zero per-recipe tagging.
 const TAG_CATEGORIES = [
   { key: "cuisine",   label: "Cuisine" },
   { key: "diet",      label: "Diet" },
@@ -367,10 +357,9 @@ const TAG_META = {
   mealprep: { category: "practical", label: "Meal-Preppable" },
 };
 
-// Ingredient keys that mark a recipe as containing a given protein. A
-// recipe with none of these is bucketed as plant-based. To extend: add a
-// key list here — no recipe needs editing, since this reads the `use`
-// list that's already there.
+// Ingredient keys that mark a recipe as containing a given protein.
+// No match = bucketed as plant-based. To extend, add a key list here;
+// no recipe needs editing since this just reads the existing `use` list.
 const PROTEIN_INGREDIENT_MAP = [
   { tag: "chicken", keys: ["chicken"] },
   { tag: "beef",    keys: ["beef", "beeftartare"] },
@@ -433,7 +422,7 @@ function matchingRecipes() {
 }
 
 // ---------- Favorites (localStorage) ----------
-const FAVORITES_KEY = "pantryLedgerFavorites";
+const FAVORITES_KEY = "tallyAndThymeFavorites";
 
 function loadFavorites() {
   try {
@@ -455,7 +444,7 @@ function toggleFavorite(id) {
 }
 
 // ---------- Saved menus (localStorage) ----------
-const SAVED_MENUS_KEY = "pantryLedgerSavedMenus";
+const SAVED_MENUS_KEY = "tallyAndThymeSavedMenus";
 
 function loadSavedMenus() {
   try {
@@ -527,10 +516,9 @@ generateBtn.addEventListener("click", () => {
 });
 
 // Recipes carrying a given facet tag, scoped to the favorites toggle but
-// deliberately ignoring other active filters — this is "how many recipes
-// have this tag at all," not a live faceted preview of the current
-// selection, which keeps the count stable and easy to reason about while
-// you're browsing a category.
+// ignoring other active filters. This is "how many recipes have this tag
+// at all," not a live count of the current selection, so the number stays
+// stable while browsing a category.
 function tagCount(tag) {
   const base = favoritesOnly ? RECIPES.filter(r => loadFavorites().includes(r.id)) : RECIPES;
   return base.filter(r => r._facets.includes(tag)).length;
@@ -593,7 +581,7 @@ tagChildrenEl.addEventListener("click", (e) => {
 
 function render() {
   if (!plan) {
-    resultsEl.innerHTML = `<div class="pl-empty">Nothing planned yet — pick your numbers above and generate a ledger.</div>`;
+    resultsEl.innerHTML = `<div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>`;
     return;
   }
   if (plan === "no-recipes") {
@@ -716,7 +704,7 @@ function renderRecipeModal(recipe) {
       <button type="button" class="pl-modal-report-btn" id="modalReportBtn">Report an issue with this recipe</button>
     </div>
     <div class="pl-report-panel" id="reportPanel">
-      <p class="pl-report-note">This opens your email app with a message to ${REPORT_EMAIL} pre-filled — Pantry Ledger is a static site with no server, so nothing is sent automatically until you hit send there.</p>
+      <p class="pl-report-note">This opens your email app with a message to ${REPORT_EMAIL} pre-filled. Tally and Thyme is a static site with no server, so nothing sends automatically; it only goes out once you hit send there.</p>
       <textarea id="reportText" placeholder="What's wrong with this recipe?" maxlength="1000"></textarea>
       <button type="button" class="pl-report-send" id="reportSendBtn">Open email to send</button>
     </div>
@@ -735,7 +723,7 @@ function renderRecipeModal(recipe) {
 
   document.getElementById("reportSendBtn").addEventListener("click", () => {
     const text = document.getElementById("reportText").value.trim();
-    const subject = encodeURIComponent(`Pantry Ledger recipe report: ${recipe.name}`);
+    const subject = encodeURIComponent(`Tally and Thyme recipe report: ${recipe.name}`);
     const body = encodeURIComponent(`Recipe: ${recipe.name} (${recipe.id})\n\n${text}`);
     window.location.href = `mailto:${REPORT_EMAIL}?subject=${subject}&body=${body}`;
   });
@@ -744,7 +732,7 @@ function renderRecipeModal(recipe) {
 function renderSavedMenus() {
   const menus = loadSavedMenus();
   if (menus.length === 0) {
-    savedMenusEl.innerHTML = `<div class="pl-empty">No saved menus yet — generate a plan and save it to keep it here.</div>`;
+    savedMenusEl.innerHTML = `<div class="pl-empty">No saved menus yet. Generate a plan and save it to keep it here.</div>`;
     return;
   }
   savedMenusEl.innerHTML = menus.map(m => {

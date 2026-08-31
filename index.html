@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Pantry Ledger</title>
+  <title>Tally and Thyme</title>
 
   <meta name="description" content="Budget-based weekly dinner planner that reuses shared ingredients." />
 
@@ -14,14 +14,14 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Pantry Ledger" />
+  <meta name="apple-mobile-web-app-title" content="Tally and Thyme" />
 
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="pl-app">
     <div class="pl-header">
-      <h1 class="pl-title">Pantry <span>Ledger</span></h1>
+      <h1 class="pl-title">Tally and <span>Thyme</span></h1>
     </div>
     <p class="pl-sub">NL supermarket price estimates, sized for three servings. Every ingredient's total need is rounded up to whole packs before pricing.</p>
 
@@ -53,13 +53,20 @@
     </div>
 
     <div id="results">
-      <div class="pl-empty">Nothing planned yet — pick your numbers above and generate a ledger.</div>
+      <div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>
     </div>
 
     <div class="pl-saved">
       <p class="pl-saved-title">Saved menus</p>
       <div id="savedMenus"></div>
     </div>
+
+    <div class="pl-disclaimer">
+      <p>Prices are based on Dutch supermarket listings and may not be 100% accurate.</p>
+      <p>Calorie figures and "healthy"/"unhealthy" tags are estimated labels for planning purposes, not medical or dietary advice.</p>
+    </div>
+
+    <p class="pl-footer"><a href="privacy-policy.html">Privacy Policy</a></p>
   </div>
 
   <div class="pl-modal-backdrop" id="recipeModalBackdrop">
