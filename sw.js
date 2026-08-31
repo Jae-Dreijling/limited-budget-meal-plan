@@ -1,4 +1,4 @@
-const CACHE_NAME = "pantry-ledger-v14";
+const CACHE_NAME = "pantry-ledger-v15";
 const ASSETS = [
   "./",
   "./index.html",

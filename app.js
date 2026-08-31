@@ -60,27 +60,52 @@ function generatePlan(budgetAmount, mealCount, pool) {
   const selected = [];
   let current = planCost([]);
 
+  // Phase 1: random picks, but each one is only allowed if enough budget
+  // is left afterward to still cover every remaining dinner slot at worst
+  // case (each remaining slot costed at the cheapest still-available
+  // recipe's own standalone price, ignoring any pack-sharing discount).
+  // Without this reserve, a random early pick can eat most of the budget
+  // and leave too little for the rest, so the plan falls short of the
+  // requested count even though a full-count, lower-cost combination was
+  // possible — hitting the requested dinner count matters more than any
+  // single pick being cost-optimal or "interesting."
   while (selected.length < mealCount) {
-    const remaining = budgetAmount - current.total;
-    const candidates = pool
-      .filter(r => !selected.includes(r))
-      .map(r => {
-        const trial = planCost([...selected, r]);
-        const marginal = trial.total - current.total;
-        return { r, trial };
-      })
-      .filter(c => c.trial.total - current.total <= remaining + 0.005);
+    const remainingPool = pool.filter(r => !selected.includes(r));
+    if (remainingPool.length === 0) break;
+
+    const remainingBudget = budgetAmount - current.total;
+    const slotsLeftAfterThisPick = mealCount - selected.length - 1;
+    const reserve = slotsLeftAfterThisPick > 0
+      ? slotsLeftAfterThisPick * cheapestFullCost(remainingPool)
+      : 0;
+
+    const candidates = remainingPool
+      .map(r => ({ r, trial: planCost([...selected, r]) }))
+      .filter(c => (c.trial.total - current.total) <= remainingBudget - reserve + 0.005);
 
     if (candidates.length === 0) break;
 
-    // Pick uniformly at random among everything that's currently affordable —
-    // no cost-based scoring. A previous version scored candidates by marginal
-    // cost with a small random nudge, but the cost term reliably swamped the
-    // nudge (recipe costs vary by whole euros; the nudge topped out at 0.6),
-    // so the same cheapest-first candidates won almost every time regardless
-    // of the randomness. This is a real random draw instead.
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    selected.push(pick.r);
+    current = pick.trial;
+  }
 
+  // Phase 2: the reserve above is a conservative, no-sharing estimate, so it
+  // can occasionally stop short even when real (sharing-aware) marginal
+  // costs would still fit the requested count. If we're short, keep filling
+  // remaining slots cheapest-first using actual marginal cost, to maximize
+  // the chance of still reaching the requested number of dinners.
+  while (selected.length < mealCount) {
+    const remainingBudget = budgetAmount - current.total;
+    const affordable = pool
+      .filter(r => !selected.includes(r))
+      .map(r => ({ r, trial: planCost([...selected, r]) }))
+      .filter(c => (c.trial.total - current.total) <= remainingBudget + 0.005)
+      .sort((a, b) => (a.trial.total - current.total) - (b.trial.total - current.total));
+
+    if (affordable.length === 0) break;
+
+    const pick = affordable[0];
     selected.push(pick.r);
     current = pick.trial;
   }
