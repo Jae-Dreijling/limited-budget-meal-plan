@@ -80,7 +80,26 @@ function generatePlan(budgetAmount, mealCount, pool) {
 
     if (candidates.length === 0) break;
 
-    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    // Weighted random pick: every affordable candidate can still be chosen
+    // (that's what keeps regenerate genuinely varied), but candidates with
+    // lower marginal cost, i.e. ones that reuse ingredients already being
+    // bought for other selected recipes, get proportionally better odds.
+    // SHARING_TEMPERATURE sets how strongly that pull is: a candidate whose
+    // marginal cost is one temperature-unit cheaper than another's is about
+    // e times (~2.7x) more likely to be picked, not a guaranteed win over it.
+    const SHARING_TEMPERATURE = 1.5; // euros
+    const weighted = candidates.map(c => ({
+      ...c,
+      weight: Math.exp(-(c.trial.total - current.total) / SHARING_TEMPERATURE),
+    }));
+    const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let pick = weighted[weighted.length - 1];
+    for (const c of weighted) {
+      roll -= c.weight;
+      if (roll <= 0) { pick = c; break; }
+    }
+
     selected.push(pick.r);
     current = pick.trial;
   }
