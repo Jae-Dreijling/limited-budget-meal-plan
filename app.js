@@ -56,14 +56,27 @@ function buildPlanResult(selected, budgetAmount, requested) {
   };
 }
 
-function generatePlan(budgetAmount, mealCount, pool) {
+// How strongly a plan favors shared ingredients is controlled by a
+// "temperature": 0 means always take the cheapest (most sharing-friendly)
+// candidate, higher means progressively closer to picking uniformly at
+// random. `regenerateAttempt` is how many times Generate has been pressed
+// in a row under the *same* budget/dinner-count/filters (the caller resets
+// it to 0 whenever any of those change). Temperature ramps up from 0 with
+// each attempt, approaching TEMPERATURE_CEILING, so the very first plan for
+// a given set of settings is fully sharing-optimized, and each subsequent
+// regenerate loosens that a little further toward genuine variety, slowly.
+const SHARING_TEMPERATURE_CEILING = 4; // euros; temperature this ramp approaches at high attempt counts
+const SHARING_RAMP_DECAY = 0.9; // lower = ramps toward randomness faster; higher = stays sharing-optimized longer
+
+function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
   const selected = [];
   let current = planCost([]);
+  const temperature = SHARING_TEMPERATURE_CEILING * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
 
-  // Phase 1: random picks, but reserve enough budget first to still cover
-  // every remaining slot at worst case (cheapest available recipe, no pack
-  // sharing). Otherwise one early random pick can eat the budget and leave
-  // the plan short of the requested count.
+  // Phase 1: reserve enough budget first to still cover every remaining slot
+  // at worst case (cheapest available recipe, no pack sharing). Otherwise an
+  // early pick can eat the budget and leave the plan short of the requested
+  // count, even though a full-count combination was possible.
   while (selected.length < mealCount) {
     const remainingPool = pool.filter(r => !selected.includes(r));
     if (remainingPool.length === 0) break;
@@ -80,24 +93,29 @@ function generatePlan(budgetAmount, mealCount, pool) {
 
     if (candidates.length === 0) break;
 
-    // Weighted random pick: every affordable candidate can still be chosen
-    // (that's what keeps regenerate genuinely varied), but candidates with
-    // lower marginal cost, i.e. ones that reuse ingredients already being
-    // bought for other selected recipes, get proportionally better odds.
-    // SHARING_TEMPERATURE sets how strongly that pull is: a candidate whose
-    // marginal cost is one temperature-unit cheaper than another's is about
-    // e times (~2.7x) more likely to be picked, not a guaranteed win over it.
-    const SHARING_TEMPERATURE = 1.5; // euros
-    const weighted = candidates.map(c => ({
-      ...c,
-      weight: Math.exp(-(c.trial.total - current.total) / SHARING_TEMPERATURE),
-    }));
-    const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
-    let roll = Math.random() * totalWeight;
-    let pick = weighted[weighted.length - 1];
-    for (const c of weighted) {
-      roll -= c.weight;
-      if (roll <= 0) { pick = c; break; }
+    let pick;
+    if (temperature < 0.01) {
+      // Attempt 0 (or anything else that rounds down to zero temperature):
+      // always take the candidate that reuses the most already-bought pack
+      // capacity, full stop. No randomness at all here by design.
+      pick = candidates.reduce((best, c) =>
+        (c.trial.total - current.total) < (best.trial.total - current.total) ? c : best
+      );
+    } else {
+      // Weighted random pick: every affordable candidate can still be
+      // chosen, but candidates with lower marginal cost (more ingredient
+      // reuse) get proportionally better odds rather than a guaranteed win.
+      const weighted = candidates.map(c => ({
+        ...c,
+        weight: Math.exp(-(c.trial.total - current.total) / temperature),
+      }));
+      const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
+      let roll = Math.random() * totalWeight;
+      pick = weighted[weighted.length - 1];
+      for (const c of weighted) {
+        roll -= c.weight;
+        if (roll <= 0) { pick = c; break; }
+      }
     }
 
     selected.push(pick.r);
@@ -498,6 +516,8 @@ function deleteMenu(id) {
 let budget = 45;
 let mealCount = 5;
 let plan = null; // null | "too-low" | "no-recipes" | result object
+let regenerateAttempt = 0;
+let lastGenerateFingerprint = null;
 
 const budgetInput = document.getElementById("budgetInput");
 const mealCountInput = document.getElementById("mealCountInput");
@@ -529,7 +549,18 @@ generateBtn.addEventListener("click", () => {
     plan = "no-recipes";
   } else {
     const minCost = cheapestFullCost(pool);
-    plan = budget < minCost ? "too-low" : generatePlan(budget, mealCount, pool);
+    if (budget < minCost) {
+      plan = "too-low";
+    } else {
+      // Same budget, dinner count, and matching pool as last time = a true
+      // regenerate, so ramp the sharing temperature up one notch. Anything
+      // actually different (a slider moved, a filter changed) is a fresh
+      // request and should start back at fully sharing-optimized.
+      const fingerprint = `${budget}|${mealCount}|${pool.map(r => r.id).sort().join(",")}`;
+      regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
+      lastGenerateFingerprint = fingerprint;
+      plan = generatePlan(budget, mealCount, pool, regenerateAttempt);
+    }
   }
   render();
 });
