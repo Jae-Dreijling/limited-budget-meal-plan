@@ -244,7 +244,7 @@ const ING = {
   corncob:             { name: "corn on the cob",                   unit: "cob",      packSize: 2,   packLabel: "2-pack",                 price: 2.89 },
   driedramen:          { name: "dried ramen noodles",               unit: "g",        packSize: 300, packLabel: "300 g",                  price: 2.49 },
   peanutoil:           { name: "peanut oil",                        unit: "tsp",      packSize: 100, packLabel: "500 ml bottle (~100 tsp)",price: 2.20 },
-  stewingbeef:         { name: "beef shank/stewing beef",           unit: "g",        packSize: 500, packLabel: "500 g",                  price: 4.99 },
+  stewingbeef:         { name: "beef shank/stewing beef",           unit: "g",        packSize: 500, packLabel: "500 g",                  price: 5.90 },
   darksoysauce:        { name: "dark soy sauce",                    unit: "tbsp",     packSize: 8,   packLabel: "150 g bottle (~8 tbsp)", price: 1.99 },
   rockcandysugar:      { name: "yellow rock candy sugar",           unit: "g",        packSize: 500, packLabel: "500 g bag",              price: 1.79 }, // estimate — no clean AH.nl listing found
 
