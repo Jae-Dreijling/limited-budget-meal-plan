@@ -57,21 +57,27 @@ function buildPlanResult(selected, budgetAmount, requested) {
 }
 
 // How strongly a plan favors shared ingredients is controlled by a
-// "temperature": 0 means always take the cheapest (most sharing-friendly)
-// candidate, higher means progressively closer to picking uniformly at
-// random. `regenerateAttempt` is how many times Generate has been pressed
-// in a row under the *same* budget/dinner-count/filters (the caller resets
-// it to 0 whenever any of those change). Temperature ramps up from 0 with
-// each attempt, approaching TEMPERATURE_CEILING, so the very first plan for
-// a given set of settings is fully sharing-optimized, and each subsequent
-// regenerate loosens that a little further toward genuine variety, slowly.
+// "temperature": near 0 means almost always take the cheapest (most
+// sharing-friendly) candidate, higher means progressively closer to picking
+// uniformly at random. `regenerateAttempt` is how many times Generate has
+// been pressed in a row under the *same* budget/dinner-count/filters (the
+// caller resets it to 0 whenever any of those change). Temperature ramps up
+// from SHARING_TEMPERATURE_FLOOR with each attempt, approaching CEILING, so
+// even the first plan for a given set of settings has a little give in it
+// (not a perfectly rigid repeat every time you land on the same settings),
+// and each subsequent regenerate loosens that further toward genuine
+// variety, slowly. The main defense against staleness across separate
+// visits is the "eaten" cooldown (§ Eaten cooldown) reshaping the candidate
+// pool itself; this floor is just a smaller, complementary nudge.
+const SHARING_TEMPERATURE_FLOOR = 0.6; // euros; temperature even at attempt 0
 const SHARING_TEMPERATURE_CEILING = 4; // euros; temperature this ramp approaches at high attempt counts
 const SHARING_RAMP_DECAY = 0.9; // lower = ramps toward randomness faster; higher = stays sharing-optimized longer
 
 function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
   const selected = [];
   let current = planCost([]);
-  const temperature = SHARING_TEMPERATURE_CEILING * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
+  const temperature = SHARING_TEMPERATURE_FLOOR +
+    (SHARING_TEMPERATURE_CEILING - SHARING_TEMPERATURE_FLOOR) * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
 
   // Phase 1: reserve enough budget first to still cover every remaining slot
   // at worst case (cheapest available recipe, no pack sharing). Otherwise an
@@ -455,6 +461,8 @@ function matchingRecipes() {
     const favs = loadFavorites();
     pool = pool.filter(r => favs.includes(r.id));
   }
+  const eatenLog = loadEatenLog();
+  pool = pool.filter(r => !eatenLog[r.id]);
   return pool.filter(matchesActiveFilters);
 }
 
@@ -478,6 +486,52 @@ function toggleFavorite(id) {
   const idx = favs.indexOf(id);
   if (idx === -1) favs.push(id); else favs.splice(idx, 1);
   persistFavorites(favs);
+}
+
+// ---------- "Eaten" cooldown (localStorage) ----------
+// Marking a recipe eaten hides it from generation for EATEN_COOLDOWN_DAYS.
+// This is what makes repeat visits (a fresh page load resets the in-session
+// sharing-ramp back to fully-optimized, see generatePlan) actually produce
+// different plans over time: the exclusion set is what changes week to
+// week, not just a session-local random seed.
+const EATEN_LOG_KEY = "tallyAndThymeEatenLog";
+const EATEN_COOLDOWN_DAYS = 14;
+
+function loadEatenLog() {
+  let log;
+  try {
+    log = JSON.parse(localStorage.getItem(EATEN_LOG_KEY) || "{}");
+  } catch {
+    return {};
+  }
+  const cutoff = Date.now() - EATEN_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+  let pruned = false;
+  for (const id of Object.keys(log)) {
+    if (log[id] < cutoff) { delete log[id]; pruned = true; }
+  }
+  if (pruned) persistEatenLog(log);
+  return log;
+}
+function persistEatenLog(log) {
+  try {
+    localStorage.setItem(EATEN_LOG_KEY, JSON.stringify(log));
+  } catch {}
+}
+function markEaten(id) {
+  const log = loadEatenLog();
+  log[id] = Date.now();
+  persistEatenLog(log);
+}
+function unmarkEaten(id) {
+  const log = loadEatenLog();
+  delete log[id];
+  persistEatenLog(log);
+}
+function cooldownDaysLeft(id) {
+  const log = loadEatenLog();
+  if (!log[id]) return 0;
+  const msLeft = log[id] + EATEN_COOLDOWN_DAYS * 24 * 60 * 60 * 1000 - Date.now();
+  return Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
 }
 
 // ---------- Saved menus (localStorage) ----------
@@ -529,6 +583,7 @@ const tagParentsEl = document.getElementById("tagParents");
 const tagChildrenEl = document.getElementById("tagChildren");
 const tagMatchCountEl = document.getElementById("tagMatchCount");
 const savedMenusEl = document.getElementById("savedMenus");
+const eatenListEl = document.getElementById("eatenList");
 const recipeModalBackdrop = document.getElementById("recipeModalBackdrop");
 const recipeModalClose = document.getElementById("recipeModalClose");
 const recipeModalContent = document.getElementById("recipeModalContent");
@@ -725,6 +780,8 @@ document.addEventListener("keydown", (e) => {
 
 function renderRecipeModal(recipe) {
   const isFav = loadFavorites().includes(recipe.id);
+  const daysLeft = cooldownDaysLeft(recipe.id);
+  const isEaten = daysLeft > 0;
   const standaloneCost = planCost([recipe]).total;
   const ingredientsHTML = recipe.use.map(([k, amt]) =>
     `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}</li>`
@@ -735,11 +792,15 @@ function renderRecipeModal(recipe) {
   recipeModalContent.innerHTML = `
     <div class="pl-modal-head">
       <h2 class="pl-modal-name">${escapeHtml(recipe.name)}</h2>
-      <button type="button" class="pl-modal-fav${isFav ? " active" : ""}" id="modalFavBtn" title="${isFav ? "Remove from favorites" : "Add to favorites"}">${isFav ? "★" : "☆"}</button>
+      <div class="pl-modal-head-actions">
+        <button type="button" class="pl-modal-eaten${isEaten ? " active" : ""}" id="modalEatenBtn" title="${isEaten ? "Mark as not eaten (bring back into rotation now)" : "Mark as eaten (hide from plans for " + EATEN_COOLDOWN_DAYS + " days)"}">${isEaten ? "✓ Eaten" : "Mark eaten"}</button>
+        <button type="button" class="pl-modal-fav${isFav ? " active" : ""}" id="modalFavBtn" title="${isFav ? "Remove from favorites" : "Add to favorites"}">${isFav ? "★" : "☆"}</button>
+      </div>
     </div>
     <div class="pl-modal-badges">
       <span class="pl-badge ${recipe.effort}">${recipe.effort} · ${recipe.time}</span>
       ${recipe.mealPrep ? `<span class="pl-mealprep-badge">Meal-preppable</span>` : ""}
+      ${isEaten ? `<span class="pl-eaten-badge">Back in rotation in ${daysLeft} day${daysLeft === 1 ? "" : "s"}</span>` : ""}
     </div>
     <div class="pl-modal-meta">${eur(standaloneCost)} if made on its own · ${recipe.calories} kcal per serving</div>
     <div class="pl-modal-tags">${tagsHTML}</div>
@@ -759,6 +820,13 @@ function renderRecipeModal(recipe) {
       <button type="button" class="pl-report-send" id="reportSendBtn">Open email to send</button>
     </div>
   `;
+
+  document.getElementById("modalEatenBtn").addEventListener("click", () => {
+    if (isEaten) unmarkEaten(recipe.id); else markEaten(recipe.id);
+    renderRecipeModal(recipe);
+    renderEatenList();
+    updateTagCount();
+  });
 
   document.getElementById("modalFavBtn").addEventListener("click", () => {
     toggleFavorite(recipe.id);
@@ -833,10 +901,39 @@ savedMenusEl.addEventListener("click", (e) => {
   }
 });
 
+function renderEatenList() {
+  const log = loadEatenLog();
+  const entries = Object.keys(log)
+    .map(id => ({ recipe: RECIPES.find(r => r.id === id), daysLeft: cooldownDaysLeft(id) }))
+    .filter(e => e.recipe)
+    .sort((a, b) => a.daysLeft - b.daysLeft);
+
+  if (entries.length === 0) {
+    eatenListEl.innerHTML = `<div class="pl-empty">Nothing marked eaten right now. Mark a recipe eaten from its detail popup to keep it out of plans for a couple of weeks.</div>`;
+    return;
+  }
+  eatenListEl.innerHTML = entries.map(e => `
+    <div class="pl-eaten-row">
+      <span class="pl-eaten-name">${escapeHtml(e.recipe.name)}</span>
+      <span class="pl-eaten-countdown">back in ${e.daysLeft} day${e.daysLeft === 1 ? "" : "s"}</span>
+      <button type="button" class="pl-eaten-undo" data-id="${e.recipe.id}">Bring back now</button>
+    </div>
+  `).join("");
+}
+
+eatenListEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-id]");
+  if (!btn) return;
+  unmarkEaten(btn.dataset.id);
+  renderEatenList();
+  updateTagCount();
+});
+
 renderTagFilters();
 updateTagCount();
 render();
 renderSavedMenus();
+renderEatenList();
 
 // ---------- PWA service worker registration ----------
 // Registered immediately rather than deferred to the load event: modern

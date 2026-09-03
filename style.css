@@ -175,6 +175,20 @@ body {
 .pl-saved-delete { color: var(--rust); }
 .pl-saved-delete:hover { border-color: var(--rust); }
 
+.pl-eaten-section { margin-top:32px; }
+.pl-eaten-row {
+  display:flex; align-items:center; gap:10px; background: var(--panel); border:1px solid var(--rule);
+  border-radius:10px; padding:10px 14px; margin-bottom:8px;
+}
+.pl-eaten-name { font-family:'Fraunces', serif; font-weight:600; font-size:14px; flex:1; }
+.pl-eaten-countdown { font-family:'Space Mono', monospace; font-size:11px; color: var(--rust); white-space:nowrap; }
+.pl-eaten-undo {
+  border:1px solid var(--rule); background:transparent; color: var(--sage); border-radius:6px;
+  font-family:'Inter', sans-serif; font-size:12px; padding:6px 12px; cursor:pointer; white-space:nowrap;
+  transition: border-color 0.12s ease;
+}
+.pl-eaten-undo:hover { border-color: var(--sage); }
+
 .pl-tag-fav { color: var(--mustard); border-color: rgba(216,169,59,0.4); }
 .pl-tag-fav:hover { border-color: var(--mustard); color: var(--mustard); }
 .pl-tag-fav.active { background: var(--mustard); border-color: var(--mustard); color:#20291f; }
@@ -197,12 +211,21 @@ body {
 
 .pl-modal-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:4px; padding-right:28px; }
 .pl-modal-name { font-family:'Fraunces', serif; font-weight:700; font-size:22px; margin:0; }
+.pl-modal-head-actions { flex-shrink:0; display:flex; gap:8px; }
 .pl-modal-fav {
   flex-shrink:0; background:transparent; border:1px solid var(--rule); border-radius:8px; cursor:pointer;
   font-size:20px; line-height:1; padding:6px 10px; color: var(--chalk-dim); transition: color 0.12s ease, border-color 0.12s ease;
 }
 .pl-modal-fav:hover { border-color: var(--mustard); }
 .pl-modal-fav.active { color: var(--mustard); border-color: var(--mustard); }
+
+.pl-modal-eaten {
+  flex-shrink:0; background:transparent; border:1px solid var(--rule); border-radius:8px; cursor:pointer;
+  font-family:'Inter', sans-serif; font-size:12px; line-height:1; padding:8px 12px; color: var(--chalk-dim);
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.pl-modal-eaten:hover { border-color: var(--sage); }
+.pl-modal-eaten.active { color: var(--sage); border-color: var(--sage); }
 
 .pl-modal-badges { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 4px; }
 .pl-modal-meta { font-family:'Space Mono', monospace; font-size:13px; color: var(--mustard); margin:10px 0 2px; }
@@ -214,6 +237,10 @@ body {
 .pl-mealprep-badge {
   font-size:10px; text-transform:uppercase; letter-spacing:0.06em; padding:3px 9px; border-radius:20px;
   background: rgba(216,169,59,0.14); color: var(--mustard); border:1px solid rgba(216,169,59,0.3);
+}
+.pl-eaten-badge {
+  font-size:10px; text-transform:uppercase; letter-spacing:0.06em; padding:3px 9px; border-radius:20px;
+  background: rgba(193,91,65,0.14); color: var(--rust); border:1px solid rgba(193,91,65,0.3);
 }
 
 .pl-modal-section-title { font-family:'Fraunces', serif; font-weight:600; font-size:15px; margin:18px 0 8px; }
