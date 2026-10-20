@@ -566,6 +566,17 @@ function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
 }
 
+// ---------- Current plan (localStorage) ----------
+// The last generated or loaded plan's recipe ids, so the week planner page
+// (plan.html) can lay those dinners out over dates.
+const CURRENT_PLAN_KEY = "tallyAndThymeCurrentPlan";
+
+function persistCurrentPlan(result) {
+  try {
+    localStorage.setItem(CURRENT_PLAN_KEY, JSON.stringify(result.selected.map(r => r.id)));
+  } catch {}
+}
+
 // ---------- App state & rendering ----------
 let budget = 45;
 let mealCount = 5;
@@ -615,6 +626,7 @@ generateBtn.addEventListener("click", () => {
       regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
       lastGenerateFingerprint = fingerprint;
       plan = generatePlan(budget, mealCount, pool, regenerateAttempt);
+      persistCurrentPlan(plan);
     }
   }
   render();
@@ -896,6 +908,7 @@ savedMenusEl.addEventListener("click", (e) => {
     mealCountValue.textContent = mealCount;
 
     plan = buildPlanResult(recipes, budget, mealCount);
+    persistCurrentPlan(plan);
     render();
     resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
