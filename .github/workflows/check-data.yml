@@ -1,0 +1,27 @@
+# Checks recipe and ingredient data on every push and pull request.
+# Errors (a broken ingredient reference, a missing nutrition mapping, ...)
+# fail the run; suspicious amounts and old prices only show as warnings.
+# Cloudflare Pages deploys independently of this: to stop a failing run from
+# reaching the live site, require this check before merging into main.
+name: Check data
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # price-age reads git history
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Recipes and ingredients
+        run: node tools/check-data.js
+      - name: Near-duplicate recipes and variety fields
+        run: node tools/similarity.js
+      - name: Prices due for a re-check
+        run: node tools/price-age.js --warn

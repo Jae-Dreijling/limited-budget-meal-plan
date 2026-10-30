@@ -565,8 +565,14 @@ budgetInput.addEventListener("change", () => {
 });
 kcalTargetEl.addEventListener("change", () => {
   const n = Number(kcalTargetEl.value);
-  state.kcalTarget = kcalTargetEl.value !== "" && n > 0 ? n : null;
+  const next = kcalTargetEl.value !== "" && n > 0 ? n : null;
+  // A second change on blur with the same value must not re-render, or the
+  // click that caused the blur (say, on a meal) lands on replaced elements.
+  if (next === state.kcalTarget) return;
+  state.kcalTarget = next;
   persistState();
+  setActiveReference(state.kcalTarget);
+  renderSettings();
   render();
 });
 slotOptionsEl.addEventListener("click", (e) => {
@@ -631,7 +637,7 @@ function generateRange() {
   // fully sharing-optimized.
   const weights = goalWeights();
   const fingerprint = [state.range.from, state.range.to, state.budget, JSON.stringify(state.pattern), JSON.stringify(state.dayPatterns),
-    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, JSON.stringify(pantryStock),
+    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, settings.servings, JSON.stringify(settings.profile), state.kcalTarget, JSON.stringify(pantryStock),
     lockedEntries.map(e => e.id + e.recipeId).join(","), matching.map(r => r.id).sort().join(",")].join("|");
   regenerateAttempt = fingerprint === lastGenerateFingerprint ? regenerateAttempt + 1 : 0;
   lastGenerateFingerprint = fingerprint;
@@ -816,15 +822,74 @@ tagChildrenEl.addEventListener("click", (e) => {
   updateTagCount();
 });
 
+const servingsInput = document.getElementById("servingsInput");
+servingsInput.innerHTML = Array.from({ length: MAX_SERVINGS }, (_, i) => i + 1)
+  .map(n => `<option value="${n}">${n} serving${n === 1 ? "" : "s"}${n === RECIPE_SERVINGS ? " (as written)" : ""}</option>`).join("");
+servingsInput.addEventListener("change", () => {
+  setServings(Number(servingsInput.value));
+  renderSettings();
+  render();
+});
+// Nutrition targets: average adult (EU label values) or a personal profile.
+const profileEls = {
+  who: document.getElementById("profileWho"),
+  sex: document.getElementById("profileSex"),
+  age: document.getElementById("profileAge"),
+  activity: document.getElementById("profileActivity"),
+  weight: document.getElementById("profileWeight"),
+};
+const PROFILE_DEFAULT = { sex: "female", age: "25-49", activity: "moderate", weight: null };
+function renderProfile() {
+  const p = settings.profile;
+  profileEls.who.value = p ? "me" : "average";
+  ["sex", "age", "activity", "weight"].forEach(k => {
+    profileEls[k].hidden = !p;
+    if (p) profileEls[k].value = p[k] ?? "";
+  });
+  const r = activeReference;
+  document.getElementById("profileHelp").textContent = p
+    ? `About ${r.kcal} kcal a day${state.kcalTarget ? " (your calorie target)" : ""}; protein ${r.protein} g, fibre ${r.fiber} g, iron ${r.iron} mg, calcium ${r.calcium} mg, vitamin D ${r.vitD} µg. Dutch Health Council reference values (2018).`
+    : "Compares plans with the reference values on EU food labels: 2000 kcal, protein 50 g, iron 14 mg, calcium 800 mg, vitamin D 5 µg.";
+}
+function profileChanged() {
+  if (profileEls.who.value === "average") {
+    settings = { ...settings, profile: null };
+  } else if (!settings.profile) {
+    settings = { ...settings, profile: { ...PROFILE_DEFAULT } };
+  } else {
+    const weight = Number(profileEls.weight.value);
+    settings = {
+      ...settings,
+      profile: {
+        sex: profileEls.sex.value,
+        age: profileEls.age.value,
+        activity: profileEls.activity.value,
+        weight: weight >= 30 && weight <= 250 ? weight : null,
+      },
+    };
+  }
+  persistSettings(settings);
+  setActiveReference(state.kcalTarget);
+  renderSettings();
+  render();
+}
+Object.values(profileEls).forEach(el => el.addEventListener("change", profileChanged));
+
 const groupModeToggle = document.getElementById("groupModeToggle");
 const groupModeHelp = document.getElementById("groupModeHelp");
 
 function renderSettings() {
+  servingsInput.value = settings.servings;
+  renderProfile();
   const mode = settings.strictGroups ? "strict" : "soft";
   groupModeToggle.querySelectorAll("button[data-mode]").forEach(btn => {
     btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
   });
-  document.getElementById("settingsBadge").textContent = settings.strictGroups ? "strict" : "";
+  document.getElementById("settingsBadge").textContent = [
+    settings.servings !== RECIPE_SERVINGS ? `${settings.servings} servings` : "",
+    settings.profile ? "my targets" : "",
+    settings.strictGroups ? "strict" : "",
+  ].filter(Boolean).join(" · ");
   groupModeHelp.textContent = settings.strictGroups
     ? "Never two variations of the same meal (like two kinds of tacos) in one plan."
     : "Variations of the same meal (like two kinds of tacos) rarely end up in one plan, but can if little else fits.";
@@ -1030,7 +1095,7 @@ function mealRowHTML(e) {
       <button type="button" class="pl-meal-name" data-action="open" title="Recipe, nutrition and variations">${escapeHtml(r.name)}</button>
       <span class="pl-meal-tail">
         <span class="pl-meal-kcal">${Math.round(r.calories * e.portions)} kcal</span>
-        <input type="number" class="pl-input pl-meal-portions" data-field="portions" min="0.25" step="0.25" value="${e.portions}" title="Portions you eat (the recipe makes 3)" aria-label="Portions of ${escapeHtml(r.name)}" />
+        <input type="number" class="pl-input pl-meal-portions" data-field="portions" min="0.25" step="0.25" value="${e.portions}" title="Portions you eat (each meal is cooked for ${settings.servings})" aria-label="Portions of ${escapeHtml(r.name)}" />
         <button type="button" class="pl-icon-btn${e.locked ? " active" : ""}" data-action="lock" aria-pressed="${Boolean(e.locked)}" aria-label="Lock"
           title="${e.locked ? "Locked: Generate keeps this meal. Click to unlock." : "Lock: keep this meal when you generate again"}">${ICON_LOCK}</button>
         <button type="button" class="pl-icon-btn" data-action="swap" aria-label="Swap" title="Swap for another ${slot}">⇄</button>
@@ -1039,6 +1104,10 @@ function mealRowHTML(e) {
       </span>
     </div>`;
 }
+
+// The calorie figure each day is compared with: the user's own target, or
+// with a nutrition profile, the energy estimated for it.
+const dailyKcalTarget = () => state.kcalTarget || (settings.profile ? activeReference.kcal : null);
 
 function dayHTML(date, entries) {
   const kcal = entries.reduce((sum, e) => sum + recipeById(e.recipeId).calories * e.portions, 0);
@@ -1050,7 +1119,7 @@ function dayHTML(date, entries) {
     <div class="pl-day" data-date="${date}">
       <div class="pl-day-head">
         <span class="pl-day-name">${dayLabel(date)}</span>
-        <span class="pl-day-meta">${Math.round(kcal)}${state.kcalTarget ? " / " + state.kcalTarget : ""} kcal${coverage}</span>
+        <span class="pl-day-meta">${Math.round(kcal)}${dailyKcalTarget() ? " / " + dailyKcalTarget() : ""} kcal${coverage}</span>
       </div>
       <div class="pl-day-slots" title="Which meals Generate fills on this day">${slotChips(slotsForDay(date), "data-day-slot")}</div>
       ${entries.map(mealRowHTML).join("")}
@@ -1076,7 +1145,7 @@ function render() {
   const target = HAS_NUTRITION ? nutritionTargetFor(dates) : null;
   if (target) {
     const total = entryNutrition(entries);
-    const share = Math.round(100 * target.kcal / REFERENCE_INTAKE.kcal / dates.length);
+    const share = Math.round(100 * target.kcal / activeReference.kcal / dates.length);
     nutritionHTML = `
       <details class="pl-drawer pl-plan-nutrition">
         <summary>Nutrition <span class="pl-tab-badge">${Math.round(100 * coverageShare(total, target))}% average coverage</span></summary>
@@ -1201,7 +1270,9 @@ resultsEl.addEventListener("change", (ev) => {
   const entry = state.entries.find(e => e.id === ev.target.closest(".pl-meal-row").dataset.id);
   if (!entry) return;
   const n = Number(ev.target.value);
-  entry.portions = n > 0 ? n : 1;
+  const next = n > 0 ? n : 1;
+  if (next === entry.portions) return; // see the calorie target handler
+  entry.portions = next;
   persistState();
   render();
 });
@@ -1239,16 +1310,16 @@ function recipeNutritionHTML(recipe) {
   const main = ["kcal", "protein", "carbs", "sugar", "fat", "satfat", "fiber", "salt"].map(k => `
     <tr><th>${k === "kcal" ? "Energy" : NUTRIENTS.find(x => x.key === k)?.label || "Salt"}</th>
       <td>${formatNutrient(v[k], nutrientUnit(k))} ${nutrientUnit(k)}</td>
-      <td>${Math.round(100 * v[k] / REFERENCE_INTAKE[k])}%</td></tr>`).join("");
+      <td>${Math.round(100 * v[k] / activeReference[k])}%</td></tr>`).join("");
   return `
     <p class="pl-modal-section-title">Nutrition per serving</p>
     <table class="pl-nutri-table">
-      <thead><tr><th></th><th></th><th title="Share of the daily reference intake for an average adult">% RI</th></tr></thead>
+      <thead><tr><th></th><th></th><th title="${settings.profile ? "Share of your daily target" : "Share of the daily reference intake for an average adult"}">${settings.profile ? "% target" : "% RI"}</th></tr></thead>
       <tbody>${main}</tbody>
     </table>
     <details class="pl-drawer pl-drawer-inline">
-      <summary>Vitamins &amp; minerals (% of daily reference per serving)</summary>
-      ${nutrientBarsHTML(v, REFERENCE_INTAKE, COVERAGE_NUTRIENTS.filter(k => k !== "protein" && k !== "fiber"), true)}
+      <summary>Vitamins &amp; minerals (% of ${settings.profile ? "your daily target" : "daily reference"} per serving)</summary>
+      ${nutrientBarsHTML(v, activeReference, COVERAGE_NUTRIENTS.filter(k => k !== "protein" && k !== "fiber"), true)}
     </details>
     <p class="pl-nutri-source">${n.missing.length ? `No nutrition data for: ${n.missing.join(", ")}. ` : ""}${NUTRITION_SOURCE}.</p>`;
 }
@@ -1266,7 +1337,7 @@ function renderRecipeModal(recipe) {
   const isEaten = daysLeft > 0;
   const standaloneCost = planCost([recipe]).total;
   const usesPantry = recipe.use.some(([k]) => pantryStock[k] && pantryStock[k].state !== "staple");
-  const ingredientsHTML = recipe.use.map(([k, amt]) =>
+  const ingredientsHTML = scaledUse(recipe).map(([k, amt]) =>
     `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}${pantryStock[k] ? ` <span class="pl-have">in pantry</span>` : ""}</li>`
   ).join("");
   const tagsHTML = recipe.tags.map(t => `<span class="pl-modal-tag">${t}</span>`).join("");
@@ -1302,7 +1373,7 @@ function renderRecipeModal(recipe) {
       ${recipe.mealPrep ? `<span class="pl-mealprep-badge">Meal-preppable</span>` : ""}
       ${isEaten ? `<span class="pl-eaten-badge">Back in rotation in ${daysLeft} day${daysLeft === 1 ? "" : "s"}</span>` : ""}
     </div>
-    <div class="pl-modal-meta">${eur(standaloneCost)} if made on its own · ${recipe.calories} kcal per serving</div>
+    <div class="pl-modal-meta">${eur(standaloneCost)} for ${settings.servings} serving${settings.servings === 1 ? "" : "s"} if made on its own · ${recipe.calories} kcal per serving</div>
     <div class="pl-modal-tags">${tagsHTML}</div>
     ${variationsHTML}
     ${entry ? `
@@ -1312,7 +1383,7 @@ function renderRecipeModal(recipe) {
       <ul class="pl-modal-variations pl-modal-picks" id="modalPickList"></ul>
     </details>` : ""}
 
-    <p class="pl-modal-section-title">Ingredients</p>
+    <p class="pl-modal-section-title">Ingredients <span class="pl-modal-servings">for ${settings.servings} serving${settings.servings === 1 ? "" : "s"}</span></p>
     <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
 
     ${recipeNutritionHTML(recipe)}
@@ -1497,6 +1568,7 @@ eatenListEl.addEventListener("click", (e) => {
 renderTabs();
 renderTagFilters();
 updateTagCount();
+setActiveReference(state.kcalTarget);
 renderSettings();
 renderControls();
 renderFixed();

@@ -331,6 +331,18 @@ const ING = {
   mayonnaise:          { name: "mayonnaise",                        unit: "tbsp",      packSize: 28,   packLabel: "430 ml squeeze bottle (~28 tbsp)", price: 3.59 },
   ricecakes:           { name: "rice cakes",                        unit: "rice cake", packSize: 13,   packLabel: "130 g (~13 cakes)",              price: 0.65 },
   ontbijtkoek:         { name: "ontbijtkoek (Dutch spiced cake)",   unit: "slice",     packSize: 16,   packLabel: "485 g, sliced (~16 slices)",     price: 1.45 }, // estimate: slices per pack
+
+  // More breakfast, lunch and snack basics (October 2026, AH listings).
+  muesli:              { name: "muesli",                            unit: "g",          packSize: 1000, packLabel: "1 kg",                           price: 1.89 },
+  oranges:             { name: "oranges",                           unit: "orange",     packSize: 12,   packLabel: "2 kg net (~12 oranges)",         price: 3.29 }, // estimate: oranges per net
+  pears:               { name: "pears",                             unit: "pear",       packSize: 6,    packLabel: "1 kg tray (~6 pears)",           price: 1.99 }, // estimate: pears per tray
+  kiwis:               { name: "kiwis",                             unit: "kiwi",       packSize: 4,    packLabel: "4-pack, ripe",                   price: 3.39 },
+  mandarins:           { name: "mandarins",                         unit: "mandarin",   packSize: 12,   packLabel: "1 kg net (~12 mandarins)",       price: 2.59 }, // estimate: mandarins per net
+  grapes:              { name: "seedless grapes",                   unit: "g",          packSize: 500,  packLabel: "500 g tray",                     price: 2.59 },
+  crispbread:          { name: "wholegrain crispbread",             unit: "crispbread", packSize: 25,   packLabel: "375 g (~25 slices)",             price: 1.25 }, // estimate: slices per pack
+  darkchocolate:       { name: "dark chocolate (70%)",              unit: "g",          packSize: 100,  packLabel: "100 g bar",                      price: 1.99 },
+  popcorn:             { name: "popcorn kernels",                   unit: "g",          packSize: 900,  packLabel: "900 g bag",                      price: 1.75 }, // estimate: derived from the per-kg price
+  splitpeas:           { name: "green split peas",                  unit: "g",          packSize: 500,  packLabel: "500 g",                          price: 1.99 },
 };
 
 // ---------- Ingredients that keep for months ----------
@@ -349,6 +361,7 @@ const LONG_KEEPING = new Set([
   "barleyflour", "desiccatedcoconut", "egusiseeds", "attieke", "capers", "lingonberryjam",
   "garlic", "onion", "potatoes", "frozenveg", "edamame", "greenbeans", "peas",
   "oats", "granola", "jam", "honey", "hagelslag", "frozenberries", "ricecakes", "ontbijtkoek",
+  "muesli", "crispbread", "darkchocolate", "popcorn", "splitpeas",
 ]);
 
 
@@ -424,6 +437,8 @@ const ING_NUTRITION = {
   oats: [213], banana: [151, 120], apple: [147, 160], granola: [2675], jam: [445], honey: [443], hagelslag: [1963],
   frozenberries: [157] /* ≈ blackberries */, cheeseslices: [2756, 19], hummus: [3207], mayonnaise: [451, 14],
   ricecakes: [1481, 10], ontbijtkoek: [240, 30],
+  muesli: [2809], oranges: [171, 130], pears: [2748, 170], kiwis: [1056, 75], mandarins: [165, 70], grapes: [2750],
+  crispbread: [1779, 15], darkchocolate: [432], popcorn: [630] /* ≈ popped, per gram about the same */, splitpeas: [686],
 };
 
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
@@ -525,7 +540,7 @@ const RECIPES = [
     ],
     use: [["beef",400],["tortillas",6],["onion",1],["cheese",80],["salsa",100]] },
   { id: "potato-egg-skillet", name: "Potato & Egg Skillet", effort: "quick", time: "20 min",
-    meals: ["lunch", "dinner"], group: "potato-egg", format: "egg-dish", protein: "egg", carb: "potato",
+    meals: ["breakfast", "lunch", "dinner"], group: "potato-egg", format: "egg-dish", protein: "egg", carb: "potato",
     calories: 365, tags: ["vegetarian", "cheap", "lunchbox"], mealPrep: false,
     steps: [
       "Dice the potatoes small and parboil for 5 minutes; drain well.",
@@ -1418,7 +1433,7 @@ const RECIPES = [
     use: [["rice",300],["mussels",400],["prawns",200],["chorizo",150],["saffron",4],["pepper",1],["onion",1],["garlic",2],["tomatoes",1],["chickenstockliquid",500]] },
 
   { id: "spanish-tortilla", name: "Spanish Tortilla (Potato Omelette)",
-    meals: ["lunch", "dinner"], group: "potato-egg", format: "egg-dish", protein: "egg", carb: "potato",
+    meals: ["breakfast", "lunch", "dinner"], group: "potato-egg", format: "egg-dish", protein: "egg", carb: "potato",
     effort: "moderate", time: "40 min", calories: 540, tags: ["spanish", "vegetarian", "cheap", "lunchbox"], mealPrep: true,
     steps: [
       "Thinly slice the potatoes and onion.",
@@ -2477,7 +2492,7 @@ const RECIPES = [
       "Meanwhile, cook the rice according to the package instructions and warm the tortillas.",
       "Serve the chicken and sauce with the rice and tortillas."
     ],
-    use: [["chicken",450],["pumpkinseeds",40],["sesameseeds",20],["tomatoes",1],["chilipepper",1],["cinnamonstick",1],["allspice",1],["cloves",0.5],["oregano",1],["tortillas",6],["rice",200]] },
+    use: [["chicken",450],["pumpkinseeds",40],["sesameseeds",3],["tomatoes",1],["chilipepper",1],["cinnamonstick",1],["allspice",1],["cloves",0.5],["oregano",1],["tortillas",6],["rice",200]] },
 
   { id: "guinean-kansiye", name: "Kansiye (Guinean Peanut & Okra Beef Stew)",
     group: "peanut-stew", format: "stew", protein: "beef", carb: "rice",
@@ -2749,7 +2764,7 @@ const RECIPES = [
 
   { id: "lesotho-papa-moroho", name: "Papa le Moroho (Lesotho Maize Porridge with Greens)",
     format: "porridge", protein: "none", carb: "maize",
-    effort: "easy", time: "35 min", calories: 480, tags: ["lesothan", "cheap", "vegetarian"], mealPrep: false,
+    effort: "quick", time: "35 min", calories: 480, tags: ["lesothan", "cheap", "vegetarian"], mealPrep: false,
     steps: [
       "Whisk the cornmeal into a pot of boiling salted water, stirring constantly to avoid lumps.",
       "Keep stirring over low heat for 10-15 minutes until it forms a very thick, stiff porridge (papa).",
@@ -2836,7 +2851,7 @@ const RECIPES = [
 
   { id: "malawian-nsima-ndiwo", name: "Nsima with Bean Ndiwo (Malawian Maize Porridge & Relish)",
     group: "maize-porridge-beans", format: "porridge", protein: "beans", carb: "maize",
-    effort: "easy", time: "35 min", calories: 480, tags: ["malawian", "cheap", "vegetarian"], mealPrep: false,
+    effort: "quick", time: "35 min", calories: 480, tags: ["malawian", "cheap", "vegetarian"], mealPrep: false,
     steps: [
       "Whisk the cornmeal into a pot of boiling salted water, stirring constantly to avoid lumps, until it forms a very thick porridge (nsima), about 10-15 minutes.",
       "Meanwhile sauté the onion and tomato until soft.",
@@ -2908,7 +2923,7 @@ const RECIPES = [
 
   { id: "montenegrin-kacamak", name: "Kačamak (Montenegrin Cornmeal & Cheese Porridge)",
     group: "cornmeal-cheese", format: "porridge", protein: "cheese", carb: "maize",
-    effort: "easy", time: "40 min", calories: 560, tags: ["montenegrin", "vegetarian", "hearty"], mealPrep: false,
+    effort: "quick", time: "40 min", calories: 560, tags: ["montenegrin", "vegetarian", "hearty"], mealPrep: false,
     steps: [
       "Boil the potatoes until tender, then mash roughly.",
       "Bring salted water to the boil, melt in the butter, and whisk in the cornmeal, stirring constantly for 15-20 minutes until very thick.",
@@ -2968,7 +2983,7 @@ const RECIPES = [
 
   { id: "dutch-stamppot-boerenkool", name: "Boerenkool Stamppot met Rookworst (Dutch Kale Mash with Smoked Sausage)",
     format: "potato-plate", protein: "pork", carb: "potato",
-    effort: "easy", time: "35 min", calories: 620, tags: ["dutch", "hearty", "cheap"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 620, tags: ["dutch", "hearty", "cheap"], mealPrep: true,
     steps: [
       "Boil the potatoes until tender, about 20 minutes.",
       "Meanwhile heat the rookworst gently in a pan of hot water for 10-15 minutes.",
@@ -3514,7 +3529,7 @@ const RECIPES = [
 
   { id: "turkish-mercimek-pilav", name: "Mercimek Pilavı (Turkish Bulgur & Lentil Pilaf)",
     format: "rice-dish", protein: "lentils", carb: "grain",
-    effort: "easy", time: "35 min", calories: 460, tags: ["turkish", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 460, tags: ["turkish", "vegetarian", "cheap", "healthy"], mealPrep: true,
     steps: [
       "Simmer the red lentils in plenty of water for 10 minutes until just tender; drain.",
       "Sauté the onion in the olive oil and butter until deeply golden.",
@@ -3751,7 +3766,7 @@ const RECIPES = [
     use: [["bread",6],["avocado",2],["lime",1],["eggs",3],["chiliflakes",1]] },
 
   { id: "banana-oat-pancakes", name: "Banana Oat Pancakes", meals: ["breakfast"],
-    format: "pancakes", protein: "egg", carb: "grain",
+    group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
     effort: "quick", time: "20 min", calories: 410, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
     steps: [
       "Mash the bananas in a bowl, then whisk in the eggs.",
@@ -3848,7 +3863,7 @@ const RECIPES = [
     use: [["couscous",200],["cucumber",1],["pepper",1],["feta",150],["oliveoil",2],["lemon",1],["freshparsley",15]] },
 
   { id: "chicken-caesar-wrap", name: "Chicken Caesar Wraps", meals: ["lunch"],
-    format: "wrap", protein: "chicken", carb: "tortilla",
+    group: "chicken-wrap", format: "wrap", protein: "chicken", carb: "tortilla",
     effort: "quick", time: "20 min", calories: 485, tags: ["american"], mealPrep: false,
     steps: [
       "Season the chicken and pan-fry for 6-7 minutes per side until cooked through; slice.",
@@ -3892,7 +3907,7 @@ const RECIPES = [
     use: [["banana",3]] },
 
   { id: "yogurt-honey", name: "Yogurt with Honey", kind: "item", meals: ["snack"],
-    format: "yogurt-bowl", protein: "dairy", carb: "none",
+    group: "sweet-dairy", format: "yogurt-bowl", protein: "dairy", carb: "none",
     effort: "quick", time: "2 min", calories: 120, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Spoon the yogurt into bowls and drizzle with honey."
@@ -3900,7 +3915,7 @@ const RECIPES = [
     use: [["plainyogurt",450],["honey",30]] },
 
   { id: "handful-of-nuts", name: "Handful of Nuts", kind: "item", meals: ["snack"],
-    format: "nuts", protein: "nuts", carb: "none",
+    group: "nuts", format: "nuts", protein: "nuts", carb: "none",
     effort: "quick", time: "1 min", calories: 175, tags: ["vegetarian"], mealPrep: false,
     steps: [],
     use: [["peanuts",45],["cashews",45]] },
@@ -3936,4 +3951,343 @@ const RECIPES = [
       "Spread a thin layer of butter on each slice of ontbijtkoek."
     ],
     use: [["ontbijtkoek",3],["butter",15]] },
+
+  // ---------- More breakfasts, lunches and snacks (Phase 7) ----------
+
+  // Breakfast
+  { id: "muesli-milk-banana", name: "Muesli with Milk & Banana", kind: "item", meals: ["breakfast"],
+    group: "muesli", format: "cereal", protein: "dairy", carb: "grain",
+    effort: "quick", time: "3 min", calories: 330, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Pour the muesli into bowls, add cold milk and top with sliced banana."
+    ],
+    use: [["muesli",180],["milk",600],["banana",2]] },
+
+  { id: "muesli-yogurt-berries", name: "Muesli with Yogurt & Berries", kind: "item", meals: ["breakfast"],
+    group: "muesli", format: "cereal", protein: "dairy", carb: "grain",
+    effort: "quick", time: "5 min", calories: 310, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Thaw the berries for a few minutes.",
+      "Spoon the yogurt into bowls and top with the muesli and berries."
+    ],
+    use: [["muesli",150],["plainyogurt",450],["frozenberries",150]] },
+
+  { id: "bircher-muesli", name: "Bircher Muesli with Apple", meals: ["breakfast"],
+    group: "muesli", format: "cereal", protein: "dairy", carb: "grain",
+    effort: "quick", time: "5 min (plus chilling)", calories: 320, tags: ["swiss", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    steps: [
+      "Mix the muesli with the milk and yogurt.",
+      "Coarsely grate the apple (skin on) and stir it in with the honey.",
+      "Cover and refrigerate overnight; it keeps for 2 days."
+    ],
+    use: [["muesli",150],["milk",300],["plainyogurt",200],["apple",1],["honey",20]] },
+
+  { id: "egg-cheese-breakfast-wrap", name: "Egg & Cheese Breakfast Wraps", meals: ["breakfast", "lunch"],
+    group: "breakfast-wrap", format: "wrap", protein: "egg", carb: "tortilla",
+    effort: "quick", time: "10 min", calories: 380, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Dice the bell pepper and soften it in the butter for 3 minutes.",
+      "Whisk the eggs with salt and pepper, add to the pan and stir gently until just set.",
+      "Warm the wraps, fill with the eggs and grated cheese, and roll up."
+    ],
+    use: [["tortillas",3],["eggs",5],["cheese",60],["pepper",1],["butter",10]] },
+
+  { id: "breakfast-burrito-beans", name: "Breakfast Burritos with Black Beans", meals: ["breakfast", "lunch"],
+    group: "breakfast-wrap", format: "wrap", protein: "egg", carb: "tortilla",
+    effort: "quick", time: "15 min", calories: 430, tags: ["mexican", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Drain the black beans and warm them in a pan, lightly mashing some.",
+      "Scramble the eggs in the same pan once the beans are pushed aside.",
+      "Fill the warmed wraps with beans, eggs, salsa and cheese, and roll up."
+    ],
+    use: [["tortillas",3],["eggs",4],["blackbeans",1],["salsa",90],["cheese",45]] },
+
+  { id: "cottage-cheese-tomato-toast", name: "Cottage Cheese & Tomato Toast", kind: "item", meals: ["breakfast"],
+    format: "toast", protein: "dairy", carb: "bread",
+    effort: "quick", time: "5 min", calories: 240, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Toast the bread, spread with cottage cheese and top with sliced tomato, salt and pepper."
+    ],
+    use: [["bread",6],["cottagecheese",250],["freshtomato",2]] },
+
+  { id: "fried-egg-sandwich", name: "Fried Egg Sandwiches", meals: ["breakfast", "lunch"],
+    group: "eggs-on-bread", format: "sandwich", protein: "egg", carb: "bread",
+    effort: "quick", time: "10 min", calories: 320, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Fry the eggs in the butter to your liking; season with salt and pepper.",
+      "Toast the bread and sandwich each egg between two slices."
+    ],
+    use: [["bread",6],["eggs",3],["butter",15]] },
+
+  { id: "wentelteefjes", name: "Wentelteefjes (Dutch French Toast)", meals: ["breakfast"],
+    format: "french-toast", protein: "egg", carb: "bread",
+    effort: "quick", time: "15 min", calories: 380, tags: ["dutch", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Whisk the eggs with the milk and cinnamon in a deep plate.",
+      "Soak each slice of bread briefly on both sides.",
+      "Fry in the butter over medium heat, 2-3 minutes per side, until golden.",
+      "Serve drizzled with honey."
+    ],
+    use: [["bread",6],["eggs",3],["milk",150],["groundcinnamon",1],["butter",20],["honey",30]] },
+
+  { id: "pannenkoeken", name: "Pannenkoeken (Dutch Pancakes) with Jam", meals: ["breakfast", "lunch", "dinner"],
+    group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
+    effort: "moderate", time: "30 min", calories: 520, tags: ["dutch", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Whisk the flour with a pinch of salt and half the milk into a smooth, thick batter, then whisk in the eggs and the rest of the milk.",
+      "Let the batter rest for 10 minutes.",
+      "Melt a little butter in a large frying pan and pour in a thin layer of batter, tilting to cover the pan.",
+      "Cook until the top is dry, flip and cook 1 more minute. Repeat with the rest.",
+      "Serve with jam."
+    ],
+    use: [["wheatflour",17],["eggs",2],["milk",500],["butter",30],["jam",90]] },
+
+  { id: "oatmeal-peanut-butter-banana", name: "Oatmeal with Peanut Butter & Banana", meals: ["breakfast"],
+    group: "oats", format: "oats", protein: "nuts", carb: "grain",
+    effort: "quick", time: "10 min", calories: 420, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Bring the milk to a simmer, stir in the oats and cook for 4-5 minutes until creamy.",
+      "Serve topped with sliced banana and a spoonful of peanut butter."
+    ],
+    use: [["oats",150],["milk",750],["peanutbutter",3],["banana",2]] },
+
+  { id: "fruit-salad-yogurt", name: "Fruit Salad with Yogurt", kind: "item", meals: ["breakfast", "snack"],
+    format: "fruit-bowl", protein: "dairy", carb: "none",
+    effort: "quick", time: "10 min", calories: 190, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Peel and cut the oranges and kiwis; dice the apple and slice the banana.",
+      "Mix the fruit and serve with the yogurt."
+    ],
+    use: [["apple",1],["banana",1],["oranges",2],["kiwis",2],["plainyogurt",300]] },
+
+  { id: "crispbread-cheese-cucumber", name: "Crispbread with Cheese & Cucumber", kind: "item", meals: ["breakfast", "lunch"],
+    format: "toast", protein: "cheese", carb: "bread",
+    effort: "quick", time: "5 min", calories: 260, tags: ["dutch", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Top the crispbread with the cheese and cucumber slices."
+    ],
+    use: [["crispbread",9],["cheeseslices",4],["cucumber",1]] },
+
+  { id: "hummus-egg-toast", name: "Hummus & Egg Toast", meals: ["breakfast", "lunch"],
+    group: "eggs-on-bread", format: "toast", protein: "egg", carb: "bread",
+    effort: "quick", time: "15 min", calories: 360, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Boil the eggs for 8 minutes, cool in cold water, peel and slice.",
+      "Toast the bread, spread with hummus and top with the egg and a pinch of chili flakes."
+    ],
+    use: [["bread",6],["hummus",120],["eggs",3],["chiliflakes",1]] },
+
+  // Lunch
+  { id: "chicken-avocado-wrap", name: "Chicken & Avocado Wraps", meals: ["lunch"],
+    group: "chicken-wrap", format: "wrap", protein: "chicken", carb: "tortilla",
+    effort: "quick", time: "20 min", calories: 470, tags: ["healthy"], mealPrep: false,
+    steps: [
+      "Season the chicken and pan-fry for 6-7 minutes per side until cooked through; slice.",
+      "Mash the avocado with the lime juice, salt and pepper.",
+      "Spread the wraps with avocado and sour cream, add lettuce and chicken, and roll up."
+    ],
+    use: [["chicken",300],["tortillas",3],["avocado",1],["lime",1],["sourcream",60],["iceberglettuce",60]] },
+
+  { id: "lentil-feta-salad", name: "Lentil Salad with Feta & Tomatoes", meals: ["lunch"],
+    format: "salad", protein: "lentils", carb: "none",
+    effort: "quick", time: "25 min", calories: 420, tags: ["mediterranean", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    steps: [
+      "Simmer the lentils in plenty of water for 10-12 minutes until just tender (red lentils turn soft quickly), then drain and cool.",
+      "Halve the cherry tomatoes, dice the cucumber and crumble the feta.",
+      "Toss everything with the olive oil, the lemon juice and chopped parsley; season well."
+    ],
+    use: [["redlentils",200],["cucumber",1],["cherrytomatoes",250],["feta",100],["lemon",1],["oliveoil",2],["freshparsley",15]] },
+
+  { id: "quick-tomato-soup", name: "Quick Creamy Tomato Soup with Bread", meals: ["lunch"],
+    group: "tomato-soup", format: "soup", protein: "none", carb: "bread",
+    effort: "quick", time: "25 min", calories: 330, tags: ["vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Soften the chopped onion and garlic in the olive oil for 5 minutes.",
+      "Add the canned tomatoes, the stock cube and 400 ml water; simmer for 10 minutes.",
+      "Blend until smooth, stir in the cooking cream and season.",
+      "Serve with the bread."
+    ],
+    use: [["onion",1],["garlic",2],["oliveoil",1],["tomatoes",2],["veganstockcube",1],["cookingcream",100],["bread",6]] },
+
+  { id: "snert", name: "Snert (Dutch Split Pea Soup)", meals: ["lunch", "dinner"],
+    format: "soup", protein: "pork", carb: "potato",
+    effort: "moderate", time: "1 hr 45 min", calories: 600, tags: ["dutch", "hearty", "cheap"], mealPrep: true,
+    steps: [
+      "Rinse the split peas and bring them to the boil in 1.5 litres of water with the stock cubes; skim off the foam.",
+      "Simmer for 45 minutes, stirring now and then.",
+      "Add the diced potatoes, carrot, celery, onion and leek and simmer for another 45 minutes until thick, adding a splash of water if needed.",
+      "Warm the smoked sausage in the soup for the last 15 minutes, then slice it and stir it back in.",
+      "Season with pepper. Snert is even better the next day."
+    ],
+    use: [["splitpeas",400],["veganstockcube",2],["potatoes",300],["carrot",200],["celery",100],["onion",1],["leek",1],["rookworst",1]] },
+
+  { id: "tuna-pasta-salad", name: "Tuna Pasta Salad with Sweetcorn", meals: ["lunch"],
+    format: "salad", protein: "fish", carb: "pasta",
+    effort: "quick", time: "20 min", calories: 540, tags: ["cheap"], mealPrep: true,
+    steps: [
+      "Cook the pasta until al dente, drain and rinse under cold water.",
+      "Drain the tuna and sweetcorn and dice the cucumber; slice the spring onion.",
+      "Mix everything with the mayonnaise and season with salt and pepper."
+    ],
+    use: [["pasta",250],["tuna",195],["sweetcorn",1],["mayonnaise",3],["cucumber",1],["springonion",2]] },
+
+  { id: "caprese-baguette", name: "Caprese Baguette with Pesto", kind: "item", meals: ["lunch"],
+    format: "sandwich", protein: "cheese", carb: "bread",
+    effort: "quick", time: "15 min", calories: 450, tags: ["italian", "vegetarian"], mealPrep: false,
+    steps: [
+      "Bake the baguette as the pack says and let it cool slightly.",
+      "Slice it open, spread with pesto and fill with sliced tomato, mozzarella and basil."
+    ],
+    use: [["parbakedbaguette",1],["mozzarella",125],["freshtomato",2],["pesto",45],["freshbasil",10]] },
+
+  { id: "minestrone", name: "Minestrone", meals: ["lunch", "dinner"],
+    format: "soup", protein: "beans", carb: "pasta",
+    effort: "quick", time: "35 min", calories: 360, tags: ["italian", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    steps: [
+      "Soften the chopped onion and garlic in the olive oil for 5 minutes.",
+      "Add the diced vegetables, canned tomatoes, stock cube and 1 litre of water; simmer for 15 minutes.",
+      "Add the drained white beans and the vermicelli and cook 5 more minutes.",
+      "Season and serve with grated parmesan."
+    ],
+    use: [["onion",1],["garlic",2],["oliveoil",1],["pastaveg",300],["tomatoes",1],["veganstockcube",1],["whitebeans",1],["vermicelli",75],["parmesan",30]] },
+
+  { id: "loaded-sweet-potato", name: "Loaded Sweet Potatoes with Black Beans", meals: ["lunch", "dinner"],
+    format: "potato-plate", protein: "beans", carb: "root",
+    effort: "moderate", time: "50 min", calories: 520, tags: ["mexican", "vegetarian", "healthy"], mealPrep: false,
+    steps: [
+      "Prick the sweet potatoes and bake at 200°C for 40-45 minutes until soft.",
+      "Warm the drained black beans with the salsa.",
+      "Split the potatoes and fill with the beans, cheese, sour cream and sliced spring onion."
+    ],
+    use: [["sweetpotato",750],["blackbeans",1],["salsa",90],["cheese",60],["sourcream",125],["springonion",2]] },
+
+  { id: "peanut-noodle-salad", name: "Peanut Noodle Salad", meals: ["lunch"],
+    format: "salad", protein: "nuts", carb: "noodles",
+    effort: "quick", time: "20 min", calories: 480, tags: ["asian", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Soak or cook the rice noodles as the pack says; rinse under cold water.",
+      "Whisk the peanut butter with the soy sauce, lime juice and a splash of warm water into a dressing.",
+      "Cut the cucumber and carrot into thin strips and slice the spring onion.",
+      "Toss everything with the dressing and top with chopped peanuts."
+    ],
+    use: [["ricenoodles",200],["peanutbutter",3],["soy",30],["lime",1],["cucumber",1],["carrot",200],["springonion",2],["peanuts",30]] },
+
+  { id: "pita-feta-veg", name: "Pita with Hummus, Feta & Crunchy Veg", kind: "item", meals: ["lunch"],
+    format: "wrap", protein: "cheese", carb: "bread",
+    effort: "quick", time: "10 min", calories: 430, tags: ["mediterranean", "vegetarian", "healthy"], mealPrep: false,
+    steps: [
+      "Warm the pitas, spread with hummus and fill with crumbled feta, cucumber and halved cherry tomatoes."
+    ],
+    use: [["pita",4],["hummus",150],["feta",100],["cucumber",1],["cherrytomatoes",250]] },
+
+  // Snacks
+  { id: "orange-snack", name: "Orange", kind: "item", meals: ["snack"],
+    group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
+    effort: "quick", time: "2 min", calories: 60, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [],
+    use: [["oranges",3]] },
+
+  { id: "pear-snack", name: "Pear", kind: "item", meals: ["snack"],
+    group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
+    effort: "quick", time: "1 min", calories: 95, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [],
+    use: [["pears",3]] },
+
+  { id: "kiwi-snack", name: "Kiwi", kind: "item", meals: ["snack"],
+    group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
+    effort: "quick", time: "2 min", calories: 45, tags: ["vegetarian", "healthy"], mealPrep: false,
+    steps: [],
+    use: [["kiwis",3]] },
+
+  { id: "mandarins-snack", name: "Mandarins", kind: "item", meals: ["snack"],
+    group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
+    effort: "quick", time: "2 min", calories: 65, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [],
+    use: [["mandarins",6]] },
+
+  { id: "grapes-snack", name: "Grapes", kind: "item", meals: ["snack"],
+    group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
+    effort: "quick", time: "1 min", calories: 75, tags: ["vegetarian", "healthy"], mealPrep: false,
+    steps: [],
+    use: [["grapes",300]] },
+
+  { id: "apple-peanut-butter", name: "Apple with Peanut Butter", kind: "item", meals: ["snack"],
+    format: "fruit", protein: "nuts", carb: "none",
+    effort: "quick", time: "3 min", calories: 170, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Slice the apples and serve with the peanut butter for dipping."
+    ],
+    use: [["apple",3],["peanutbutter",3]] },
+
+  { id: "dark-chocolate", name: "A Few Squares of Dark Chocolate", kind: "item", meals: ["snack"],
+    format: "sweets", protein: "none", carb: "none",
+    effort: "quick", time: "1 min", calories: 105, tags: ["vegetarian"], mealPrep: false,
+    steps: [],
+    use: [["darkchocolate",60]] },
+
+  { id: "homemade-popcorn", name: "Homemade Popcorn", meals: ["snack"],
+    format: "popcorn", protein: "none", carb: "grain",
+    effort: "quick", time: "10 min", calories: 120, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Heat the oil in a large pan with a lid over medium-high heat with 2 kernels; when they pop, add the rest.",
+      "Cover and shake the pan now and then until the popping slows to a few seconds apart.",
+      "Tip into a bowl and season with a little salt."
+    ],
+    use: [["popcorn",75],["sunfloweroil",15]] },
+
+  { id: "crispbread-cottage-cheese", name: "Crispbread with Cottage Cheese", kind: "item", meals: ["snack"],
+    format: "toast", protein: "dairy", carb: "bread",
+    effort: "quick", time: "2 min", calories: 110, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Spread the cottage cheese on the crispbread and season with black pepper."
+    ],
+    use: [["crispbread",6],["cottagecheese",150]] },
+
+  { id: "trail-mix", name: "Raisin & Nut Trail Mix", kind: "item", meals: ["snack"],
+    group: "nuts", format: "nuts", protein: "nuts", carb: "none",
+    effort: "quick", time: "2 min", calories: 230, tags: ["vegetarian"], mealPrep: true,
+    steps: [
+      "Mix the raisins, walnuts and peanuts and divide into three portions."
+    ],
+    use: [["raisins",60],["walnuts",45],["peanuts",45]] },
+
+  { id: "tomato-mozzarella-bites", name: "Cherry Tomatoes with Mozzarella", kind: "item", meals: ["snack"],
+    format: "veg-snack", protein: "cheese", carb: "none",
+    effort: "quick", time: "5 min", calories: 110, tags: ["italian", "vegetarian", "healthy"], mealPrep: false,
+    steps: [
+      "Halve the tomatoes, tear the mozzarella into small pieces and toss with torn basil and a pinch of salt."
+    ],
+    use: [["cherrytomatoes",250],["mozzarella",125],["freshbasil",5]] },
+
+  { id: "hard-boiled-eggs", name: "Hard-Boiled Eggs", meals: ["snack"],
+    format: "egg-dish", protein: "egg", carb: "none",
+    effort: "quick", time: "12 min", calories: 80, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    steps: [
+      "Boil the eggs for 9 minutes, cool them in cold water and peel. They keep in the fridge for 3 days."
+    ],
+    use: [["eggs",3]] },
+
+  { id: "quark-jam", name: "Quark with Jam", kind: "item", meals: ["snack"],
+    group: "sweet-dairy", format: "yogurt-bowl", protein: "dairy", carb: "none",
+    effort: "quick", time: "2 min", calories: 110, tags: ["vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Spoon the quark into bowls and swirl in the jam."
+    ],
+    use: [["quark",300],["jam",45]] },
+
+  { id: "pepper-hummus", name: "Bell Pepper Strips with Hummus", kind: "item", meals: ["snack"],
+    group: "veg-dip", format: "veg-dip", protein: "chickpeas", carb: "none",
+    effort: "quick", time: "5 min", calories: 150, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Cut the peppers into strips and serve with the hummus."
+    ],
+    use: [["pepper",2],["hummus",150]] },
+
+  { id: "salted-edamame", name: "Salted Edamame", meals: ["snack"],
+    format: "veg-snack", protein: "beans", carb: "none",
+    effort: "quick", time: "6 min", calories: 120, tags: ["asian", "vegetarian", "healthy"], mealPrep: false,
+    steps: [
+      "Boil the edamame for 4 minutes, drain and sprinkle with a little coarse salt."
+    ],
+    use: [["edamame",300]] },
 ];

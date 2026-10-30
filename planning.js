@@ -10,9 +10,21 @@ function plural(unit, amt) {
   if (["g", "ml", "tbsp"].includes(unit)) return unit;
   return amt === 1 ? unit : unit + "s";
 }
+// Amounts scaled for a household size (see Servings) can come out
+// fractional: grams and ml round to whole numbers (to 5 above 20), spoons
+// and counts to quarters. Whole amounts show as they are.
+function niceAmount(key, amt) {
+  if (Number.isInteger(amt)) return amt;
+  const unit = ING[key].unit;
+  const rounded = unit === "g" || unit === "ml"
+    ? (amt >= 20 ? Math.round(amt / 5) * 5 : Math.round(amt))
+    : Math.round(amt * 4) / 4;
+  return rounded > 0 ? rounded : Math.round(amt * 100) / 100;
+}
 function formatAmount(key, amt) {
   const u = ING[key].unit;
-  return `${amt} ${plural(u, amt)}`;
+  const n = niceAmount(key, amt);
+  return `${n} ${plural(u, n)}`;
 }
 
 // Cost of a set of recipes: sums real quantity needed per ingredient,
@@ -51,9 +63,16 @@ function pantryHas(key) {
 // "use soon" stock counts toward `leftover`, since it's about to be waste.
 const USE_SOON_FACTOR = 2;
 
+// ---------- Servings ----------
+// Every recipe's amounts are written for RECIPE_SERVINGS (3). The household
+// setting (settings.servings) scales what gets cooked, bought and exported;
+// nutrition stays per serving. Set from settings when they load, below.
+let servingScale = 1;
+const scaledUse = (recipe) => recipe.use.map(([k, amt]) => [k, amt * servingScale]);
+
 function planCost(recipes) {
   const totals = {};
-  recipes.forEach(r => r.use.forEach(([k, amt]) => { totals[k] = (totals[k] || 0) + amt; }));
+  recipes.forEach(r => scaledUse(r).forEach(([k, amt]) => { totals[k] = (totals[k] || 0) + amt; }));
   const breakdown = {};
   let total = 0;
   let leftover = 0;
@@ -237,6 +256,81 @@ const REFERENCE_INTAKE = {
   potassium: 2000, calcium: 800, magnesium: 375, iron: 14, zinc: 10, selenium: 55, iodine: 150,
   vitA: 800, vitD: 5, vitE: 12, vitK: 75, vitB1: 1.1, vitB2: 1.4, niacin: 16, vitB6: 1.4, folate: 200, vitB12: 2.5, vitC: 80,
 };
+// ---------- Personal targets ----------
+// With a profile in Settings, targets come from the Dutch Health Council's
+// dietary reference values for adults (Gezondheidsraad, report 2018/19e,
+// tables 3 and 4: population reference intakes, or adequate intakes where
+// there's no PRI) instead of the EU label values above. Not in that report:
+//   energy:  Henry (Oxford) equations for basal metabolism from weight,
+//            times a physical activity level; an estimate. A daily calorie
+//            target set by the user replaces it.
+//   protein: 0.8 g per kg body weight (Health Council 2001).
+//   fibre:   3.4 g per MJ (Health Council 2006).
+//   limits:  salt 6 g; saturated fat 10% of energy; sugars, carbs and fat
+//            scaled from the EU label values by energy.
+// Without a body weight, a healthy weight (BMI 22) at average Dutch adult
+// height is assumed.
+const PROFILE_AGES = ["18-24", "25-49", "50-69", "70+"];
+const ACTIVITY_PAL = { low: 1.4, moderate: 1.6, high: 1.8, "very-high": 2.0 };
+const REFERENCE_WEIGHT = { female: 63, male: 74 }; // kg
+const KCAL_PER_MJ = 239;
+
+// Henry (2005) BMR in MJ/day from body weight, by sex and age band.
+function henryBMR(sex, age, weight) {
+  const band = age === "18-24" ? 0 : age === "70+" ? 2 : 1; // 18-30, 30-60, 60+
+  const eq = sex === "male"
+    ? [[0.0669, 2.28], [0.0592, 2.48], [0.0563, 2.15]]
+    : [[0.0546, 2.33], [0.0407, 2.90], [0.0424, 2.38]];
+  const [a, b] = eq[band];
+  return a * weight + b;
+}
+
+function personalReference(profile, kcalOverride = null) {
+  const male = profile.sex === "male";
+  const age = profile.age;
+  const over50 = age === "50-69" || age === "70+";
+  const over70 = age === "70+";
+  const weight = profile.weight > 0 ? profile.weight : REFERENCE_WEIGHT[profile.sex];
+  const kcal = kcalOverride || Math.round(henryBMR(profile.sex, age, weight) * ACTIVITY_PAL[profile.activity] * KCAL_PER_MJ / 10) * 10;
+  const mj = kcal / KCAL_PER_MJ;
+  const byEnergy = (euValue) => Math.round(euValue * kcal / REFERENCE_INTAKE.kcal);
+  return {
+    kcal,
+    protein: Math.round(0.8 * weight),
+    carbs: byEnergy(REFERENCE_INTAKE.carbs),
+    sugar: byEnergy(REFERENCE_INTAKE.sugar),
+    fat: byEnergy(REFERENCE_INTAKE.fat),
+    satfat: Math.round(kcal * 0.1 / 9),
+    fiber: Math.round(3.4 * mj),
+    salt: 6,
+    potassium: 3500,
+    calcium: age === "18-24" ? 1000 : over70 ? 1200 : !male && over50 ? 1100 : 950,
+    magnesium: male ? 350 : 300,
+    iron: !male && !over50 ? 16 : 11, // premenopausal women; age 50 stands in for menopause
+    zinc: male ? 9 : 7,
+    selenium: 70,
+    iodine: 150,
+    vitA: male ? 800 : 680,
+    vitD: over70 ? 20 : 10,
+    vitE: male ? 13 : 11,
+    vitK: 70,
+    vitB1: Math.round(0.1 * mj * 100) / 100,
+    vitB2: 1.6,
+    niacin: Math.round(1.6 * mj * 10) / 10,
+    vitB6: male && over50 ? 1.8 : 1.5,
+    folate: 300,
+    vitB12: 2.8,
+    vitC: 75,
+  };
+}
+
+// The targets everything compares against: the EU label values, or the
+// profile's. Set from settings when they load (below) and on changes.
+let activeReference = REFERENCE_INTAKE;
+function setActiveReference(kcalOverride = null) {
+  activeReference = settings.profile ? personalReference(settings.profile, kcalOverride) : REFERENCE_INTAKE;
+}
+
 // "Get at least this much": what the Balanced nutrition goal tries to cover.
 const COVERAGE_NUTRIENTS = [
   "protein", "fiber", "potassium", "calcium", "magnesium", "iron", "zinc", "selenium", "iodine",
@@ -289,7 +383,7 @@ function sumNutrition(items) {
 }
 
 // Reference intakes scaled to a number of days (or a share of a day).
-const scaledReference = (days) => Object.fromEntries(Object.entries(REFERENCE_INTAKE).map(([k, v]) => [k, v * days]));
+const scaledReference = (days) => Object.fromEntries(Object.entries(activeReference).map(([k, v]) => [k, v * days]));
 
 // How far a nutrient total is from a target: for each coverage nutrient
 // the missing share (0..1), plus how far each limit nutrient goes over.
@@ -515,7 +609,7 @@ pantryStock = loadPantry();
 // After cooking a recipe: take its amounts out of the pantry. Staples stay;
 // anything used up is removed.
 function takeFromPantry(recipe) {
-  recipe.use.forEach(([k, amt]) => {
+  scaledUse(recipe).forEach(([k, amt]) => {
     const p = pantryStock[k];
     if (!p || p.state === "staple") return;
     const left = pantryHas(k) - amt;
@@ -612,9 +706,9 @@ function exportRecipe(r) {
   return {
     id: r.id,
     name: r.name,
-    servings: RECIPE_SERVINGS,
+    servings: settings.servings,
     nutrition_per_portion: exportNutrition(r),
-    ingredients: r.use.map(exportIngredient),
+    ingredients: scaledUse(r).map(([k, amt]) => exportIngredient([k, Math.round(amt * 100) / 100])),
     steps: [...r.steps],
     prep_minutes: parseMinutes(r.time),
     tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : [])],
@@ -670,9 +764,15 @@ function downloadJSON(data, filename) {
 //               were moved; `weights` is only read for "custom", so preset
 //               weights tuned in code reach everyone on a preset.
 const SETTINGS_KEY = "tallyAndThymeSettings";
-// mealSlots:    which meals the main page plans per day (dinner only, or
-//               any mix of breakfast / lunch / dinner / snack).
-const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"] };
+// mealSlots:    meals per day before the plan moved to the week state
+//               (only read once, to carry the choice over).
+// servings:     how many servings each meal is cooked for (household size);
+//               recipes are written for RECIPE_SERVINGS and scale from it.
+// profile:      null (EU label values) or { sex: "female" | "male",
+//               age: PROFILE_AGES, activity: ACTIVITY_PAL key, weight: kg
+//               or null } for personal targets (see Personal targets).
+const MAX_SERVINGS = 8;
+const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"], servings: RECIPE_SERVINGS, profile: null };
 
 function loadSettings() {
   try {
@@ -680,6 +780,11 @@ function loadSettings() {
     if (s.goal !== "custom" && !PLAN_GOALS[s.goal]) s.goal = DEFAULT_GOAL;
     s.mealSlots = Array.isArray(s.mealSlots) ? MEAL_SLOTS.filter(m => s.mealSlots.includes(m)) : ["dinner"];
     if (!s.mealSlots.length) s.mealSlots = ["dinner"];
+    s.servings = Number.isInteger(s.servings) && s.servings >= 1 && s.servings <= MAX_SERVINGS ? s.servings : RECIPE_SERVINGS;
+    const p = s.profile;
+    s.profile = p && ["female", "male"].includes(p.sex) && PROFILE_AGES.includes(p.age) && ACTIVITY_PAL[p.activity]
+      ? { sex: p.sex, age: p.age, activity: p.activity, weight: p.weight > 0 ? p.weight : null }
+      : null;
     return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -695,3 +800,10 @@ function persistSettings(s) {
   } catch {}
 }
 let settings = loadSettings();
+servingScale = settings.servings / RECIPE_SERVINGS;
+setActiveReference();
+function setServings(n) {
+  settings = { ...settings, servings: n };
+  servingScale = n / RECIPE_SERVINGS;
+  persistSettings(settings);
+}

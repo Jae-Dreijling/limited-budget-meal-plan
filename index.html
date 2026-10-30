@@ -23,7 +23,7 @@
     <div class="pl-header">
       <h1 class="pl-title">Tally and <span>Thyme</span></h1>
     </div>
-    <p class="pl-sub">Plan dinners or whole days around a budget, on real dates. NL supermarket price estimates, sized for three servings; every ingredient's total need is rounded up to whole packs before pricing.</p>
+    <p class="pl-sub">Plan dinners or whole days around a budget, on real dates. NL supermarket price estimates for the number of servings you cook (Settings); every ingredient's total need is rounded up to whole packs before pricing.</p>
 
     <div class="pl-controls">
       <div class="pl-field">
@@ -100,8 +100,44 @@
       <div class="pl-tab-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
         <div class="pl-setting">
           <div class="pl-setting-text">
+            <label class="pl-setting-label" for="servingsInput">Servings per meal</label>
+            <span class="pl-setting-help">How many servings you cook each meal; amounts, packs and prices scale with it. Recipes are written for 3.</span>
+          </div>
+          <select id="servingsInput" class="pl-input pl-servings-input"></select>
+        </div>
+        <div class="pl-setting pl-setting-profile">
+          <div class="pl-setting-text">
+            <label class="pl-setting-label" for="profileWho">Nutrition targets</label>
+            <span class="pl-setting-help" id="profileHelp"></span>
+          </div>
+          <div class="pl-profile-fields">
+            <select id="profileWho" class="pl-input">
+              <option value="average">Average adult (EU food-label values)</option>
+              <option value="me">My own (Dutch reference values)</option>
+            </select>
+            <select id="profileSex" class="pl-input" aria-label="Reference values for">
+              <option value="female">Woman</option>
+              <option value="male">Man</option>
+            </select>
+            <select id="profileAge" class="pl-input" aria-label="Age">
+              <option value="18-24">18–24 years</option>
+              <option value="25-49">25–49 years</option>
+              <option value="50-69">50–69 years</option>
+              <option value="70+">70+ years</option>
+            </select>
+            <select id="profileActivity" class="pl-input" aria-label="Activity">
+              <option value="low">Mostly sitting</option>
+              <option value="moderate">Some activity</option>
+              <option value="high">Active</option>
+              <option value="very-high">Very active</option>
+            </select>
+            <input type="number" id="profileWeight" class="pl-input pl-weight-input" min="30" max="250" step="1" placeholder="kg (optional)" aria-label="Body weight in kg (optional)" />
+          </div>
+        </div>
+        <div class="pl-setting">
+          <div class="pl-setting-text">
             <label class="pl-setting-label" for="kcalTarget">Daily calorie target</label>
-            <span class="pl-setting-help">Shown next to each day's total. Leave empty for none.</span>
+            <span class="pl-setting-help">Shown next to each day's total; with your own nutrition targets it also sets the energy they're based on. Leave empty to estimate it.</span>
           </div>
           <input type="number" id="kcalTarget" class="pl-input pl-kcal-input" min="0" step="50" placeholder="none" />
         </div>
