@@ -343,6 +343,18 @@ const ING = {
   darkchocolate:       { name: "dark chocolate (70%)",              unit: "g",          packSize: 100,  packLabel: "100 g bar",                      price: 1.99 },
   popcorn:             { name: "popcorn kernels",                   unit: "g",          packSize: 900,  packLabel: "900 g bag",                      price: 1.75 }, // estimate: derived from the per-kg price
   splitpeas:           { name: "green split peas",                  unit: "g",          packSize: 500,  packLabel: "500 g",                          price: 1.99 },
+
+  // Breakfasts, lunches and snacks from every country, batch 1: Benelux and
+  // Western Europe (October 2026, AH listings).
+  bakerolls:           { name: "white bake-off rolls",              unit: "roll",       packSize: 6,    packLabel: "6 rolls",                        price: 1.49 }, // estimate: no listed price found
+  kroketten:           { name: "beef croquettes (oven)",            unit: "croquette",  packSize: 4,    packLabel: "320 g (~4 croquettes)",          price: 2.75 }, // estimate: croquettes per pack
+  krentenbollen:       { name: "krentenbollen (currant buns)",      unit: "bun",        packSize: 6,    packLabel: "6 buns",                         price: 1.65 },
+  augurken:            { name: "sweet-sour gherkins",               unit: "g",          packSize: 360,  packLabel: "670 g jar (360 g drained)",      price: 2.22 },
+  speculoospasta:      { name: "speculoos spread",                  unit: "g",          packSize: 400,  packLabel: "400 g jar",                      price: 3.29 },
+  ricotta:             { name: "ricotta",                           unit: "g",          packSize: 250,  packLabel: "250 g tub",                      price: 2.39 },
+  bakedbeans:          { name: "baked beans in tomato sauce",       unit: "can",        packSize: 1,    packLabel: "415 g can",                      price: 1.29 }, // estimate: from the AH Belgium price per kg
+  cheddar:             { name: "cheddar",                           unit: "g",          packSize: 210,  packLabel: "210 g, sliced",                  price: 4.51 },
+  smokedsalmon:        { name: "smoked salmon",                     unit: "g",          packSize: 100,  packLabel: "100 g pack",                     price: 4.59 },
 };
 
 // ---------- Ingredients that keep for months ----------
@@ -471,6 +483,8 @@ const ING_NUTRITION = {
   ricecakes: [1481, 10], ontbijtkoek: [240, 30],
   muesli: [2809], oranges: [171, 130], pears: [2748, 170], kiwis: [1056, 75], mandarins: [165, 70], grapes: [2750],
   crispbread: [1779, 15], darkchocolate: [432], popcorn: [630] /* ≈ popped, per gram about the same */, splitpeas: [686],
+  bakerolls: [2795, 60], kroketten: [944, 80], krentenbollen: [2803, 60], augurken: [132], speculoospasta: [2489],
+  ricotta: [3377], bakedbeans: [197, 415], cheddar: [725], smokedsalmon: [1096],
 };
 
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
@@ -1907,7 +1921,7 @@ const RECIPES = [
     use: [["chicken",400],["pigeonpeas",1],["rice",250],["coconutmilk",1],["onion",1],["garlic",2],["freshthyme",3],["fivespice",0.5]] },
 
   { id: "belarusian-draniki", name: "Draniki (Belarusian Potato Pancakes)",
-    format: "potato-plate", protein: "none", carb: "potato",
+    group: "potato-pancakes", format: "potato-plate", protein: "none", carb: "potato",
     effort: "quick", time: "30 min", calories: 480, tags: ["belarusian", "vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Coarsely grate the potatoes and onion; squeeze out as much liquid as possible.",
@@ -4322,4 +4336,325 @@ const RECIPES = [
       "Boil the edamame for 4 minutes, drain and sprinkle with a little coarse salt."
     ],
     use: [["edamame",300]] },
+
+  // ---------- Breakfasts, lunches and snacks from every country (Phase 8) ----------
+  // Batch 1: Benelux and Western Europe.
+
+  // Netherlands
+  { id: "broodje-kroket", name: "Broodje Kroket (Croquette Roll)", meals: ["lunch"],
+    format: "sandwich", protein: "beef", carb: "bread",
+    effort: "quick", time: "25 min", calories: 430, tags: ["dutch"], mealPrep: false,
+    steps: [
+      "Bake the croquettes in the oven or air fryer as the pack says, usually about 20 minutes.",
+      "Bake the rolls for the last 8 minutes.",
+      "Halve the rolls, add a croquette, press it flat a little and serve with mustard."
+    ],
+    use: [["kroketten",3],["bakerolls",3],["mustard",2]] },
+
+  { id: "poffertjes", name: "Poffertjes (Mini Dutch Pancakes)", meals: ["breakfast", "snack"],
+    group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
+    effort: "moderate", time: "1 hr (incl. rising)", calories: 380, tags: ["dutch", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Warm the milk until lukewarm and stir in the yeast.",
+      "Whisk the flour with a pinch of salt, the egg and the milk into a smooth, thick batter. Cover and leave to rise for 45 minutes.",
+      "Heat a poffertjes pan (or a frying pan) over medium heat and brush with butter.",
+      "Spoon in small rounds of batter, about 3 cm across; turn them with a fork once the bottom is golden and the top starts to set, and cook 1 minute more.",
+      "Serve warm with a knob of butter and a dusting of sugar."
+    ],
+    use: [["wheatflour",13],["yeast",1],["milk",300],["eggs",1],["butter",40],["sugar",3]] },
+
+  { id: "huzarensalade", name: "Huzarensalade (Dutch Potato Salad with Ham & Egg)", meals: ["lunch", "dinner"],
+    format: "salad", protein: "pork", carb: "potato",
+    effort: "moderate", time: "40 min", calories: 480, tags: ["dutch", "cheap"], mealPrep: true,
+    steps: [
+      "Boil the potatoes in their skins until just tender, about 20 minutes; boil the eggs for 9 minutes. Cool both.",
+      "Peel and dice the potatoes. Dice the ham, gherkins, apple and beetroot; chop the onion finely.",
+      "Mix everything with the mayonnaise and season with salt and pepper.",
+      "Serve on lettuce, topped with the sliced eggs. It keeps for 2 days in the fridge."
+    ],
+    use: [["potatoes",500],["eggs",3],["ham",150],["augurken",100],["apple",1],["beetroot",100],["onion",0.5],["mayonnaise",5],["iceberglettuce",60]] },
+
+  { id: "krentenbol-kaas", name: "Krentenbol with Cheese", kind: "item", meals: ["breakfast", "snack"],
+    format: "sandwich", protein: "cheese", carb: "bread",
+    effort: "quick", time: "2 min", calories: 290, tags: ["dutch", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Halve the currant buns, butter them and add a slice of cheese."
+    ],
+    use: [["krentenbollen",3],["cheeseslices",3],["butter",10]] },
+
+  { id: "broodje-gezond", name: "Broodje Gezond (Dutch Filled Roll)", meals: ["lunch"],
+    group: "filled-rolls", format: "sandwich", protein: "cheese", carb: "bread",
+    effort: "quick", time: "15 min", calories: 420, tags: ["dutch"], mealPrep: false,
+    steps: [
+      "Bake the rolls as the pack says; boil the eggs for 9 minutes, cool and slice.",
+      "Halve and butter the rolls, then fill with lettuce, cheese, ham, sliced tomato, cucumber and egg."
+    ],
+    use: [["bakerolls",3],["butter",10],["cheeseslices",3],["ham",75],["eggs",2],["freshtomato",1],["cucumber",0.5],["iceberglettuce",45]] },
+
+  // Belgium
+  { id: "pistolets-speculoos", name: "Pistolets with Speculoos Spread", kind: "item", meals: ["breakfast"],
+    format: "sandwich", protein: "none", carb: "bread",
+    effort: "quick", time: "10 min", calories: 330, tags: ["belgian", "vegetarian"], mealPrep: false,
+    steps: [
+      "Bake the rolls as the pack says, halve them and spread with butter and speculoos spread."
+    ],
+    use: [["bakerolls",3],["butter",15],["speculoospasta",60]] },
+
+  { id: "tomate-crevettes", name: "Tomate-Crevettes (Belgian Shrimp-Stuffed Tomatoes)", meals: ["lunch"],
+    format: "stuffed", protein: "seafood", carb: "bread",
+    effort: "quick", time: "20 min", calories: 380, tags: ["belgian"], mealPrep: false,
+    steps: [
+      "Thaw the prawns, pat them dry and chop them roughly (Belgians use small grey North Sea shrimp).",
+      "Mix with the mayonnaise, a squeeze of lemon, chopped parsley, salt and pepper.",
+      "Cut the tops off the tomatoes, scoop out the seeds and fill them with the shrimp mixture.",
+      "Serve on lettuce with bread."
+    ],
+    use: [["freshtomato",6],["prawns",200],["mayonnaise",4],["lemon",0.5],["freshparsley",5],["iceberglettuce",60],["bread",6]] },
+
+  // Luxembourg
+  { id: "gromperekichelcher", name: "Gromperekichelcher (Luxembourg Potato Fritters)", meals: ["lunch", "snack"],
+    group: "potato-pancakes", format: "potato-plate", protein: "egg", carb: "potato",
+    effort: "moderate", time: "35 min", calories: 450, tags: ["luxembourgish", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Peel and coarsely grate the potatoes and onion; squeeze out as much liquid as you can in a clean tea towel.",
+      "Mix with the eggs, flour, chopped parsley, salt and pepper.",
+      "Heat a thin layer of oil in a frying pan; fry flat spoonfuls of the mixture for 3-4 minutes per side until crisp and golden.",
+      "Meanwhile, cook the peeled, chopped apples with the sugar and a splash of water into a quick apple sauce. Serve the fritters with it."
+    ],
+    use: [["potatoes",750],["onion",1],["eggs",2],["wheatflour",3],["freshparsley",10],["sunfloweroil",60],["apple",2],["sugar",1]] },
+
+  { id: "bouneschlupp", name: "Bouneschlupp (Luxembourg Green Bean Soup)", meals: ["lunch", "dinner"],
+    format: "soup", protein: "pork", carb: "potato",
+    effort: "moderate", time: "45 min", calories: 420, tags: ["luxembourgish", "hearty", "cheap"], mealPrep: true,
+    steps: [
+      "Fry the bacon lardons in the butter until golden; add the chopped onion and soften for 5 minutes.",
+      "Stir in the flour, then add 1.2 litres of water, the stock cube and the diced potatoes; simmer for 10 minutes.",
+      "Add the green beans and simmer for 15 minutes more, until everything is tender.",
+      "Stir in the cream and season well with pepper."
+    ],
+    use: [["baconlardons",125],["butter",15],["onion",1],["wheatflour",1],["beefstockcube",1],["potatoes",400],["greenbeans",450],["cookingcream",100]] },
+
+  // France
+  { id: "tartines-beurre-confiture", name: "Tartines with Butter & Jam", kind: "item", meals: ["breakfast"],
+    format: "toast", protein: "dairy", carb: "bread",
+    effort: "quick", time: "15 min", calories: 400, tags: ["french", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Bake the baguette as the pack says, split it lengthwise and cut into pieces.",
+      "Spread with butter and jam, and serve with a bowl of warm milk (or café au lait) for dipping."
+    ],
+    use: [["parbakedbaguette",1],["butter",30],["jam",60],["milk",600]] },
+
+  { id: "jambon-beurre", name: "Jambon-Beurre (Parisian Ham & Butter Baguette)", kind: "item", meals: ["lunch"],
+    group: "filled-rolls", format: "sandwich", protein: "pork", carb: "bread",
+    effort: "quick", time: "15 min", calories: 450, tags: ["french"], mealPrep: false,
+    steps: [
+      "Bake the baguettes as the pack says and let them cool a little.",
+      "Split them, spread generously with butter, fill with ham and a few sliced gherkins, and cut into portions."
+    ],
+    use: [["parbakedbaguette",1.5],["butter",40],["ham",150],["augurken",30]] },
+
+  { id: "salade-nicoise", name: "Salade Niçoise", meals: ["lunch"],
+    format: "salad", protein: "fish", carb: "potato",
+    effort: "moderate", time: "30 min", calories: 430, tags: ["french", "mediterranean", "healthy"], mealPrep: false,
+    steps: [
+      "Boil the potatoes until tender, about 15 minutes, adding the green beans for the last 4 minutes. Boil the eggs for 9 minutes. Cool everything.",
+      "Whisk the olive oil with the mustard, the lemon juice, salt and pepper.",
+      "Arrange the lettuce, sliced potatoes, beans, halved tomatoes, olives, flaked tuna and quartered eggs on plates and drizzle with the dressing."
+    ],
+    use: [["potatoes",300],["greenbeans",200],["eggs",3],["oliveoil",3],["mustard",1],["lemon",0.5],["iceberglettuce",100],["cherrytomatoes",250],["olives",60],["tuna",195]] },
+
+  { id: "crepes-sucre", name: "Crêpes au Sucre", meals: ["breakfast", "snack"],
+    group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
+    effort: "moderate", time: "30 min", calories: 300, tags: ["french", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Whisk the flour with the eggs and half the milk until smooth, then whisk in the rest of the milk and 15 g melted butter. Rest for 10 minutes.",
+      "Heat a non-stick pan, rub with a little butter and pour in a thin layer of batter, tilting to cover the pan.",
+      "Cook about 1 minute per side.",
+      "Serve sprinkled with sugar and a squeeze of lemon."
+    ],
+    use: [["wheatflour",8],["eggs",2],["milk",250],["butter",25],["sugar",3],["lemon",0.5]] },
+
+  // Germany
+  { id: "brotchen-kase-schinken", name: "Brötchen with Cheese & Ham", kind: "item", meals: ["breakfast"],
+    group: "filled-rolls", format: "sandwich", protein: "cheese", carb: "bread",
+    effort: "quick", time: "10 min", calories: 380, tags: ["german"], mealPrep: false,
+    steps: [
+      "Bake the rolls as the pack says, halve and butter them, and top with cheese, ham and cucumber slices."
+    ],
+    use: [["bakerolls",3],["butter",20],["cheeseslices",3],["ham",75],["cucumber",0.5]] },
+
+  { id: "bauernfruhstuck", name: "Bauernfrühstück (German Farmer's Breakfast)", meals: ["breakfast", "lunch"],
+    group: "potato-egg", format: "egg-dish", protein: "egg", carb: "potato",
+    effort: "moderate", time: "35 min", calories: 520, tags: ["german", "hearty", "cheap"], mealPrep: false,
+    steps: [
+      "Boil the potatoes in their skins until just tender (or use leftover boiled potatoes); peel and slice.",
+      "Fry the bacon lardons in the butter, add the sliced onion and cook until soft.",
+      "Add the potatoes and fry until golden and crisp, turning now and then.",
+      "Beat the eggs with salt and pepper, pour over the potatoes and cook gently until just set.",
+      "Scatter with sliced spring onion and serve."
+    ],
+    use: [["potatoes",600],["baconlardons",125],["butter",15],["onion",1],["eggs",5],["springonion",2]] },
+
+  { id: "kartoffelsalat-frikadellen", name: "Frikadellen with German Potato Salad", meals: ["lunch", "dinner"],
+    format: "potato-plate", protein: "beef", carb: "potato",
+    effort: "moderate", time: "50 min", calories: 650, tags: ["german", "hearty"], mealPrep: true,
+    steps: [
+      "Boil the potatoes in their skins until tender, about 20 minutes; peel and slice while warm.",
+      "Dissolve the stock cube in 150 ml hot water; pour over the potatoes with half the oil, a splash of the gherkin liquid, the diced gherkins and half the onion, finely chopped. Season and leave to soak in.",
+      "Soak the bread in water and squeeze it out. Mix with the mince, the egg, the rest of the onion, the mustard, salt and pepper; shape into 6 flat patties.",
+      "Fry the frikadellen in the rest of the oil for 5-6 minutes per side until cooked through. Serve with the potato salad."
+    ],
+    use: [["potatoes",750],["beefstockcube",1],["sunfloweroil",30],["augurken",60],["onion",2],["bread",2],["beef",500],["eggs",1],["mustard",1]] },
+
+  // Austria
+  { id: "kaiserschmarrn", name: "Kaiserschmarrn (Austrian Torn Pancake)", meals: ["breakfast", "lunch", "snack"],
+    group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
+    effort: "moderate", time: "30 min", calories: 480, tags: ["austrian", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Separate the eggs. Whisk the yolks with the flour, milk and a pinch of salt into a smooth batter; stir in the raisins.",
+      "Beat the whites with the sugar until stiff and fold them into the batter.",
+      "Melt half the butter in a large frying pan, pour in the batter and cook over medium-low heat for 5 minutes until the bottom is golden.",
+      "Turn it in pieces, add the rest of the butter and tear the pancake into bite-sized pieces with two forks; fry 2-3 minutes more until golden.",
+      "Serve with the jam (plum compote is traditional)."
+    ],
+    use: [["eggs",4],["wheatflour",10],["milk",300],["raisins",40],["sugar",2],["butter",30],["jam",90]] },
+
+  { id: "frittatensuppe", name: "Frittatensuppe (Austrian Pancake Strip Soup)", meals: ["lunch"],
+    format: "soup", protein: "egg", carb: "grain",
+    effort: "quick", time: "30 min", calories: 280, tags: ["austrian", "cheap"], mealPrep: false,
+    steps: [
+      "Whisk the flour with the eggs, milk and a pinch of salt into a thin batter.",
+      "Fry 3-4 thin pancakes in a little butter, then roll them up and cut into thin strips.",
+      "Bring 1.2 litres of water to the boil with the stock cubes.",
+      "Divide the pancake strips over bowls, pour over the hot broth and scatter with sliced spring onion."
+    ],
+    use: [["wheatflour",5],["eggs",2],["milk",200],["butter",10],["beefstockcube",2],["springonion",2]] },
+
+  { id: "liptauer-bread", name: "Liptauer (Paprika Cheese Spread) on Bread", meals: ["breakfast", "snack"],
+    format: "toast", protein: "dairy", carb: "bread",
+    effort: "quick", time: "10 min", calories: 300, tags: ["austrian", "vegetarian", "cheap"], mealPrep: true,
+    steps: [
+      "Beat the soft butter until creamy, then stir in the quark.",
+      "Mix in the paprika, mustard, very finely chopped onion and chopped capers; season with salt and pepper.",
+      "Spread on the bread. The spread keeps for 3 days in the fridge."
+    ],
+    use: [["butter",40],["quark",250],["smokedpaprika",2],["mustard",1],["onion",0.5],["capers",15],["bread",6]] },
+
+  // Switzerland
+  { id: "alplermagronen", name: "Älplermagronen (Swiss Alpine Macaroni)", meals: ["lunch", "dinner"],
+    format: "pasta", protein: "cheese", carb: "pasta",
+    effort: "moderate", time: "35 min", calories: 720, tags: ["swiss", "vegetarian", "hearty"], mealPrep: false,
+    steps: [
+      "Peel the apples, chop them and cook with the sugar and a splash of water into apple sauce; let it cool.",
+      "Cook the diced potatoes in salted water for 5 minutes, then add the pasta and cook until both are done. Drain.",
+      "Meanwhile, slice the onions into rings and fry them slowly in the butter until golden and sweet.",
+      "Stir the cream and grated cheese through the hot pasta and potatoes until melted, season with pepper and top with the onions.",
+      "Serve with the apple sauce on the side."
+    ],
+    use: [["apple",3],["sugar",1],["potatoes",300],["pasta",200],["onion",2],["butter",20],["cookingcream",150],["gruyere",120]] },
+
+  // Liechtenstein
+  { id: "ribel", name: "Ribel (Liechtenstein Cornmeal Crumble with Apple Compote)", meals: ["breakfast"],
+    format: "porridge", protein: "dairy", carb: "maize",
+    effort: "moderate", time: "40 min", calories: 470, tags: ["liechtensteiner", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Bring the milk to the boil with 250 ml water and a pinch of salt, stir in the cornmeal and simmer for 5 minutes, stirring. Cover and leave to swell for 20 minutes.",
+      "Meanwhile, cook the peeled, chopped apples with 2 tbsp sugar and a splash of water into a compote.",
+      "Melt the butter in a large frying pan, add the cornmeal and fry for 10 minutes, breaking it up and turning it until it's crumbly and golden.",
+      "Sprinkle with the rest of the sugar and serve with the compote (and coffee, as in Liechtenstein)."
+    ],
+    use: [["milk",500],["cornmeal",200],["apple",3],["sugar",3],["butter",30]] },
+
+  // Monaco
+  { id: "socca", name: "Socca (Chickpea Pancake from Monaco & Nice)", meals: ["lunch", "snack"],
+    format: "flatbread", protein: "chickpeas", carb: "none",
+    effort: "quick", time: "15 min (plus 30 min resting)", calories: 250, tags: ["monegasque", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Whisk the chickpea flour with 350 ml water, 2 tbsp olive oil and a good pinch of salt into a thin batter; rest for 30 minutes.",
+      "Heat the oven grill to its highest setting with a large ovenproof frying pan or baking tin underneath.",
+      "Add the rest of the oil to the hot pan, pour in a thin layer of batter and grill for 4-6 minutes until blistered and crisp at the edges.",
+      "Cut into pieces and serve hot with plenty of black pepper."
+    ],
+    use: [["chickpeaflour",150],["oliveoil",4]] },
+
+  { id: "barbagiuan", name: "Barbagiuan (Monaco Chard & Ricotta Pastries)", meals: ["lunch", "snack"],
+    format: "pie", protein: "cheese", carb: "pastry",
+    effort: "moderate", time: "45 min", calories: 420, tags: ["monegasque", "vegetarian"], mealPrep: true,
+    steps: [
+      "Soften the chopped onion in the olive oil, add the spinach (Swiss chard is traditional) and cook until wilted; squeeze out the liquid and chop.",
+      "Mix with the ricotta, parmesan, half the beaten egg, salt and pepper.",
+      "Thaw the pastry sheets, cut each into 4 squares, put a spoonful of filling on each and fold into triangles, pressing the edges closed.",
+      "Brush with the rest of the egg and bake at 200°C for 20 minutes until golden (in Monaco they're often fried)."
+    ],
+    use: [["onion",1],["oliveoil",1],["spinach",300],["ricotta",250],["parmesan",30],["eggs",1],["puffpastry",4]] },
+
+  // United Kingdom
+  { id: "full-english-breakfast", name: "Full English Breakfast", meals: ["breakfast", "lunch"],
+    format: "fried", protein: "pork", carb: "bread",
+    effort: "moderate", time: "25 min", calories: 680, tags: ["british", "hearty"], mealPrep: false,
+    steps: [
+      "Fry the bacon in a large pan until crisp; keep warm.",
+      "Fry the halved tomatoes and the sliced mushrooms in the bacon fat with a little oil.",
+      "Warm the baked beans in a small pan.",
+      "Fry the eggs, toast the bread and butter it, and serve everything together."
+    ],
+    use: [["bacon",150],["freshtomato",2],["chestnutmushrooms",200],["sunfloweroil",15],["bakedbeans",1],["eggs",3],["bread",6],["butter",15]] },
+
+  { id: "beans-on-toast", name: "Beans on Toast with Cheddar", meals: ["breakfast", "lunch", "snack"],
+    format: "toast", protein: "beans", carb: "bread",
+    effort: "quick", time: "10 min", calories: 380, tags: ["british", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Warm the baked beans in a pan.",
+      "Toast and butter the bread, spoon over the beans and top with grated cheddar and black pepper."
+    ],
+    use: [["bakedbeans",2],["bread",6],["butter",15],["cheddar",60]] },
+
+  { id: "ploughmans-lunch", name: "Ploughman's Lunch", kind: "item", meals: ["lunch"],
+    format: "platter", protein: "cheese", carb: "bread",
+    effort: "quick", time: "15 min", calories: 520, tags: ["british", "vegetarian"], mealPrep: false,
+    steps: [
+      "Bake the baguette as the pack says.",
+      "Serve on a board with butter, thick slices of cheddar, gherkins, apple wedges and tomato."
+    ],
+    use: [["parbakedbaguette",1],["butter",20],["cheddar",150],["augurken",90],["apple",2],["freshtomato",2]] },
+
+  { id: "scottish-porridge", name: "Scottish Porridge", meals: ["breakfast"],
+    group: "oats", format: "oats", protein: "dairy", carb: "grain",
+    effort: "quick", time: "10 min", calories: 280, tags: ["british", "vegetarian", "healthy", "cheap"], mealPrep: false,
+    steps: [
+      "Bring the oats, milk, 300 ml water and a good pinch of salt to the boil, stirring.",
+      "Simmer for 5 minutes, stirring often, until thick and creamy.",
+      "Serve with a drizzle of honey (Scots often take it with just salt)."
+    ],
+    use: [["oats",150],["milk",500],["honey",30]] },
+
+  { id: "welsh-rarebit", name: "Welsh Rarebit", meals: ["lunch", "snack"],
+    format: "toast", protein: "cheese", carb: "bread",
+    effort: "quick", time: "20 min", calories: 470, tags: ["british"], mealPrep: false,
+    steps: [
+      "Melt the butter in a small pan, stir in the flour and cook for 1 minute.",
+      "Whisk in the beer, then the grated cheddar, mustard and Worcestershire sauce, and stir over low heat until smooth and thick.",
+      "Toast the bread on one side under the grill, spread the cheese sauce on the other side and grill until bubbling and browned."
+    ],
+    use: [["butter",15],["wheatflour",1],["darkbeer",60],["cheddar",180],["mustard",1],["worcestershiresauce",1],["bread",6]] },
+
+  // Ireland
+  { id: "boxty", name: "Boxty (Irish Potato Pancakes)", meals: ["breakfast", "lunch"],
+    group: "potato-pancakes", format: "potato-plate", protein: "egg", carb: "potato",
+    effort: "moderate", time: "40 min", calories: 420, tags: ["irish", "vegetarian", "cheap"], mealPrep: false,
+    steps: [
+      "Boil half the potatoes until tender and mash them.",
+      "Peel and finely grate the other half; squeeze out the liquid in a clean tea towel.",
+      "Mix the mashed and grated potato with the flour, egg, milk, salt and pepper into a thick batter.",
+      "Fry spoonfuls in the butter for 4-5 minutes per side until golden. Serve hot, on their own or with a fry-up."
+    ],
+    use: [["potatoes",600],["wheatflour",8],["eggs",1],["milk",200],["butter",30]] },
+
+  { id: "smoked-salmon-brown-bread", name: "Smoked Salmon on Brown Bread", kind: "item", meals: ["lunch"],
+    format: "sandwich", protein: "fish", carb: "bread",
+    effort: "quick", time: "5 min", calories: 330, tags: ["irish", "healthy"], mealPrep: false,
+    steps: [
+      "Butter the bread (Irish brown soda bread if you can get it), top with smoked salmon and a few capers, and serve with lemon wedges and black pepper."
+    ],
+    use: [["bread",6],["butter",20],["smokedsalmon",150],["capers",10],["lemon",0.5]] },
 ];

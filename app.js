@@ -150,6 +150,7 @@ const TAG_META = {
   liberian:        { category: "cuisine", label: "Liberian" },
   libyan:          { category: "cuisine", label: "Libyan" },
   liechtensteiner: { category: "cuisine", label: "Liechtensteiner" },
+  monegasque:    { category: "cuisine", label: "Monégasque" },
   lithuanian:      { category: "cuisine", label: "Lithuanian" },
   luxembourgish:   { category: "cuisine", label: "Luxembourgish" },
   malagasy:        { category: "cuisine", label: "Malagasy" },

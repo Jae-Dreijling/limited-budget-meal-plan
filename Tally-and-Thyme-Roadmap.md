@@ -306,7 +306,7 @@ Build order: automatic checks first, so new content is checked as it's added.
 
 ## 6d. Phase 8 — Clear buttons, backups, seasons, nutrition hints, recipes from every country
 
-**Status:** in progress (started 30 October 2026). Chosen from the options after Phase 7. Done: 6d.1–6d.4. Next: 6d.5, one region per session.
+**Status:** in progress (started 30 October 2026). Chosen from the options after Phase 7. Done: 6d.1–6d.4; 6d.5 batch 1 (Benelux and Western Europe). Next: batch 2, Northern Europe.
 
 Build order: the small, self-contained pieces first; seasonal data before the big content push, so new recipes get season data as they're written.
 
@@ -343,6 +343,7 @@ Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (
 
 - **Goal:** for every country, a real local breakfast and a lunch or snack, where such a tradition exists; two where they're clearly different dishes. Countries that share a dish (a Levantine breakfast, a Nordic open sandwich) share one recipe tagged with each cuisine instead of near-copies. About 300+ new recipes in total.
 - **Batches by region**, one per session, about 30–40 recipes each, in this order: Benelux and Western Europe; Northern Europe; Southern Europe; Central and Eastern Europe; Middle East and North Africa; West Africa; Central, East and Southern Africa; South Asia; East Asia; Southeast Asia; Central Asia and the Caucasus; Caribbean (with Suriname); Latin America; North America and the Pacific.
+- **Batch 1 (done, 30 October 2026): Benelux and Western Europe**, 30 recipes. Netherlands: broodje kroket, poffertjes, huzarensalade, krentenbol with cheese, broodje gezond. Belgium: pistolets with speculoos, tomate-crevettes. Luxembourg: gromperekichelcher, bouneschlupp. France: tartines, jambon-beurre, salade niçoise, crêpes au sucre. Germany: Brötchen, Bauernfrühstück, Frikadellen with potato salad. Austria: Kaiserschmarrn, Frittatensuppe, Liptauer. Switzerland: Älplermagronen. Liechtenstein: Ribel. Monaco (new cuisine tag): socca, barbagiuan. UK: full English, beans on toast, ploughman's lunch, Scottish porridge, Welsh rarebit. Ireland: boxty, smoked salmon on brown bread. 9 new ingredients (bake-off rolls, oven croquettes, krentenbollen, gherkins, speculoos spread, ricotta, baked beans, cheddar, smoked salmon). New groups: filled rolls, potato pancakes; pancakes extended.
 - **Same standard as before:** authentic dish, cooked from ingredients sold at AH or a toko (new ingredients priced and marked when estimated), 3 servings, NEVO mapping for every new ingredient, `meals`, `format`/`protein`/`carb`, groups for variations, season data for new produce. Each batch passes `tools/check-data.js` and `tools/similarity.js` and is tried in a full-day plan in the browser before the next one.
 
 ### 6d.6 Decisions (30 October 2026)

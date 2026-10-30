@@ -58,7 +58,7 @@ Right now it's a personal tool, using Dutch supermarket pricing. Recipes are wri
 
 - It only knows your pantry as far as you enter it. It doesn't add your shopping to the pantry automatically, and doesn't track expiry dates beyond a manual "use soon" flag.
 - It doesn't track partial ingredient depletion across separate weekly plans. Each "Generate" is a fresh calculation; saved menus are just a labeled snapshot you can reload, not a running pantry ledger across weeks.
-- It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 334 recipes and simple items).
+- It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 364 recipes and simple items).
 - It doesn't adjust for allergies, and the only diet filter today is `vegetarian`. There's no verified allergen model (nut-free, gluten-free, etc. are deliberately not offered; see §2.10 for why that was a conscious decision, not an oversight).
 - There's no concept of courses (starter/main/dessert).
 - Prices are hand-verified against real Dutch supermarket listings as of when each batch was added, but aren't pulled from any live/current source. See §2.4.4 for exactly what's verified vs. estimated.
@@ -222,7 +222,7 @@ Two more optional fields say where a recipe can go in a day:
 - **`meals`**: the slots it can fill, any of `"breakfast" | "lunch" | "dinner" | "snack"`. Missing means `["dinner"]` (`mealsOf()` in `planning.js`), which is what every recipe was before slots existed. Some dinners also have `"lunch"` (salads, soups, wraps, sandwiches, quiches) or `"breakfast"` (shakshuka, ful medames).
 - **`kind: "item"`**: a *simple item*, assembled rather than cooked (yogurt with granola, a cheese sandwich, an apple). Same shape as a recipe, priced the same way and still sized for 3 servings, but its `steps` are a line or two, or empty for things like fruit. The recipe popup hides the Method section when `steps` is empty, and the export sends `steps: []`.
 
-Currently: **334 entries**: the 264 dinner recipes, plus 70 breakfast, lunch and snack recipes and simple items added in October 2026. Per slot: 268 can be dinner, 46 lunch, 30 breakfast, 25 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 31 recipes currently use the `involved` effort tier (see §2.5.5).
+Currently: **364 entries**: the 264 dinner recipes, plus 100 breakfast, lunch and snack recipes and simple items added in October 2026 (from the first regional batch on, national breakfasts, lunches and snacks per country; Roadmap §6d.5). Per slot: 272 can be dinner, 67 lunch, 44 breakfast, 35 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 31 recipes currently use the `involved` effort tier (see §2.5.5).
 
 Most recipes were researched against real published recipes for their dish and cuisine, then scaled down to this app's fixed 3-serving convention and adapted so every ingredient is realistically available at a Dutch supermarket or toko. Where an authentic ingredient genuinely isn't obtainable in the Netherlands, the closest practical substitute was used and flagged in the recipe's own steps (for example, spinach standing in for a leafy green not sold locally, or canned tuna in place of fresh raw fish for food-safety reasons).
 
@@ -613,12 +613,12 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 
 ## Appendix B — Current Content Inventory
 
-- Ingredients defined: 271 (248 + 23 breakfast/lunch/snack basics added October 2026)
-- Recipes and simple items defined: 334 (268 can be dinner, 30 breakfast, 46 lunch, 25 snack)
-- Distinct authored tags in use: 186, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 178 of them, spanning national dishes from most of the world's countries
+- Ingredients defined: 280 (248 + 32 breakfast/lunch/snack ingredients added October 2026)
+- Recipes and simple items defined: 364 (272 can be dinner, 44 breakfast, 67 lunch, 35 snack)
+- Distinct authored tags in use: 187, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 179 of them, spanning national dishes from most of the world's countries
 - Derived facet categories (zero authoring cost): Main Protein (6 buckets), Calories (3 buckets), Effort (3 buckets), Practical → Meal-Preppable
 - Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
 - Serving size: recipes written for 3, scalable to 1–8 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v17` (network-first, see §2.10)
-- Nutrition: NEVO online 2025/9.0, 258 of 271 ingredients mapped, 26 nutrients
+- Service worker cache version: `tally-and-thyme-v18` (network-first, see §2.10)
+- Nutrition: NEVO online 2025/9.0, 267 of 280 ingredients mapped, 26 nutrients
