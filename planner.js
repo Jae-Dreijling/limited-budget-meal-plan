@@ -5,8 +5,6 @@
 // shared generator in planning.js, so the whole range is priced as one
 // shopping list. There are no meal times: the export only says which slot.
 
-const APP_NAME = "Tally and Thyme";
-const SERVINGS_PER_RECIPE = 3; // every recipe's `use` amounts are sized for 3 servings
 const WEEK_PLAN_KEY = "tallyAndThymeWeekPlan";
 const SAVED_MENUS_KEY = "tallyAndThymeSavedMenus";
 const CURRENT_PLAN_KEY = "tallyAndThymeCurrentPlan";
@@ -112,14 +110,16 @@ function generateRange() {
       else open.push({ slot, date });
     });
   });
-  const pools = Object.fromEntries(MEAL_SLOTS.map(slot => [slot, RECIPES.filter(r => mealsOf(r).includes(slot))]));
+  // Like the main page: recipes marked "not for a month" are left out.
+  const eaten = loadEatenLog();
+  const pools = Object.fromEntries(MEAL_SLOTS.map(slot => [slot, RECIPES.filter(r => mealsOf(r).includes(slot) && !eaten[r.id])]));
   const requests = open
     .sort((a, b) => GENERATE_ORDER.indexOf(a.slot) - GENERATE_ORDER.indexOf(b.slot) || a.date.localeCompare(b.date))
     .map(r => ({ ...r, pool: pools[r.slot] }));
 
   const weights = goalWeights();
   const fingerprint = [range.from, range.to, state.budget, JSON.stringify(state.pattern), JSON.stringify(state.dayPatterns),
-    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, JSON.stringify(pantryStock)].join("|");
+    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, JSON.stringify(pantryStock), JSON.stringify(eaten)].join("|");
   regenerateAttempt = fingerprint === lastGenerateFingerprint ? regenerateAttempt + 1 : 0;
   lastGenerateFingerprint = fingerprint;
   const options = { strictGroups: settings.strictGroups, weights };
@@ -144,82 +144,13 @@ function generateRange() {
   render();
 }
 
-// ---------- Export mapping ----------
-// "15 min", "2 hr 15 min", "40 min (plus marinating)" -> minutes.
-function parseMinutes(time) {
-  const h = /(\d+)\s*hr/.exec(time);
-  const m = /(\d+)\s*min/.exec(time);
-  if (!h && !m) return null;
-  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
-}
-
-// The importer understands g/ml/tbsp/tsp. Count-style units ("clove",
-// "can", "onion", ...) become "piece", with the original unit kept in
-// the note so nothing is lost.
-const PASSTHROUGH_UNITS = ["g", "ml", "tbsp", "tsp"];
-function exportIngredient([key, amount]) {
-  const ing = ING[key];
-  if (PASSTHROUGH_UNITS.includes(ing.unit)) {
-    return { name: ing.name, amount, unit: ing.unit, note: null };
-  }
-  let note = ing.unit;
-  if (ing.packSize === 1 && /\d/.test(ing.packLabel) && ing.packLabel.includes(ing.unit)) note = ing.packLabel; // "400 g can"
-  else if (ing.unit === "piece" || ing.name.includes(ing.unit)) note = null; // "tortilla wraps" + "wrap" says nothing new
-  return { name: ing.name, amount, unit: "piece", note };
-}
-
-function exportRecipe(r) {
-  return {
-    id: r.id,
-    name: r.name,
-    servings: SERVINGS_PER_RECIPE,
-    nutrition_per_portion: {
-      kcal: typeof r.calories === "number" ? r.calories : null,
-      protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, sugar_g: null, salt_g: null,
-    },
-    ingredients: r.use.map(exportIngredient),
-    steps: [...r.steps],
-    prep_minutes: parseMinutes(r.time),
-    tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : [])],
-  };
-}
-
 const entriesInRange = (from, to) => state.entries
   .filter(e => e.date >= from && e.date <= to && recipeById(e.recipeId))
   .sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot));
 
-function buildExport(from, to) {
-  const planned = entriesInRange(from, to);
-  const recipeIds = [...new Set(planned.map(e => e.recipeId))];
-  const now = new Date();
-  return {
-    format: "itgetsbetter-meal-plan",
-    version: 1,
-    source: { app: APP_NAME, exported_at: now.toISOString().replace(/\.\d{3}Z$/, "Z") },
-    range: { from, to },
-    settings: { daily_kcal_target: state.kcalTarget },
-    recipes: recipeIds.map(id => exportRecipe(recipeById(id))),
-    plan: planned.map(e => ({
-      date: e.date,
-      slot: e.slot,
-      time: null,
-      portions: e.portions,
-      recipe_id: e.recipeId,
-    })),
-  };
-}
-
 function downloadExport() {
-  const data = buildExport(range.from, range.to);
-  const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `itgetsbetter-meal-plan-${toISODate(new Date())}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const data = buildItGetsBetterExport(entriesInRange(range.from, range.to), range.from, range.to, state.kcalTarget);
+  downloadJSON(data, `itgetsbetter-meal-plan-${toISODate(new Date())}.json`);
   statusEl.textContent = `Exported ${data.plan.length} meal${data.plan.length === 1 ? "" : "s"} (${data.recipes.length} recipe${data.recipes.length === 1 ? "" : "s"}) for ${range.from} to ${range.to}.`;
 }
 
@@ -305,37 +236,51 @@ fixedListEl.addEventListener("click", (e) => {
 });
 
 // ---------- Fill dinners from a dinner plan ----------
+// A main-page plan as [{ day, slot, recipeId }]. The current plan and saved
+// menus from before meal slots are plain dinner lists: one dinner per day.
+function planPicks(saved) {
+  if (Array.isArray(saved)) return saved.map((recipeId, i) => ({ day: i + 1, slot: "dinner", recipeId }));
+  return saved && Array.isArray(saved.picks) ? saved.picks : [];
+}
+const menuPicks = (m) => (m.picks ? m.picks : planPicks(m.recipeIds));
+const describePicks = (picks) => {
+  const dinners = picks.every(p => p.slot === "dinner");
+  return `${picks.length} ${dinners ? "dinner" : "meal"}${picks.length === 1 ? "" : "s"}`;
+};
+
 function renderFillSources() {
   const options = [];
-  const current = readJSON(CURRENT_PLAN_KEY, []);
-  if (current.length) options.push(`<option value="current">Last generated plan (${current.length} dinners)</option>`);
+  const current = planPicks(readJSON(CURRENT_PLAN_KEY, []));
+  if (current.length) options.push(`<option value="current">Last generated plan (${describePicks(current)})</option>`);
   readJSON(SAVED_MENUS_KEY, []).forEach(m => {
-    options.push(`<option value="menu:${escapeHtml(m.id)}">Saved: ${escapeHtml(m.name)} (${m.recipeIds.length})</option>`);
+    options.push(`<option value="menu:${escapeHtml(m.id)}">Saved: ${escapeHtml(m.name)} (${describePicks(menuPicks(m))})</option>`);
   });
   fillSource.innerHTML = options.length
     ? options.join("")
-    : `<option value="">Generate or save a dinner plan first</option>`;
+    : `<option value="">Generate or save a plan on the main page first</option>`;
 }
 
-function fillRecipeIds() {
+function fillPicks() {
   const v = fillSource.value;
-  if (v === "current") return readJSON(CURRENT_PLAN_KEY, []);
+  if (v === "current") return planPicks(readJSON(CURRENT_PLAN_KEY, []));
   if (v.startsWith("menu:")) {
     const menu = readJSON(SAVED_MENUS_KEY, []).find(m => m.id === v.slice(5));
-    return menu ? menu.recipeIds : [];
+    return menu ? menuPicks(menu) : [];
   }
   return [];
 }
 
-// Replace the dinners in the range with the chosen plan, one per day from
-// the start date, until either the dinners or the days run out.
-function fillDinners() {
-  const ids = fillRecipeIds().filter(recipeById);
-  if (!ids.length) return;
+// Lay the chosen plan over the range: its day 1 on the start date, and so
+// on, until its days or the range run out. Only the meals the plan has
+// (e.g. just dinners) are replaced; other meals in the range stay.
+function fillFromPlan() {
+  const picks = fillPicks().filter(p => recipeById(p.recipeId));
+  if (!picks.length) return;
   const days = datesInRange(range.from, range.to);
-  state.entries = state.entries.filter(e => !(e.slot === "dinner" && e.date >= range.from && e.date <= range.to));
-  ids.slice(0, days.length).forEach((recipeId, i) => {
-    state.entries.push({ id: newEntryId(), date: days[i], slot: "dinner", portions: 1, recipeId });
+  const slots = new Set(picks.map(p => p.slot));
+  state.entries = state.entries.filter(e => !(slots.has(e.slot) && e.date >= range.from && e.date <= range.to));
+  picks.filter(p => p.day <= days.length).forEach(p => {
+    state.entries.push({ id: newEntryId(), date: days[p.day - 1], slot: p.slot, portions: 1, recipeId: p.recipeId });
   });
   persistState();
   render();
@@ -359,6 +304,22 @@ function renderShopping() {
       </div>
       <div class="pl-ledger-meta">${formatAmount(row.key, row.amount)} needed${row.fromPantry ? `, ${formatAmount(row.key, row.fromPantry)} from pantry` : ""} → ${row.packs ? `${row.packs} × ${escapeHtml(row.packLabel)}` : "in your pantry"} · ${row.meals} meal${row.meals === 1 ? "" : "s"}</div>
     </div>`).join("");
+  // Nutrition: daily average per person (entries x portions) vs reference.
+  let nutritionHTML = "";
+  if (HAS_NUTRITION) {
+    const days = datesInRange(range.from, range.to).length;
+    const total = sumNutrition(planned.map(e => ({ recipe: recipeById(e.recipeId), portions: e.portions })));
+    const perDay = Object.fromEntries(Object.entries(total).map(([k, v]) => [k, v / days]));
+    nutritionHTML = `
+    <details class="pl-drawer pl-shopping-list">
+      <summary>Nutrition <span class="pl-tab-badge">${Math.round(100 * coverageShare(perDay, REFERENCE_INTAKE))}% average coverage</span></summary>
+      <div class="pl-drawer-body">
+        <p class="pl-panel-intro">Daily average per person over these ${days} day${days === 1 ? "" : "s"} (portions included), compared with the daily reference intake for an average adult. Empty slots count as nothing eaten. Pick the "Balanced nutrition" goal on the main page to cover more.</p>
+        ${nutrientBarsHTML(perDay, REFERENCE_INTAKE)}
+        <p class="pl-nutri-source">${NUTRITION_SOURCE}.</p>
+      </div>
+    </details>`;
+  }
   shoppingEl.innerHTML = `
     <div class="pl-footer pl-range-summary">
       <div><span class="label">Meals</span>${planned.length}</div>
@@ -369,7 +330,7 @@ function renderShopping() {
     <details class="pl-drawer pl-shopping-list">
       <summary>Shopping list <span class="pl-tab-badge">${result.ledger.filter(r => r.packs).length} to buy</span></summary>
       <div class="pl-drawer-body pl-shopping-rows">${rows}</div>
-    </details>`;
+    </details>${nutritionHTML}`;
 }
 
 // ---------- Days ----------
@@ -386,6 +347,7 @@ function entryRowHTML(e) {
       <select class="pl-input pl-plan-recipe" data-field="recipeId" aria-label="Recipe">${recipeOptions(options, e.recipeId)}</select>
       <span class="pl-plan-kcal">${r ? Math.round(r.calories * e.portions) + " kcal" : ""}</span>
       <button type="button" class="pl-plan-btn" data-action="switch" title="Switch to a random ${SLOT_LABELS[e.slot].toLowerCase()} option">⇄</button>
+      <button type="button" class="pl-plan-btn pl-plan-later" data-action="later" title="Not for a month: keep this recipe out of plans for ${EATEN_COOLDOWN_DAYS} days and swap in another">Not for a month</button>
       <button type="button" class="pl-plan-btn" data-action="remove" title="Remove">×</button>
     </div>`;
 }
@@ -401,12 +363,14 @@ function renderDays() {
       .filter(e => e.date === date)
       .sort((a, b) => slotOrder(a.slot) - slotOrder(b.slot));
     const kcal = entries.reduce((sum, e) => sum + (recipeById(e.recipeId)?.calories || 0) * e.portions, 0);
+    const dayTotal = HAS_NUTRITION ? sumNutrition(entries.filter(e => recipeById(e.recipeId)).map(e => ({ recipe: recipeById(e.recipeId), portions: e.portions }))) : null;
+    const dayCoverage = dayTotal && entries.length ? ` · <span title="Average coverage of protein, fibre, vitamins and minerals (each capped at 100% of the daily reference intake)">${Math.round(100 * coverageShare(dayTotal, REFERENCE_INTAKE))}% nutrients</span>` : "";
     const label = parseISODate(date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     return `
       <div class="pl-saved-card pl-plan-day" data-date="${date}">
         <div class="pl-saved-card-head">
           <span class="pl-saved-name">${label}</span>
-          <span class="pl-saved-date">${Math.round(kcal)}${state.kcalTarget ? " / " + state.kcalTarget : ""} kcal</span>
+          <span class="pl-saved-date">${Math.round(kcal)}${state.kcalTarget ? " / " + state.kcalTarget : ""} kcal${dayCoverage}</span>
         </div>
         <div class="pl-day-slots" title="Which meals Generate fills on this day">${slotChips(slotsForDay(date), "data-day-slot")}</div>
         ${entries.map(entryRowHTML).join("")}
@@ -469,8 +433,13 @@ daysEl.addEventListener("click", (ev) => {
     const id = btn.closest(".pl-plan-row").dataset.id;
     const entry = state.entries.find(e => e.id === id);
     if (action === "remove") state.entries = state.entries.filter(e => e.id !== id);
-    if (action === "switch" && entry) {
-      const others = recipesForSlot(entry.slot).filter(r => r.id !== entry.recipeId);
+    if (action === "later" && entry) {
+      markEaten(entry.recipeId);
+      statusEl.textContent = `${recipeById(entry.recipeId).name} is out of your plans for ${EATEN_COOLDOWN_DAYS} days. Undo it on the main page under "Recently eaten".`;
+    }
+    if ((action === "switch" || action === "later") && entry) {
+      const eaten = loadEatenLog();
+      const others = recipesForSlot(entry.slot).filter(r => r.id !== entry.recipeId && !eaten[r.id]);
       if (others.length) entry.recipeId = randomFrom(others).id;
     }
   }
@@ -512,7 +481,7 @@ kcalInput.addEventListener("change", () => {
   persistState();
   renderDays();
 });
-document.getElementById("fillBtn").addEventListener("click", fillDinners);
+document.getElementById("fillBtn").addEventListener("click", fillFromPlan);
 document.getElementById("exportBtn").addEventListener("click", () => {
   if (range.from > range.to) return;
   downloadExport();

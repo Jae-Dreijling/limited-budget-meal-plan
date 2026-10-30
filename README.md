@@ -11,10 +11,12 @@ index.html            the dinner generator page
 plan.html              the week planner page (breakfast, lunch, dinner, snacks + export)
 style.css              styling
 data.js                ingredient prices and recipes
-planning.js            shared planning logic (costing, pantry, goals, generator)
+nutrition.js           GENERATED nutrition values (NEVO, RIVM); rebuild with tools/build-nutrition.js
+planning.js            shared planning logic (costing, pantry, goals, nutrition, generator, export)
 app.js                 dinner page rendering
 planner.js             week planner rendering + export
 tools/similarity.js    manual check for near-duplicate recipes (not deployed content)
+tools/build-nutrition.js  rebuilds nutrition.js from the NEVO CSV in sources/ (not in git)
 manifest.json          makes it installable (name, icons, colors)
 sw.js                  service worker, caches the app so it works offline
 privacy-policy.html    the privacy policy page

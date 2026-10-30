@@ -5,12 +5,13 @@
 // This replaced a cache-first strategy, which could serve a mismatched mix
 // of old and new files after an update (e.g. a new index.html with an old
 // app.js), breaking the whole page until the cache was cleared.
-const CACHE_NAME = "tally-and-thyme-v13";
+const CACHE_NAME = "tally-and-thyme-v14";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./data.js",
+  "./nutrition.js",
   "./planning.js",
   "./app.js",
   "./plan.html",

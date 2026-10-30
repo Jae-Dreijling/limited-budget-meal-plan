@@ -24,21 +24,25 @@
       <h1 class="pl-title">Tally and <span>Thyme</span></h1>
       <a class="pl-nav-link" href="plan.html">Plan your meals →</a>
     </div>
-    <p class="pl-sub">NL supermarket price estimates, sized for three servings. Every ingredient's total need is rounded up to whole packs before pricing.</p>
+    <p class="pl-sub">Plan dinners or whole days around a budget. NL supermarket price estimates, sized for three servings; every ingredient's total need is rounded up to whole packs before pricing.</p>
 
     <div class="pl-controls">
       <div class="pl-field">
         <label for="budgetInput">Weekly budget</label>
         <div class="pl-field-value">
           <span id="budgetValue">€70,00</span>
-          <input type="range" id="budgetInput" min="10" max="150" step="5" value="70" />
+          <input type="range" id="budgetInput" min="10" max="250" step="5" value="70" />
         </div>
       </div>
       <div class="pl-field">
-        <label for="mealCountInput">Dinners</label>
+        <span class="pl-field-label">Meals</span>
+        <div class="pl-setting-options pl-slot-options" id="slotOptions" role="group" aria-label="Meals to plan"></div>
+      </div>
+      <div class="pl-field">
+        <label for="mealCountInput" id="mealCountLabel">Dinners</label>
         <div class="pl-field-value">
           <span id="mealCountValue">5</span>
-          <input type="range" id="mealCountInput" min="3" max="7" step="1" value="5" />
+          <input type="range" id="mealCountInput" min="1" max="7" step="1" value="5" />
         </div>
       </div>
       <button class="pl-gen-btn" id="generateBtn">Generate plan</button>
@@ -107,7 +111,8 @@
 
     <div class="pl-disclaimer">
       <p>Prices are based on Dutch supermarket listings and may not be 100% accurate.</p>
-      <p>Calorie figures and "healthy"/"unhealthy" tags are estimated labels for planning purposes, not medical or dietary advice.</p>
+      <p>Calorie and nutrition figures are calculated from ingredient data and "healthy"/"unhealthy" tags are estimated labels, for planning purposes only, not medical or dietary advice.</p>
+      <p>Nutrition values: Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven.</p>
     </div>
 
     <p class="pl-footer"><a href="privacy-policy.html">Privacy Policy</a></p>
@@ -121,6 +126,7 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="nutrition.js"></script>
   <script src="planning.js"></script>
   <script src="app.js"></script>
 </body>

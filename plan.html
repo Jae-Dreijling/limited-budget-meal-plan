@@ -65,10 +65,10 @@
 
     <div class="pl-controls">
       <div class="pl-field">
-        <label for="fillSource">Or fill dinners from</label>
+        <label for="fillSource">Or fill from a main-page plan</label>
         <select id="fillSource" class="pl-input"></select>
       </div>
-      <button type="button" class="pl-save-btn" id="fillBtn">Fill dinners</button>
+      <button type="button" class="pl-save-btn" id="fillBtn">Fill</button>
       <button type="button" class="pl-gen-btn" id="exportBtn">Export for ItGetsBetter</button>
     </div>
     <p class="pl-note" id="planStatus"></p>
@@ -76,10 +76,15 @@
     <div id="shopping"></div>
     <div id="days"></div>
 
+    <div class="pl-disclaimer">
+      <p>Calorie and nutrition figures are calculated from ingredient data for planning purposes only, not medical or dietary advice.</p>
+      <p>Nutrition values: Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven.</p>
+    </div>
     <p class="pl-footer"><a href="privacy-policy.html">Privacy Policy</a></p>
   </div>
 
   <script src="data.js"></script>
+  <script src="nutrition.js"></script>
   <script src="planning.js"></script>
   <script src="planner.js"></script>
 </body>

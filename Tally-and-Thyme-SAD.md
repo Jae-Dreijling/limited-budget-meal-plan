@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 5.0
+**Version:** 6.0
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -28,7 +28,10 @@ Right now it's a personal tool, built for a household of two (three servings per
 
 ## 1.3 What It Currently Does
 
-- Lets you set a weekly budget (€) and a number of dinners (3–7).
+- Lets you set a budget (€) and plan either dinners only (1–7) or whole days: tick any of breakfast, lunch, dinner and snack, and pick the number of days (1–7). Every recipe is labeled with the meals it fits ("Breakfast · Lunch", "Dinner", …), and "Meal type" is a filter.
+- Shows **nutrition**: per serving in the recipe popup (energy, protein, carbs, sugars, fat, saturated fat, fibre, salt as % of the daily reference intake, plus vitamins and minerals), and per plan as coverage bars per person. A **Balanced nutrition** goal builds plans that cover more vitamins and minerals. Values come from the Dutch food composition database NEVO (RIVM); the app shows the required "Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven" wherever they're used.
+- Lets you mark a recipe "eaten" / "not for a month" to keep it out of plans on both pages for 30 days.
+- Can export a main-page plan to ItGetsBetter directly (optional, with a start date), or hand it to the week planner to adjust per date first.
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
 - Generates a plan of dinners drawn from that (possibly filtered) recipe pool, favoring combinations that share ingredients to avoid waste and stretch the budget, while prioritizing hitting the exact number of dinners requested.
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
@@ -125,8 +128,10 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── plan.html                 Week planner: meals per day, fixed meals, generate, export
 ├── style.css                 All styling (design tokens as CSS variables, layout, components)
 ├── data.js                   Ingredient + recipe data (content, no logic)
-├── planning.js               Shared planning core: costing, pantry, variety, plan goals,
-│                             generator, settings + pantry storage (§2.5)
+├── nutrition.js              GENERATED from NEVO by tools/build-nutrition.js: per-100 g values
+│                             for 26 nutrients per ingredient (§2.4.5); do not edit by hand
+├── planning.js               Shared core: costing, pantry, variety, plan goals, nutrition,
+│                             generator, eaten cooldown, ItGetsBetter export, settings (§2.5)
 ├── app.js                    Dinner page: tag taxonomy/filtering, recipe modal, favorites,
 │                             saved menus, plan-options UI, DOM rendering
 ├── planner.js                Week planner page: slots, fixed meals, range generation,
@@ -143,6 +148,7 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── Tally-and-Thyme-Future-Ideas.md   Backlog / ideas for future versions
 ├── Tally-and-Thyme-Roadmap.md   Agreed, phased plan for the next round of work
 ├── tools/similarity.js         Manual check: variety fields present, near-duplicate recipes (§2.4.3)
+├── tools/build-nutrition.js    Regenerates nutrition.js from the NEVO CSV in sources/ (§2.4.5)
 ├── sources/                    Raw source datasets (NEVO), local only, gitignored
 └── .gitignore
 ```
@@ -225,7 +231,16 @@ Ingredient prices are checked against real Dutch supermarket listings, primarily
 
 Because sourcing was done via cached search snippets rather than a live price feed, and because supermarkets run frequent promotions, any given price should be read as "roughly correct as of when it was checked," not "current." There is no mechanism in the app to re-verify or flag staleness; see the Future Ideas doc for a proposed fix.
 
-**Calories**, unlike prices, are estimates across all recipes: rough per-100g arithmetic, not measured or sourced from any nutrition database. The app states this plainly to users in a footer disclaimer.
+**Calories and nutrition** are calculated from NEVO ingredient data (§2.4.5). The original hand-estimated `calories` are kept as `caloriesEstimate` at runtime and only used for the two recipes where less than 90% of the weight has NEVO data. The footer states that figures are planning aids, not medical or dietary advice.
+
+### 2.4.5 Nutrition data (NEVO)
+
+Source: **NEVO online 2025/9.0** (RIVM), the Dutch food composition database: 2,328 foods, about 130 nutrients, per 100 g edible part. Downloaded once by the project owner (accepting RIVM's terms) into `sources/nevo-2025/`, which is gitignored; only the derived `nutrition.js` is committed.
+
+- **`ING_NUTRITION`** (in `data.js`) maps every ingredient to `[NEVO code, grams per unit]`. Grams per unit converts the ingredient's own unit (clove, can, slice, tbsp…) to grams; cans use drained weight where the liquid is poured off, and ml counts as g. 248 of 261 ingredients have a NEVO food. Some are the closest stand-in and are marked `≈` in a comment (fish sauce → soy sauce, paneer → mozzarella, spice blends → curry powder, red lentils → dried green/brown lentils, pigeon peas → black-eyed beans…). 13 have no usable NEVO food and are `null` (saffron, sumac, egusi, allspice, cardamom, ground coriander, lemongrass, fenugreek, nigella, vine leaves, mirin, nutritional yeast, dried lime); they count as zero, which is negligible since they're almost all small amounts of spice.
+- **`tools/build-nutrition.js`** reads the NEVO CSV and writes `nutrition.js`: `NUTRIENTS` (26: energy, protein, carbs, sugars, fat, saturated fat, fibre, sodium, potassium, calcium, magnesium, iron, zinc, selenium, iodine, vitamins A, D, E, K, B1, B2, niacin, B6, folate, B12, C) and `NUTRITION` (per-100 g values per ingredient, **copied unchanged**, as NEVO's terms require), plus `NUTRITION_SOURCE`. Rerun it after changing `ING_NUTRITION` or downloading a new NEVO version (RIVM asks users to switch to new versions).
+- **Terms of use** (NEVO 2025/9.0 conditions): values unchanged; any additions clearly marked; output must say "Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven" (shown in both pages' footers, the recipe popup, nutrition drawers, and the export's `source.nutrition_data`); users may not be charged for the data. Fine while the app is free; ask RIVM (nevo@rivm.nl) before any paid version.
+- **Data fixes found by the calorie check**: comparing computed calories with the old estimates exposed recipes with flour in grams entered as tablespoons (Fish and Chips, Chicken Roti, Naan-e-Afghani, Khachapuri, Lahoh) and 375 ml of frying oil in Saoto soup that the steps don't use. All were corrected; this also fixed their prices (Roti was buying four 1 kg bags of flour). After the fixes, computed calories are a median 7% above the old estimates, which is expected (e.g. chicken thighs with skin and coconut milk are richer than estimated).
 
 ## 2.5 Core Algorithm (`app.js`)
 
@@ -349,6 +364,7 @@ The user picks a preset, or moves the Advanced sliders to make a custom mix. Pre
 | Variety | 1 | 0 | 2.5 | 0 | 0 | €32.92 / €7.02 / 29 (max 1.05 dinners per dish type) |
 | Quick | 1 | 0.3 | 1.5 | 3 | 0 | €31.11 / €6.83 / 21 |
 | Use what I have | 1.5 | 1 | 1.5 | 0 | 2 | same as the default with an empty pantry; see §2.6.6 |
+| Balanced nutrition | 1 | 0.5 | 1.5 | 0 | 0 (+ nutrition 15) | see below |
 | *(Phase 1 scoring, for comparison)* | 1 | 0 | 1 | 0 | 0 | €32.45 / €6.81 / 29 |
 
 Weights higher than 1 also sharpen the pick, since the temperature is fixed in euros: "Cheapest" at cost weight 3 behaves close to always taking the cheapest candidate. Variation-group repeats stay at or under ~3% for every preset. Custom weights saved before the pantry term existed get `pantry: 0`.
@@ -508,6 +524,15 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - Saved-menu names and the report message are rendered via a small local `escapeHtml()` helper before being injected into `innerHTML`, since both are free-text user input reflected back into the page.
 - A static `privacy-policy.html` page documents all of the above for end users and Play Store review, and is linked from the app's footer.
 
+### 2.5.9 Nutrition in planning
+
+`recipeNutrition(recipe)` (in `planning.js`) sums each ingredient's grams × per-100 g values and divides by the 3 servings, giving per-serving values (plus salt = sodium × 2.5) and `coverage`, the share of the recipe's weight that has NEVO data. Targets are the **EU reference intakes for an average adult** (Regulation (EU) 1169/2011, Annex XIII, the "% RI" on food labels: e.g. vitamin C 80 mg, iron 14 mg, vitamin D 5 µg), with fibre at EFSA's 25 g.
+
+- **Coverage nutrients** (protein, fibre, 7 minerals, 11 vitamins) should be reached; **limit nutrients** (salt, saturated fat, sugars) should not be exceeded. `nutritionGap(total, target)` adds up each coverage nutrient's missing share (0–1) and how far each limit is exceeded.
+- A plan's target is the reference intake scaled by the **slot shares** of everything in it (breakfast 25%, lunch 30%, dinner 35%, snack 10% of a day), one serving per meal per person, so a dinners-only plan aims for dinner-sized amounts.
+- The **Balanced nutrition** goal adds `nutrition × €1 × change in gap` to each candidate's score (weight 15). Simulated over full weeks (7 breakfasts, lunches and dinners, €130): average coverage of the 20 coverage nutrients rose from 76% (default goal) to 85%, nutrients fully covered from ~5 to ~8 of 20, for about €8 more per week. Vitamin D stays low under every setting, as expected from food alone.
+- Plans show an "average coverage" figure: the mean of each coverage nutrient's % of target, capped at 100%.
+
 ## 2.13 Week Planner (`plan.html` / `planner.js`)
 
 Plans breakfast, lunch, dinner and snacks for a date range and exports them for ItGetsBetter. State lives under `localStorage` key `tallyAndThymeWeekPlan`:
@@ -526,10 +551,16 @@ Plans breakfast, lunch, dinner and snacks for a date range and exports them for 
 There are **no meal times**. Entries saved before slots replaced times may still carry `time`; it's ignored.
 
 - **Generate** replaces the range's meals (after a confirm when it has any). Fixed meals that match a day's enabled slots go in first as locked picks; every other enabled `(date, slot)` becomes a request, ordered dinners → lunches → breakfasts → snacks so cheaper slots can finish packs the dinners opened. It uses the plan goal, strict/soft setting and pantry from the main page (all in `planning.js` storage). When a slot type runs out of unique options (say 14 snacks from 9 items), a second pass relabels earlier picks to a different slot name so repeats are allowed but still costed. If the budget runs out, the status line says how many meals stayed empty.
-- **Days** list each day's entries in slot order, with per-row slot, portions, recipe (only options for that slot, plus the current one), kcal, a "switch" to a random option for that slot, and remove. Chips under each date toggle which slots Generate fills that day.
-- **Fill dinners** still copies a dinner plan from the main page (last generated or a saved menu) onto the range's days.
+- Generate leaves out recipes on the shared "eaten" cooldown, like the main page.
+- **Days** list each day's entries in slot order, with per-row slot, portions, recipe (only options for that slot, plus the current one), kcal, a "switch" to a random option for that slot, **"Not for a month"** (marks the recipe eaten for 30 days, shared with the main page, and swaps in another option) and remove. Chips under each date toggle which slots Generate fills that day. Each day's header shows its kcal and average nutrient coverage.
+- **Fill from a main-page plan** lays the last generated plan or a saved menu over the range (its day 1 on the start date), replacing only the meal types that plan contains. Plans and menus from before meal slots are read as one dinner per day.
+- **Nutrition** drawer: daily average per person over the range (portions included) against the reference intakes.
 - **Shopping**: every entry counts as one cooked recipe (3 servings), priced together via `buildPlanResult` with pack sharing and the pantry. A summary row shows meals, shopping cost, budget left and "left in packs"; the full list is in a drawer.
-- **Export** (`itgetsbetter-meal-plan`, version 1) is unchanged in shape: `time` is always `null`, entries are sorted by date then slot order, and simple items export as recipes with their (possibly empty) `steps`.
+- **Export** (`itgetsbetter-meal-plan`, version 1; built by `buildItGetsBetterExport` in `planning.js`, shared with the main page) keeps its shape: `time` is always `null`, entries are sorted by date then slot order, simple items export as recipes with their (possibly empty) `steps`, `nutrition_per_portion` is filled from NEVO (kcal, protein, carbs, fat, fibre, sugar, salt per serving), and `source.nutrition_data` carries the NEVO reference.
+
+### 2.13.1 Main page: full days, export, cooldown
+
+The main page plans the same way: `settings.mealSlots` (default `["dinner"]`) picks the meals, the count slider is "Dinners" or "Days", and generation runs `generateSlots` with one request per day and meal (dinners first), `date: "day-N"` so the same-day rule applies. Filters apply to every meal; a meal type they empty entirely falls back to all its recipes, with a note. The plan result is `{ ...ledger, picks: [{ day, slot, recipe }], days, slots }`; locks are per `day|slot`; saved menus and the current plan store picks (`{ day, slot, recipeId }`), and older dinner-only ones still load. Below a plan, an optional "Export for ItGetsBetter" drawer puts day 1 on a chosen start date and downloads the same file as the planner. The "eaten" cooldown (`tallyAndThymeEatenLog`, now in `planning.js`) is 30 days, up from 14.
 
 Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks, €120 budget): about €113 of shopping and €13.60 left in packs per week, with 15 of 2,600 meals left empty because the budget ran out.
 
@@ -560,4 +591,5 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 - Effort tiers: quick / moderate / involved (30 recipes currently `involved`)
 - Serving size: 3 per recipe
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v13` (network-first, see §2.10)
+- Service worker cache version: `tally-and-thyme-v14` (network-first, see §2.10)
+- Nutrition: NEVO online 2025/9.0, 248 of 261 ingredients mapped, 26 nutrients

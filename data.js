@@ -383,11 +383,11 @@ const ING_NUTRITION = {
   fishsauce: [5470, 18] /* ≈ soy sauce */, sugar: [377, 15], edamame: [971] /* ≈ boiled soya beans */,
   pointedcabbage: [53], ricenoodles: [5] /* ≈ white rice */, sesameoil: [3376, 13.5], tofu: [5519],
   fivespice: [1223, 5] /* ≈ curry powder */, veganmince: [2047], pastaveg: [1905], freshbasil: [2177],
-  wholewheatmacaroni: [811], creamcheesespread: [719], mozzarella: [1955], parbakedbaguette: [2793, 250],
+  wholewheatmacaroni: [811], creamcheesespread: [719], mozzarella: [1955], parbakedbaguette: [2793, 200],
   wheatflour: [220, 15], beefstockcube: [429, 10], cognac: [394, 15], freshthyme: [5415, 1],
   gruyere: [722], frenchfries: [1456], shoarmastrips: [3027], goudacheese: [2758],
   cucumber: [2739, 300], freshtomato: [2734, 100], iceberglettuce: [1399], garlicsauce: [2573], lemon: [158, 80],
-  tahini: [1461, 15], pistachiopaste: [5112, 11] /* ≈ pistachios */, puffpastry: [265, 75], pistachios: [5112],
+  tahini: [1461, 15], pistachiopaste: [5112, 11] /* ≈ pistachios */, puffpastry: [265, 45], pistachios: [5112],
   balsamicglaze: [5253, 16] /* ≈ balsamic vinegar */, quinoa: [3153], hazelnuts: [200], salmon: [1587],
   freshparsley: [128], rucola: [2736], wholewheatpenne: [811], greenbeans: [50], peas: [23], whitebeans: [3049, 240],
   beeftartare: [1415], cottagecheese: [654], driedthyme: [1230] /* ≈ dried parsley */, penne: [4], pesto: [2178],
@@ -671,7 +671,7 @@ const RECIPES = [
       "Meanwhile, cook the rice and boil the eggs; soak the mihoen in hot water until soft.",
       "Serve the soup ladled over rice and mihoen, topped with egg, mini fries, fried onions, and a splash each of ketjap manis and ketjap asin, with adjuma pepper on the side."
     ],
-    use: [["sunfloweroil",375],["chicken",300],["chickenstockliquid",600],["ginger",38],["shallot",2],["lemongrass",2],["allspice",2],["celery",30],["rice",113],["eggs",3],["mihoen",38],["adjumapepper",0.5],["ketjapmanis",3],["ketjapasin",2],["minifries",113],["friedonions",38]] },
+    use: [["sunfloweroil",30],["chicken",300],["chickenstockliquid",600],["ginger",38],["shallot",2],["lemongrass",2],["allspice",2],["celery",30],["rice",113],["eggs",3],["mihoen",38],["adjumapepper",0.5],["ketjapmanis",3],["ketjapasin",2],["minifries",113],["friedonions",38]] },
 
   { id: "makkelijke-groentesoep", name: "Easy Vegetable Soup",
     format: "soup", protein: "beef", carb: "none",
@@ -1341,7 +1341,7 @@ const RECIPES = [
       "Boil the peas for 3-4 minutes.",
       "Serve the fish with the fries, peas, and a wedge of lemon."
     ],
-    use: [["codfillet",450],["wheatflour",60],["sunfloweroil",60],["frenchfries",500],["peas",200],["lemon",1]] },
+    use: [["codfillet",450],["wheatflour",10],["sunfloweroil",60],["frenchfries",500],["peas",200],["lemon",1]] },
 
   { id: "shepherds-pie", name: "Shepherd's Pie",
     format: "bake", protein: "lamb", carb: "potato",
@@ -1647,7 +1647,7 @@ const RECIPES = [
       "Warm the chicken and potato filling through.",
       "Serve the roti alongside the chicken and potato filling, or wrapped around it."
     ],
-    use: [["chicken",500],["wheatflour",200],["potatoes",300],["groundcumin",1],["freshturmeric",15],["garlic",3],["onion",1],["allspice",2],["sunfloweroil",60]] },
+    use: [["chicken",500],["wheatflour",20],["potatoes",300],["groundcumin",1],["freshturmeric",15],["garlic",3],["onion",1],["allspice",2],["sunfloweroil",60]] },
 
   // ---- User-submitted ----
   { id: "ramen-en-somen", name: "Ramen en Somen (Chashu Pork Ramen)",
@@ -1689,7 +1689,7 @@ const RECIPES = [
       "Divide the dough into pieces, stretch into oval flatbreads, and bake in a very hot oven (or dry, hot pan) for 3-4 minutes per side until puffed and golden.",
       "Serve the warm naan alongside the dal."
     ],
-    use: [["wheatflour",150],["yeast",1],["plainyogurt",50],["oliveoil",1],["nigellaseeds",1],["redlentils",200],["onion",1],["garlic",2],["groundcumin",1],["tomatoes",1]] },
+    use: [["wheatflour",20],["yeast",1],["plainyogurt",50],["oliveoil",1],["nigellaseeds",1],["redlentils",200],["onion",1],["garlic",2],["groundcumin",1],["tomatoes",1]] },
 
   { id: "albanian-tave-kosi", name: "Tavë Kosi (Albanian Baked Lamb & Rice in Yogurt)",
     format: "bake", protein: "lamb", carb: "rice",
@@ -2255,7 +2255,7 @@ const RECIPES = [
       "Ladle the batter onto a hot, lightly oiled non-stick pan in a thin layer; cook for 2-3 minutes until bubbles form and set, without flipping.",
       "Serve the spongy lahoh alongside the stew for scooping."
     ],
-    use: [["milletflour",200],["wheatflour",50],["yeast",1],["lambmince",350],["pointedcabbage",200],["potatoes",200],["onion",1],["garlic",2],["groundcardamom",1],["groundcumin",1],["cloves",1],["cinnamonstick",1],["chilipepper",1]] },
+    use: [["milletflour",200],["wheatflour",3],["yeast",1],["lambmince",350],["pointedcabbage",200],["potatoes",200],["onion",1],["garlic",2],["groundcardamom",1],["groundcumin",1],["cloves",1],["cinnamonstick",1],["chilipepper",1]] },
 
   { id: "dominica-callaloo", name: "Callaloo Soup with Dumplings & Prawns",
     format: "soup", protein: "seafood", carb: "none",
@@ -2441,7 +2441,7 @@ const RECIPES = [
       "Bake at 220°C for 15-18 minutes until the crust is golden.",
       "Crack an egg into the center of each hot khachapuri and dot with the remaining butter; return to the oven for 2-3 minutes until the egg is just set, and serve immediately."
     ],
-    use: [["wheatflour",150],["yeast",1],["milk",100],["butter",30],["mozzarella",200],["feta",150],["eggs",4]] },
+    use: [["wheatflour",20],["yeast",1],["milk",100],["butter",30],["mozzarella",200],["feta",150],["eggs",4]] },
 
   { id: "ghanaian-groundnut-soup-fufu", name: "Groundnut Soup with Fufu (Ghanaian Peanut Chicken Stew)",
     group: "peanut-stew", format: "porridge", protein: "chicken", carb: "root",

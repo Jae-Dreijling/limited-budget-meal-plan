@@ -61,7 +61,7 @@ This is the single biggest architectural change on this list. It affects data, g
 ### Recipe content & richness
 
 - **Recipe images.** Purely visual, but meal-planning apps live and die by whether the food looks appealing. Would need either sourced/licensed images or an explicit "no images, text-only by design" decision; worth deciding deliberately rather than leaving unaddressed.
-- **Fuller nutrition data** (protein/carbs/fat, not just calories) for anyone tracking macros. Same caveat as existing calorie data: would be estimated, not measured, unless a real nutrition API/database gets involved.
+- **Per-person nutrition profile.** Nutrition now comes from NEVO (SAD §2.4.5) against EU reference intakes for an average adult. A profile (sex, age, activity, Dutch Gezondheidsraad values) would make the targets personal.
 - **Verified dietary claims** (vegan, gluten-free, nut-free) as opposed to today's "Plant-Based" bucket, which only checks for the absence of specific meat/fish ingredient keys and isn't a vetted claim. Would need an actual review pass per recipe before it could be trusted, not just a tag.
 
 ### UX polish
