@@ -16,6 +16,9 @@ planning.js            shared planning logic (costing, pantry, goals, nutrition,
 app.js                 the page: plan by date, week view, filters, popup
 tools/similarity.js    manual check for near-duplicate recipes (not deployed content)
 tools/build-nutrition.js  rebuilds nutrition.js from the NEVO CSV in sources/ (not in git)
+tools/check-data.js    data checks (ingredient references, units, nutrition mapping, odd amounts); run in CI
+tools/price-age.js     lists ingredients whose price hasn't changed in N months (default 6), from git history
+.github/workflows/     GitHub Action running the data checks on every push and pull request
 manifest.json          makes it installable (name, icons, colors)
 sw.js                  service worker, caches the app so it works offline
 privacy-policy.html    the privacy policy page

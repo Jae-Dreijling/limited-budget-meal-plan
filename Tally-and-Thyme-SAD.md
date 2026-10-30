@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 7.0
+**Version:** 8.0
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -24,12 +24,14 @@ It runs entirely in the browser. There's no account and no server-side logic. Ev
 
 ## 1.2 Who It's For
 
-Right now it's a personal tool, built for a household of two (three servings per recipe), using Dutch supermarket pricing. It's not built for multiple users, sharing, or accounts.
+Right now it's a personal tool, using Dutch supermarket pricing. Recipes are written for three servings; a setting scales them to 1–8. It's not built for multiple users, sharing, or accounts.
 
 ## 1.3 What It Currently Does
 
 - Everything happens on **one page** with real dates: pick a date range ("This week", "Next week" or any dates), which meals to plan each day (breakfast, lunch, dinner, snack, with per-day exceptions) and a budget, then Generate. The plan is saved on the device and is still there after a reload. Every recipe is labeled with the meals it fits, and "Meal type" is a filter.
 - Shows **nutrition**: per serving in the recipe popup (energy, protein, carbs, sugars, fat, saturated fat, fibre, salt as % of the daily reference intake, plus vitamins and minerals), and per plan as coverage bars per person. A **Balanced nutrition** goal builds plans that cover more vitamins and minerals. Values come from the Dutch food composition database NEVO (RIVM); the app shows the required "Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven" wherever they're used.
+- Cooks for **1–8 servings** per meal (Settings): shopping amounts, packs, costs, the popup's ingredient list and the export all scale; nutrition stays per serving.
+- Compares nutrition with the **average adult** (EU food-label values) by default, or with **your own targets** from a short profile (sex, age group, activity, optional weight) using the Dutch Health Council's reference values.
 - Lets you mark a recipe "eaten" / "not for a month" to keep it out of plans for 30 days.
 - Shows the plan per date as compact rows (meal, recipe, kcal, portions) with **Lock**, **Swap**, **Not for a month** and **Remove** on every meal, "+ Add meal" per day, fixed meals ("oatmeal every weekday"), a daily calorie target, and an optional **Export for ItGetsBetter**.
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
@@ -52,7 +54,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 
 - It only knows your pantry as far as you enter it. It doesn't add your shopping to the pantry automatically, and doesn't track expiry dates beyond a manual "use soon" flag.
 - It doesn't track partial ingredient depletion across separate weekly plans. Each "Generate" is a fresh calculation; saved menus are just a labeled snapshot you can reload, not a running pantry ledger across weeks.
-- It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 264 recipes).
+- It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 334 recipes and simple items).
 - It doesn't adjust for allergies, and the only diet filter today is `vegetarian`. There's no verified allergen model (nut-free, gluten-free, etc. are deliberately not offered; see §2.10 for why that was a conscious decision, not an oversight).
 - There's no concept of courses (starter/main/dessert).
 - Prices are hand-verified against real Dutch supermarket listings as of when each batch was added, but aren't pulled from any live/current source. See §2.4.4 for exactly what's verified vs. estimated.
@@ -147,6 +149,9 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── Tally-and-Thyme-Roadmap.md   Agreed, phased plan for the next round of work
 ├── tools/similarity.js         Manual check: variety fields present, near-duplicate recipes (§2.4.3)
 ├── tools/build-nutrition.js    Regenerates nutrition.js from the NEVO CSV in sources/ (§2.4.5)
+├── tools/check-data.js         Data checks, run in CI (§2.4.3)
+├── tools/price-age.js          Lists prices not changed in N months, from git history (§2.4.4)
+├── .github/workflows/check-data.yml   GitHub Action: check-data, similarity, price-age on push / PR
 ├── sources/                    Raw source datasets (NEVO), local only, gitignored
 └── .gitignore
 ```
@@ -212,16 +217,16 @@ Two more optional fields say where a recipe can go in a day:
 - **`meals`**: the slots it can fill, any of `"breakfast" | "lunch" | "dinner" | "snack"`. Missing means `["dinner"]` (`mealsOf()` in `planning.js`), which is what every recipe was before slots existed. Some dinners also have `"lunch"` (salads, soups, wraps, sandwiches, quiches) or `"breakfast"` (shakshuka, ful medames).
 - **`kind: "item"`**: a *simple item*, assembled rather than cooked (yogurt with granola, a cheese sandwich, an apple). Same shape as a recipe, priced the same way and still sized for 3 servings, but its `steps` are a line or two, or empty for things like fruit. The recipe popup hides the Method section when `steps` is empty, and the export sends `steps: []`.
 
-Currently: **296 entries**: the 264 dinner recipes, plus 32 breakfast, lunch and snack recipes and simple items added in October 2026. Per slot: 264 can be dinner, 30 lunch, 15 breakfast, 9 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 30 recipes currently use the `involved` effort tier (see §2.5.5).
+Currently: **334 entries**: the 264 dinner recipes, plus 70 breakfast, lunch and snack recipes and simple items added in October 2026. Per slot: 268 can be dinner, 46 lunch, 30 breakfast, 25 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 31 recipes currently use the `involved` effort tier (see §2.5.5).
 
 Most recipes were researched against real published recipes for their dish and cuisine, then scaled down to this app's fixed 3-serving convention and adapted so every ingredient is realistically available at a Dutch supermarket or toko. Where an authentic ingredient genuinely isn't obtainable in the Netherlands, the closest practical substitute was used and flagged in the recipe's own steps (for example, spinach standing in for a leafy green not sold locally, or canned tuna in place of fresh raw fish for food-safety reasons).
 
-### 2.4.3 Data model constraints (implicit, not enforced in code)
+### 2.4.3 Data model constraints (checked by `tools/check-data.js`)
 
 - Every `use` key in a recipe must exist in `ING`.
 - The `amount` in a recipe's `use` entry must be expressed in the *same unit* as that ingredient's `unit` field (e.g. garlic is always counted in cloves, never bulbs).
 - These constraints are **not validated at runtime**. A typo or unit mismatch will silently produce wrong costs rather than an error. This is a known gap (see §2.10). In practice, every batch of new content added so far has been validated ad hoc with a one-off Node script that checks for dangling ingredient references and duplicate recipe IDs before shipping; that script isn't checked into the repo.
-- Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap so new recipes can be grouped or reconsidered before shipping. It is run by hand, not in CI.
+- Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap so new recipes can be grouped or reconsidered before shipping. It runs in CI next to `tools/check-data.js`, which fails the build on broken data (unknown ingredient keys, duplicate ids, missing variety fields or meal types, invalid effort tiers, ingredients without a NEVO mapping or grams per unit, `nutrition.js` out of date, groups with one recipe) and warns about suspicious amounts (over 40 spoons, over 450 g of one ingredient per serving) and calories far from the old estimate. Warnings show as annotations in GitHub; they don't fail the build.
 
 ### 2.4.4 Price sourcing status
 
@@ -398,6 +403,8 @@ The modal's "Report an issue" button reveals a small panel with a textarea and a
 Per-device preferences are stored as one JSON object under the `localStorage` key `tallyAndThymeSettings` and merged over `DEFAULT_SETTINGS` on load, so new settings can be added without migrating old saved objects. Changing any of them resets the regenerate ramp, since they're all part of the Generate fingerprint.
 
 - **Plan goal** (`goal`, `weights`), shown as chips under the budget controls with an "Advanced" drawer of four weight sliders. `goal` is a `PLAN_GOALS` key, or `"custom"` once a slider is moved; `weights` is only read for `"custom"`, so tuning a preset's weights in code reaches everyone using that preset.
+- **Servings per meal** (`servings`, 1–8, default 3). Sets `servingScale` in `planning.js`, used by costing, the pantry and the export.
+- **Nutrition targets** (`profile`: `null` for the average adult, or `{sex, age, activity, weight}`), see §2.5.9.
 - **Similar recipes: Soft / Strict** (`strictGroups`, default `false` = Soft), in the collapsible "Settings" panel below the filters. Soft keeps the heavy variety penalty for a second recipe from the same variation group; Strict excludes it entirely (§2.5.6).
 
 ### 2.6.5 Locking meals
@@ -490,12 +497,12 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 
 ## 2.10 Known Technical Limitations
 
-- **No input validation** on the `data.js` content. A mistyped ingredient key or mismatched unit fails silently (produces `NaN` or an incorrect cost) rather than raising a visible error. Every content batch so far has been checked with an ad hoc, not-checked-in Node script rather than an automated CI gate.
+- **Data is validated in CI, not at runtime.** `tools/check-data.js` catches broken references and suspicious amounts on every push, but the app itself still fails silently (`NaN` or a wrong cost) on bad data that reaches it.
 - **No persistence of planning state.** Budget, meal count, active filters, and the currently-displayed (unsaved) plan are lost on page reload. Only explicitly-saved menus and favorites survive, via `localStorage`.
 - **No automated tests.** Correctness currently relies on manual review of the cost/matching logic plus ad hoc validation scripts and manual browser smoke tests after each content/feature change.
-- **Single fixed serving size** (3 servings) baked into every recipe's `use` amounts. There's no serving-size scaling logic.
+- **Servings scale linearly.** Recipes are written for 3 servings and scaled by `servings / 3` (`scaledUse` in `planning.js`); things that don't scale linearly (spices, a single egg in a batter, cooking times) are not adjusted.
 - **Non-optimal solver.** See §2.5.6. Fine at the current recipe-pool size, especially with filtering narrowing the live pool, but won't scale to guaranteeing best-possible plans if the recipe list grows much larger.
-- **Prices are not live.** See §2.4.4. No mechanism exists to re-check or flag stale prices.
+- **Prices are not live.** See §2.4.4. `tools/price-age.js` lists prices whose line in `data.js` hasn't changed in 6 months (shown as a CI warning), so re-checking against AH can start with the most-used ones; the re-check itself is by hand.
 - **Calories are unsourced estimates** across the board. See §2.4.4. This also means the auto-derived Calories facet category (§2.5.3) inherits that same uncertainty, even though the bucketing arithmetic itself is exact.
 - **No verified allergen or vegan data.** Deliberately not offered as a filter. Main Protein's "Plant-Based" bucket only guarantees the absence of the specific meat/fish ingredient keys listed in `PROTEIN_INGREDIENT_MAP` (§2.5.3). It is not a vetted vegetarian or vegan claim and must not be read as one; see the Future Ideas doc for what a real allergen pass would require before shipping.
 - **Facet child counts are static, not live-faceted.** See §2.5.5. A count shown while a drawer is open doesn't shrink to reflect filters already active in other categories.
@@ -509,7 +516,8 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - **Source of truth:** GitHub repository, `main` branch.
 - **Trigger:** any `git push` to `main`.
 - **Build step:** none. Cloudflare Pages is configured with an empty build command and output directory `/`, since the repo root already contains the final static files.
-- **Deploy:** Cloudflare Pages' native GitHub integration rebuilds and republishes automatically; no GitHub Actions workflow is used.
+- **Deploy:** Cloudflare Pages' native GitHub integration rebuilds and republishes automatically.
+- **Checks:** a GitHub Actions workflow (`.github/workflows/check-data.yml`) runs `tools/check-data.js`, `tools/similarity.js` and `tools/price-age.js --warn` on every push and pull request. It doesn't block Cloudflare's deploy; a red check is a signal to fix the data.
 - **Rollback:** available via the Cloudflare Pages dashboard's Deployments tab (per-deploy history).
 - **Environments:** single environment (production URL). No staging/preview workflow currently configured beyond whatever Cloudflare provides by default for non-`main` branches/PRs.
 - **Android distribution:** planned via PWABuilder, wrapping the live site as a Trusted Web Activity for the Google Play Store. See the README for the current step-by-step.
@@ -525,6 +533,8 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 ### 2.5.9 Nutrition in planning
 
 `recipeNutrition(recipe)` (in `planning.js`) sums each ingredient's grams × per-100 g values and divides by the 3 servings, giving per-serving values (plus salt = sodium × 2.5) and `coverage`, the share of the recipe's weight that has NEVO data. Targets are the **EU reference intakes for an average adult** (Regulation (EU) 1169/2011, Annex XIII, the "% RI" on food labels: e.g. vitamin C 80 mg, iron 14 mg, vitamin D 5 µg), with fibre at EFSA's 25 g.
+
+With a **profile** set, `personalReference(profile, kcal)` replaces these with the Dutch Health Council's reference values (report 2018/19e, based on EFSA's): energy from the Henry BMR equations × a physical activity level (1.4 / 1.6 / 1.8 / 2.0) using the entered weight or a reference weight (63 kg women, 74 kg men), or the user's daily calorie target if set; protein 0.8 g/kg; fibre 3.4 g/MJ; saturated fat under 10% of energy; salt 6 g; vitamins and minerals by sex and age group (e.g. iron 16 mg for women under 50, vitamin D 20 µg from 70). `activeReference` holds the values in use, and the popup's column reads "% target" instead of "% RI".
 
 - **Coverage nutrients** (protein, fibre, 7 minerals, 11 vitamins) should be reached; **limit nutrients** (salt, saturated fat, sugars) should not be exceeded. `nutritionGap(total, target)` adds up each coverage nutrient's missing share (0–1) and how far each limit is exceeded.
 - A plan's target is the reference intake scaled by the **slot shares** of everything in it (breakfast 25%, lunch 30%, dinner 35%, snack 10% of a day), one serving per meal per person, so a dinners-only plan aims for dinner-sized amounts.
@@ -581,12 +591,12 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 
 ## Appendix B — Current Content Inventory
 
-- Ingredients defined: 261 (248 + 13 breakfast/lunch/snack basics added October 2026)
-- Recipes and simple items defined: 296 (264 dinners; 15 can be breakfast, 30 lunch, 9 snack)
+- Ingredients defined: 271 (248 + 23 breakfast/lunch/snack basics added October 2026)
+- Recipes and simple items defined: 334 (268 can be dinner, 30 breakfast, 46 lunch, 25 snack)
 - Distinct authored tags in use: 186, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 178 of them, spanning national dishes from most of the world's countries
 - Derived facet categories (zero authoring cost): Main Protein (6 buckets), Calories (3 buckets), Effort (3 buckets), Practical → Meal-Preppable
-- Effort tiers: quick / moderate / involved (30 recipes currently `involved`)
-- Serving size: 3 per recipe
+- Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
+- Serving size: recipes written for 3, scalable to 1–8 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v14` (network-first, see §2.10)
-- Nutrition: NEVO online 2025/9.0, 248 of 261 ingredients mapped, 26 nutrients
+- Service worker cache version: `tally-and-thyme-v16` (network-first, see §2.10)
+- Nutrition: NEVO online 2025/9.0, 258 of 271 ingredients mapped, 26 nutrients

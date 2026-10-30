@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** Phases 1–6 done (October 2026)
+**Status:** Phases 1–7 done (October 2026)
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -287,6 +287,20 @@ Everything lives on `index.html`; `plan.html` becomes a redirect to it (so bookm
 1. **Meal rows:** compact rows; ingredients and nutrition in the recipe popup.
 2. **Starting range:** "This week" (Monday–Sunday) on a fresh start, then whatever was used last.
 3. **Shopping list:** beside the week on desktop, below it on phones.
+
+---
+
+## 6c. Phase 7 — Content, household size, personal targets, upkeep
+
+**Status:** done (30 October 2026). Chosen from the options after Phase 6; automatic pantry tracking was ruled out (not everything cooked goes through the app) and an in-store shopping list is low priority.
+
+Build order: automatic checks first, so new content is checked as it's added.
+
+1. **Automatic data checks (CI).** `tools/check-data.js`: every ingredient reference exists, no duplicate ids, every recipe has variety fields and at least one meal type, every ingredient has a nutrition mapping, suspicious amounts (like flour in grams entered as tablespoons) and calories far off the old estimate are flagged. A GitHub Action runs it and `tools/similarity.js` on every push and pull request.
+2. **Price refresh tool.** `tools/price-age.js`: lists ingredients by when their price line last changed (from git history), most-used first, so a periodic re-check against AH can start with what matters. Shown as a warning in CI, never a failure.
+3. **Household size.** Choose how many servings to cook (1–8; recipes are written for 3). Amounts, shopping and packs scale; nutrition stays per serving; the export carries the chosen servings and scaled amounts.
+4. **Personal nutrition targets.** A profile in Settings (sex, age group, activity, optional weight) sets daily energy and nutrient targets from the Dutch Health Council's reference values (2018, based on EFSA's), with energy from the Henry BMR equations × activity level. "Average adult" (the EU label values) stays the default, and a daily calorie target overrides the estimated energy.
+5. **More breakfast, lunch and snack content.** Added 13 breakfasts, 10 lunches and 15 snacks (38 entries; Spanish tortilla and the potato & egg skillet also became breakfasts), with 10 new AH-priced ingredients (muesli, oranges, pears, kiwis, mandarins, grapes, crispbread, dark chocolate, popcorn kernels, split peas for snert), all mapped to NEVO. New groups: muesli, breakfast wraps, pancakes, chicken wraps, sweet dairy and nuts.
 
 ---
 

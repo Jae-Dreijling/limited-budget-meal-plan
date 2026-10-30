@@ -1,0 +1,91 @@
+// Data checks for data.js (and nutrition.js), run in CI on every push:
+//
+//   node tools/check-data.js
+//
+// Errors make it exit with code 1: things that would silently break prices,
+// plans or nutrition. Warnings are printed but don't fail: things worth a
+// human look, like the flour amounts once entered in grams where the unit
+// is tablespoons. In GitHub Actions both are also emitted as annotations.
+
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.join(__dirname, "..");
+const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+const browserStubs = "const localStorage = { getItem: () => null, setItem() {} };\n";
+const { ING, RECIPES, LONG_KEEPING, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = new Function(
+  read("data.js") + "\n" + read("nutrition.js") + "\n" + browserStubs + read("planning.js") +
+  "\nreturn { ING, RECIPES, LONG_KEEPING, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
+)();
+
+const inCI = Boolean(process.env.GITHUB_ACTIONS);
+const errors = [];
+const warnings = [];
+const error = (msg) => errors.push(msg);
+const warn = (msg) => warnings.push(msg);
+
+// ---------- Ingredients ----------
+const MASS_UNITS = ["g", "ml"];
+for (const [key, ing] of Object.entries(ING)) {
+  if (!ing.name || !ing.unit || !ing.packLabel) error(`ingredient ${key}: needs name, unit and packLabel`);
+  if (!(ing.packSize > 0)) error(`ingredient ${key}: packSize must be a positive number`);
+  if (!(ing.price > 0)) error(`ingredient ${key}: price must be a positive number`);
+  const mapping = ING_NUTRITION[key];
+  if (!mapping) { error(`ingredient ${key}: no ING_NUTRITION entry (use [null] if NEVO has no match)`); continue; }
+  const [code, grams] = mapping;
+  if (code !== null && !NUTRITION[key]) error(`ingredient ${key}: NEVO code ${code} but no row in nutrition.js; run tools/build-nutrition.js`);
+  if (code !== null && !MASS_UNITS.includes(ing.unit) && !(grams > 0)) error(`ingredient ${key}: unit "${ing.unit}" needs grams per unit in ING_NUTRITION`);
+}
+for (const key of Object.keys(ING_NUTRITION)) if (!ING[key]) error(`ING_NUTRITION.${key}: no such ingredient`);
+for (const key of Object.keys(NUTRITION)) if (!ING[key] || ING_NUTRITION[key]?.[0] === null) error(`nutrition.js has ${key}, which has no NEVO mapping; rebuild nutrition.js`);
+for (const key of LONG_KEEPING) if (!ING[key]) error(`LONG_KEEPING: no such ingredient "${key}"`);
+
+// ---------- Recipes ----------
+const EFFORTS = ["quick", "moderate", "involved"];
+const ids = new Set();
+const groupSizes = {};
+for (const r of RECIPES) {
+  const where = `recipe ${r.id || "(no id)"}`;
+  if (!r.id || !r.name) error(`${where}: needs id and name`);
+  if (ids.has(r.id)) error(`${where}: duplicate id`);
+  ids.add(r.id);
+  if (!EFFORTS.includes(r.effort)) error(`${where}: effort must be one of ${EFFORTS.join(", ")}`);
+  if (!/\d+\s*(min|hr)/.test(r.time || "")) error(`${where}: time should look like "20 min" or "1 hr 15 min"`);
+  if (typeof r.calories !== "number") error(`${where}: calories must be a number`);
+  if (!Array.isArray(r.tags)) error(`${where}: tags must be a list`);
+  if (!Array.isArray(r.steps)) error(`${where}: steps must be a list`);
+  if (!r.steps?.length && r.kind !== "item") error(`${where}: only simple items (kind: "item") may have no steps`);
+  if (!r.format || !r.protein || !r.carb) error(`${where}: needs format, protein and carb (variety fields)`);
+  if (r.meals && (!r.meals.length || r.meals.some(m => !MEAL_SLOTS.includes(m)))) error(`${where}: meals must be a non-empty list of ${MEAL_SLOTS.join(", ")}`);
+  if (r.group) groupSizes[r.group] = (groupSizes[r.group] || 0) + 1;
+  if (!Array.isArray(r.use) || !r.use.length) { error(`${where}: needs at least one ingredient in use`); continue; }
+  const seen = new Set();
+  for (const [key, amount] of r.use) {
+    if (!ING[key]) { error(`${where}: unknown ingredient "${key}"`); continue; }
+    if (seen.has(key)) error(`${where}: "${key}" is listed twice`);
+    seen.add(key);
+    if (!(amount > 0)) error(`${where}: amount for "${key}" must be positive`);
+    // More than 40 spoons usually means grams were entered for a spoon unit
+    // (doughs legitimately use 20-30 tbsp of flour). Big weights per serving
+    // (recipes make 3) deserve a second look too.
+    const unit = ING[key].unit;
+    if ((unit === "tbsp" || unit === "tsp") && amount > 40) warn(`${where}: ${amount} ${unit} of ${key}; grams entered as spoons?`);
+    const gramsPerServing = ingredientGrams(key, amount) / 3;
+    if (gramsPerServing > 450) warn(`${where}: about ${Math.round(gramsPerServing)} g of ${key} per serving`);
+  }
+  const n = recipeNutrition(r);
+  if (n && n.coverage >= 0.9) {
+    const kcal = n.values.kcal;
+    if (kcal > 1300 || kcal < 40) warn(`${where}: ${Math.round(kcal)} kcal per serving from NEVO data; amounts or units off?`);
+    const estimate = r.caloriesEstimate;
+    if (estimate && (kcal / estimate > 2.2 || kcal / estimate < 0.45)) warn(`${where}: ${Math.round(kcal)} kcal per serving vs ${estimate} estimated`);
+  }
+}
+for (const [group, size] of Object.entries(groupSizes)) if (size < 2) error(`group "${group}" has only one recipe`);
+
+// ---------- Report ----------
+const emit = (level, msg) => console.log(inCI ? `::${level}::${msg}` : `${level === "error" ? "ERROR" : "warn "} ${msg}`);
+errors.forEach(m => emit("error", m));
+warnings.forEach(m => emit("warning", m));
+console.log(`${RECIPES.length} recipes, ${Object.keys(ING).length} ingredients: ${errors.length} error${errors.length === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`);
+process.exit(errors.length ? 1 : 0);

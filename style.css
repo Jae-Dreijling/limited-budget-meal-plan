@@ -458,6 +458,13 @@ body {
 }
 .pl-link-btn:hover { text-decoration-color: var(--mustard); }
 .pl-kcal-input { width:110px; }
+.pl-servings-input { width:auto; }
+.pl-setting-profile { align-items:flex-start; }
+.pl-tab-panel .pl-setting + .pl-setting { border-top:1px solid var(--rule); padding-top:12px; }
+.pl-profile-fields { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; flex: 1 1 320px; }
+.pl-profile-fields [hidden] { display:none; }
+.pl-weight-input { width:120px; }
+.pl-modal-servings { font-family:'Inter', sans-serif; font-weight:400; font-size:12px; color: var(--chalk-dim); margin-left:6px; }
 .pl-fixed-recipe { flex: 1 1 220px; min-width:0; }
 .pl-plan-status {
   margin:-12px 0 18px; padding:10px 14px; border-radius:8px; font-size:13px; line-height:1.5;
