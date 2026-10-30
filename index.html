@@ -22,27 +22,31 @@
   <div class="pl-app">
     <div class="pl-header">
       <h1 class="pl-title">Tally and <span>Thyme</span></h1>
-      <a class="pl-nav-link" href="plan.html">Plan your meals →</a>
     </div>
-    <p class="pl-sub">Plan dinners or whole days around a budget. NL supermarket price estimates, sized for three servings; every ingredient's total need is rounded up to whole packs before pricing.</p>
+    <p class="pl-sub">Plan dinners or whole days around a budget, on real dates. NL supermarket price estimates, sized for three servings; every ingredient's total need is rounded up to whole packs before pricing.</p>
 
     <div class="pl-controls">
       <div class="pl-field">
-        <label for="budgetInput">Weekly budget</label>
-        <div class="pl-field-value">
-          <span id="budgetValue">€70,00</span>
-          <input type="range" id="budgetInput" min="10" max="250" step="5" value="70" />
+        <span class="pl-field-label">Dates</span>
+        <div class="pl-date-range">
+          <input type="date" id="rangeFrom" class="pl-input" aria-label="From" />
+          <span class="pl-date-sep">to</span>
+          <input type="date" id="rangeTo" class="pl-input" aria-label="To" />
+        </div>
+        <div class="pl-range-quick">
+          <button type="button" class="pl-link-btn" data-range="this">This week</button>
+          <button type="button" class="pl-link-btn" data-range="next">Next week</button>
         </div>
       </div>
       <div class="pl-field">
-        <span class="pl-field-label">Meals</span>
-        <div class="pl-setting-options pl-slot-options" id="slotOptions" role="group" aria-label="Meals to plan"></div>
+        <span class="pl-field-label">Meals each day</span>
+        <div class="pl-setting-options pl-slot-options" id="slotOptions" role="group" aria-label="Meals to plan each day"></div>
       </div>
       <div class="pl-field">
-        <label for="mealCountInput" id="mealCountLabel">Dinners</label>
+        <label for="budgetInput">Budget for these days</label>
         <div class="pl-field-value">
-          <span id="mealCountValue">5</span>
-          <input type="range" id="mealCountInput" min="1" max="7" step="1" value="5" />
+          <span id="budgetValue">€70,00</span>
+          <input type="range" id="budgetInput" min="10" max="300" step="5" value="70" />
         </div>
       </div>
       <button class="pl-gen-btn" id="generateBtn">Generate plan</button>
@@ -53,6 +57,7 @@
         <button type="button" class="pl-tab" role="tab" id="tab-goal" data-tab="goal" aria-controls="panel-goal">Goal<span class="pl-tab-badge" id="goalBadge"></span></button>
         <button type="button" class="pl-tab" role="tab" id="tab-filters" data-tab="filters" aria-controls="panel-filters">Filters<span class="pl-tab-badge" id="filterBadge"></span></button>
         <button type="button" class="pl-tab" role="tab" id="tab-pantry" data-tab="pantry" aria-controls="panel-pantry">Pantry<span class="pl-tab-badge" id="pantryCount"></span></button>
+        <button type="button" class="pl-tab" role="tab" id="tab-fixed" data-tab="fixed" aria-controls="panel-fixed">Fixed<span class="pl-tab-badge" id="fixedCount"></span></button>
         <button type="button" class="pl-tab" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings">Settings<span class="pl-tab-badge" id="settingsBadge"></span></button>
       </div>
 
@@ -81,7 +86,25 @@
         <div id="pantryList"></div>
       </div>
 
+      <div class="pl-tab-panel" role="tabpanel" id="panel-fixed" aria-labelledby="tab-fixed" hidden>
+        <p class="pl-panel-intro">Always the same meal on chosen weekdays, like oatmeal every weekday breakfast. Generate puts these in first and plans the rest around them.</p>
+        <div id="fixedList"></div>
+        <div class="pl-fixed-form">
+          <select class="pl-input" id="fixedSlot" aria-label="Meal"></select>
+          <select class="pl-input pl-fixed-recipe" id="fixedRecipe" aria-label="Recipe"></select>
+          <div class="pl-setting-options" id="fixedDays" role="group" aria-label="Weekdays"></div>
+          <button type="button" class="pl-save-btn" id="fixedAddBtn">Add</button>
+        </div>
+      </div>
+
       <div class="pl-tab-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+        <div class="pl-setting">
+          <div class="pl-setting-text">
+            <label class="pl-setting-label" for="kcalTarget">Daily calorie target</label>
+            <span class="pl-setting-help">Shown next to each day's total. Leave empty for none.</span>
+          </div>
+          <input type="number" id="kcalTarget" class="pl-input pl-kcal-input" min="0" step="50" placeholder="none" />
+        </div>
         <div class="pl-setting">
           <div class="pl-setting-text">
             <span class="pl-setting-label">Similar recipes</span>
@@ -95,9 +118,8 @@
       </div>
     </section>
 
-    <div id="results">
-      <div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>
-    </div>
+    <p class="pl-plan-status" id="planStatus" role="status" hidden></p>
+    <div id="results"></div>
 
     <div class="pl-saved">
       <p class="pl-saved-title">Saved menus</p>

@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** all five phases done (October 2026)
+**Status:** Phases 1–6 done (October 2026)
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -235,6 +235,58 @@ Each meal card gets a lock toggle. Generating again keeps locked meals and fills
 - This only makes sense once breakfasts and lunches exist (Phase 4); dinners alone can't cover daily needs.
 
 **Done when:** every ingredient has nutrition data or is explicitly marked as missing, recipe nutrition is computed rather than hand-entered, and the health preset measurably raises weekly nutrient coverage compared with the default.
+
+---
+
+## 6b. Phase 6 — One page instead of two
+
+**Status: done (30 October 2026).** One page with dates, per-day meals, fixed meals (now a tab), compact meal rows with Lock / Swap / Not for a month / Remove, hand picking from the popup, a saved plan that survives reloads, menus that load onto any start date, and an optional export. The old planner's saved week, budget, calorie target and meal choice carried over in testing; `plan.html` redirects to the main page and `planner.js` is gone. Details in the SAD, §2.13.
+
+**Goal:** one page where you generate, adjust, check and export a plan, with every feature in one place. Today the main page and the week planner both generate plans, each with features the other lacks:
+
+| | Main page (`index.html`) | Week planner (`plan.html`) |
+|---|---|---|
+| Generate dinners / full days | yes | yes |
+| Goal, strict/soft, pantry | yes | uses the main page's |
+| Filters, favorites | yes | no |
+| Recipe popup (variations, mark eaten, cooked it, nutrition) | yes | no |
+| Lock meals and reroll | yes | no (only fixed meals) |
+| Real dates, per-day meal choice, fixed meals | no (Day 1, Day 2…) | yes |
+| Edit a meal by hand, portions, add/remove | no | yes |
+| Plan survives a reload | no | yes |
+| Saved menus | yes | can load them |
+| Export | optional drawer | yes |
+
+### 6b.1 The merged page
+
+Everything lives on `index.html`; `plan.html` becomes a redirect to it (so bookmarks and installed apps keep working) and `planner.js` is removed.
+
+- **Top controls:** date range (From / To, with "This week" and "Next week") instead of the Days slider, the budget, and the Meals checkboxes. Generate fills every enabled meal of every day in the range.
+- **Plan options card** (tabs): Goal · Filters · Pantry · **Fixed meals** (moved from the planner) · Settings (adds the daily kcal target).
+- **The plan, per date:** one card per day with its date, kcal and nutrient figure, and chips for which meals Generate fills that day. Each meal is a compact row: meal type, recipe name (opens the popup), portions, kcal, and actions **Lock · Swap · Not for a month · Remove**. "+ Add meal" per day. Ingredients move into the popup to keep a full week readable; the shopping list shows everything you need to buy anyway.
+  - **Swap** picks another option for that meal (respecting filters and the cooldown); the popup's Variations list still offers "Swap in".
+  - Changing a recipe by hand uses a searchable picker instead of the planner's long dropdown of every recipe.
+- **Beside or below the plan:** shopping list, the totals row (meals, spent, budget left, left in packs), nutrition drawer, then **Save menu** and **Export for ItGetsBetter**.
+- **Saved menus** keep the day-by-day shape (day 1, day 2…) so they can be loaded onto any date range. Recently eaten stays as it is.
+
+### 6b.2 State
+
+- The plan is stored like the planner's entries today (`{ date, slot, portions, recipeId, locked }`), so it **survives a reload**. Locks become part of each entry.
+- **Migration:** the planner's saved week (`tallyAndThymeWeekPlan`: entries, pattern, per-day choices, fixed meals, kcal target, budget) is read as the plan on first load, so nothing planned there is lost. Saved menus and the old "current plan" keep loading.
+- One generator path: requests per `(date, slot)` through `generateSlots`, fixed meals and locked meals as locked picks, filters per meal with the existing fallback note.
+
+### 6b.3 Done when
+
+- Every row in the table above says "yes" for the one page.
+- A plan made before the merge (in either page) is still there afterwards.
+- Generate, lock, swap, add/remove, portions, not-for-a-month, save/load, export and the popup all work on a full week, on desktop and phone width, with no console errors.
+- The SAD describes one page; old planner sections are folded into it.
+
+### 6b.4 Decisions (30 October 2026)
+
+1. **Meal rows:** compact rows; ingredients and nutrition in the recipe popup.
+2. **Starting range:** "This week" (Monday–Sunday) on a fresh start, then whatever was used last.
+3. **Shopping list:** beside the week on desktop, below it on phones.
 
 ---
 

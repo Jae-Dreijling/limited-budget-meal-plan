@@ -2,90 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Plan your meals · Tally and Thyme</title>
-
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#223225" />
-  <link rel="icon" href="favicon.png" />
-  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tally and Thyme</title>
+  <!-- The week planner now lives on the main page; old links and installed shortcuts land there. -->
+  <meta http-equiv="refresh" content="0; url=index.html" />
+  <link rel="canonical" href="index.html" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="pl-app">
-    <div class="pl-header">
-      <h1 class="pl-title">Plan your <span>meals</span></h1>
-      <a class="pl-nav-link" href="index.html">← Back to generator</a>
-    </div>
-    <p class="pl-sub">Fill breakfast, lunch, dinner and snacks for a range of days, then export it. Recipes make three servings; portions are how many of those you eat.</p>
-
-    <div class="pl-controls">
-      <div class="pl-field">
-        <label for="rangeFrom">From</label>
-        <input type="date" id="rangeFrom" class="pl-input" />
-      </div>
-      <div class="pl-field">
-        <label for="rangeTo">To</label>
-        <input type="date" id="rangeTo" class="pl-input" />
-      </div>
-      <div class="pl-field">
-        <label for="kcalTarget">Daily kcal target</label>
-        <input type="number" id="kcalTarget" class="pl-input" min="0" step="50" placeholder="none" />
-      </div>
-      <button type="button" class="pl-save-btn" id="thisWeekBtn">This week</button>
-    </div>
-
-    <div class="pl-controls pl-gen-panel">
-      <div class="pl-field">
-        <span class="pl-field-label">Meals each day</span>
-        <div class="pl-setting-options" id="patternOptions"></div>
-      </div>
-      <div class="pl-field">
-        <label for="rangeBudget">Budget for these days (€)</label>
-        <input type="number" id="rangeBudget" class="pl-input pl-budget-input" min="0" step="5" />
-      </div>
-      <button type="button" class="pl-gen-btn" id="generateBtn">Generate meals</button>
-      <p class="pl-setting-help pl-gen-note" id="generateNote"></p>
-    </div>
-
-    <details class="pl-drawer">
-      <summary>Fixed meals <span class="pl-tab-badge" id="fixedCount"></span></summary>
-      <div class="pl-drawer-body">
-        <p class="pl-panel-intro">Always the same meal on chosen days, like oatmeal every weekday breakfast. Generate puts these in first and plans the rest around them.</p>
-        <div id="fixedList"></div>
-        <div class="pl-fixed-form">
-          <select class="pl-input" id="fixedSlot" aria-label="Meal"></select>
-          <select class="pl-input pl-plan-recipe" id="fixedRecipe" aria-label="Recipe"></select>
-          <div class="pl-setting-options" id="fixedDays"></div>
-          <button type="button" class="pl-save-btn" id="fixedAddBtn">Add</button>
-        </div>
-      </div>
-    </details>
-
-    <div class="pl-controls">
-      <div class="pl-field">
-        <label for="fillSource">Or fill from a main-page plan</label>
-        <select id="fillSource" class="pl-input"></select>
-      </div>
-      <button type="button" class="pl-save-btn" id="fillBtn">Fill</button>
-      <button type="button" class="pl-gen-btn" id="exportBtn">Export for ItGetsBetter</button>
-    </div>
-    <p class="pl-note" id="planStatus"></p>
-
-    <div id="shopping"></div>
-    <div id="days"></div>
-
-    <div class="pl-disclaimer">
-      <p>Calorie and nutrition figures are calculated from ingredient data for planning purposes only, not medical or dietary advice.</p>
-      <p>Nutrition values: Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven.</p>
-    </div>
-    <p class="pl-footer"><a href="privacy-policy.html">Privacy Policy</a></p>
+    <p class="pl-sub">The week planner is now part of the main page. <a class="pl-nav-link" href="index.html">Go to Tally and Thyme →</a></p>
   </div>
-
-  <script src="data.js"></script>
-  <script src="nutrition.js"></script>
-  <script src="planning.js"></script>
-  <script src="planner.js"></script>
 </body>
 </html>

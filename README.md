@@ -7,14 +7,13 @@ service worker so it can be installed on your phone like a native app.
 ## Files
 
 ```
-index.html            the dinner generator page
-plan.html              the week planner page (breakfast, lunch, dinner, snacks + export)
+index.html            the app (plan, week, shopping list, export)
+plan.html              redirect to index.html (old week planner address)
 style.css              styling
 data.js                ingredient prices and recipes
 nutrition.js           GENERATED nutrition values (NEVO, RIVM); rebuild with tools/build-nutrition.js
 planning.js            shared planning logic (costing, pantry, goals, nutrition, generator, export)
-app.js                 dinner page rendering
-planner.js             week planner rendering + export
+app.js                 the page: plan by date, week view, filters, popup
 tools/similarity.js    manual check for near-duplicate recipes (not deployed content)
 tools/build-nutrition.js  rebuilds nutrition.js from the NEVO CSV in sources/ (not in git)
 manifest.json          makes it installable (name, icons, colors)

@@ -1,6 +1,6 @@
 // ---------- Planning core ----------
-// Shared by the dinner generator (index.html / app.js) and the week
-// planner (plan.html / planner.js): pack-aware costing, pantry, variety,
+// Used by the app (index.html / app.js), kept apart from the page code:
+// pack-aware costing, pantry, variety,
 // plan goals, the generator itself, and the settings and pantry storage
 // they read. Load after data.js, before the page script.
 

@@ -376,62 +376,144 @@ function persistSavedMenus(menus) {
     localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(menus));
   } catch {}
 }
-// A menu stores its meals as { day, slot, recipeId }. Menus saved before
-// slots existed only have `recipeIds`: those are dinners, one per day.
-function saveMenu(name, result) {
+// A menu stores its meals by day number (1 = the plan's first day), so it
+// can be loaded onto any dates: { day, slot, recipeId, portions }. Menus
+// saved before meal slots only have `recipeIds`: dinners, one per day.
+function saveMenu(name) {
+  const dates = rangeDates();
+  const entries = entriesInRange();
   const menus = loadSavedMenus();
   menus.unshift({
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: newId(),
     name,
-    recipeIds: result.selected.map(r => r.id),
-    picks: result.picks.map(p => ({ day: p.day, slot: p.slot, recipeId: p.recipe.id })),
-    slots: result.slots,
-    budget,
-    mealCount: result.days,
-    spent: result.spent,
+    recipeIds: entries.map(e => e.recipeId),
+    picks: entries.map(e => ({ day: dates.indexOf(e.date) + 1, slot: e.slot, recipeId: e.recipeId, portions: e.portions })),
+    slots: [...state.pattern],
+    budget: state.budget,
+    mealCount: dates.length,
+    spent: planResult().spent,
     savedAt: Date.now(),
   });
   persistSavedMenus(menus);
 }
 function menuPicks(menu) {
   const picks = menu.picks || menu.recipeIds.map((recipeId, i) => ({ day: i + 1, slot: "dinner", recipeId }));
-  return picks.map(p => ({ day: p.day, slot: p.slot, recipe: RECIPES.find(r => r.id === p.recipeId) })).filter(p => p.recipe);
+  return picks.filter(p => recipeById(p.recipeId)).map(p => ({ portions: 1, ...p }));
 }
 function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
 }
 
-// ---------- Current plan (localStorage) ----------
-// The last generated or loaded plan, { picks: [{ day, slot, recipeId }] },
-// so the week planner page (plan.html) can lay it out over dates. (Before
-// meal slots it was a plain array of dinner recipe ids; the planner reads
-// both.)
-const CURRENT_PLAN_KEY = "tallyAndThymeCurrentPlan";
+// ---------- Dates (local, YYYY-MM-DD, no timezone shifts) ----------
+function parseISODate(s) {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+function addDays(s, n) {
+  const d = parseISODate(s);
+  d.setDate(d.getDate() + n);
+  return isoDate(d);
+}
+const weekdayIndex = (s) => (parseISODate(s).getDay() + 6) % 7; // 0 = Monday
+// Monday-to-Sunday week: 0 = this week, 1 = next week.
+function weekOf(offsetWeeks) {
+  const today = new Date();
+  const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - ((today.getDay() + 6) % 7) + 7 * offsetWeeks);
+  const from = isoDate(monday);
+  return { from, to: addDays(from, 6) };
+}
+function datesInRange(from, to) {
+  const out = [];
+  for (let d = from; d <= to && out.length < 366; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+const dayLabel = (date) => parseISODate(date).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
-function persistCurrentPlan(result) {
+// ---------- The plan (localStorage) ----------
+// Meals by date: { id, date, slot, portions, recipeId, locked }. Stored
+// under the key the separate week planner page used before the pages were
+// merged, so a week planned there carries over. Other fields:
+//   range:       { from, to }, the dates on screen (starts as this week)
+//   pattern:     which meals Generate fills each day
+//   dayPatterns: per-day overrides of `pattern`, { date: [slots] }
+//   fixed:       [{ id, slot, recipeId, weekdays: [0-6] }], the same meal on
+//                those weekdays; Generate places these first
+//   budget:      for the whole range
+//   kcalTarget:  daily calorie target, or null
+const WEEK_PLAN_KEY = "tallyAndThymeWeekPlan";
+const DEFAULT_BUDGET = 70;
+const SLOT_LABELS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
+// Fill order when generating: dinners first, since they open the most
+// packs, so lunches, breakfasts and snacks can finish them.
+const GENERATE_ORDER = ["dinner", "lunch", "breakfast", "snack"];
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const recipeById = (id) => RECIPES.find(r => r.id === id);
+const recipesForSlot = (slot) => RECIPES.filter(r => mealsOf(r).includes(slot)).sort((a, b) => a.name.localeCompare(b.name));
+
+function loadState() {
+  let s = {};
   try {
-    localStorage.setItem(CURRENT_PLAN_KEY, JSON.stringify({
-      picks: result.picks.map(p => ({ day: p.day, slot: p.slot, recipeId: p.recipe.id })),
-    }));
+    s = JSON.parse(localStorage.getItem(WEEK_PLAN_KEY)) || {};
+  } catch {}
+  const validSlots = (list) => (Array.isArray(list) ? MEAL_SLOTS.filter(m => list.includes(m)) : []);
+  // Before the merge, the main page kept its meal choice in settings.
+  const pattern = validSlots(s.pattern).length ? validSlots(s.pattern) : validSlots(settings.mealSlots);
+  return {
+    // Entries from the planner's time-of-day era may still carry `time`; dropped.
+    entries: (Array.isArray(s.entries) ? s.entries : [])
+      .filter(e => e && e.date && MEAL_SLOTS.includes(e.slot) && e.recipeId)
+      .map(({ time, ...e }) => ({ portions: 1, ...e })),
+    range: s.range && s.range.from && s.range.to ? s.range : weekOf(0),
+    pattern: pattern.length ? pattern : ["dinner"],
+    dayPatterns: s.dayPatterns && typeof s.dayPatterns === "object" ? s.dayPatterns : {},
+    fixed: Array.isArray(s.fixed) ? s.fixed : [],
+    budget: typeof s.budget === "number" ? s.budget : DEFAULT_BUDGET,
+    kcalTarget: typeof s.kcalTarget === "number" ? s.kcalTarget : null,
+  };
+}
+let state = loadState();
+function persistState() {
+  try {
+    localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify(state));
   } catch {}
 }
 
-// ---------- App state & rendering ----------
-// mealCount is the number of days (dinners, when dinner is the only slot).
-let mealCount = 5;
-let plan = null; // null | "too-low" | "no-recipes" | result object (see buildPlan)
+const rangeDates = () => datesInRange(state.range.from, state.range.to);
+const slotsForDay = (date) => state.dayPatterns[date] || state.pattern;
+const slotOrder = (slot) => MEAL_SLOTS.indexOf(slot);
+const entriesInRange = () => state.entries
+  .filter(e => e.date >= state.range.from && e.date <= state.range.to && recipeById(e.recipeId))
+  .sort((a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot));
+// Ledger and totals for the meals on screen; every meal is one cooked
+// recipe (3 servings), priced together with pack sharing and the pantry.
+function planResult() {
+  const entries = entriesInRange();
+  return buildPlanResult(entries.map(e => recipeById(e.recipeId)), state.budget, entries.length);
+}
+// Nutrition target for some days, per person: reference intakes scaled by
+// the share of a day each planned meal type covers (one serving per meal).
+// Null when those days plan no meals at all.
+function nutritionTargetFor(dates) {
+  const share = dates.reduce((sum, d) => sum + slotsForDay(d).reduce((s, slot) => s + SLOT_SHARE[slot], 0), 0);
+  return share > 0 ? scaledReference(share) : null;
+}
+const entryNutrition = (entries) => sumNutrition(entries.map(e => ({ recipe: recipeById(e.recipeId), portions: e.portions })));
+
+// ---------- Controls: dates, meals, budget ----------
+let statusMessage = "";
 let regenerateAttempt = 0;
 let lastGenerateFingerprint = null;
-// Meals in the current plan that Generate keeps: "day|slot" -> recipe id.
-let lockedPicks = new Map();
-const pickKey = (p) => `${p.day}|${p.slot}`;
 
 const budgetInput = document.getElementById("budgetInput");
-const mealCountInput = document.getElementById("mealCountInput");
 const budgetValue = document.getElementById("budgetValue");
-const mealCountValue = document.getElementById("mealCountValue");
 const generateBtn = document.getElementById("generateBtn");
 const resultsEl = document.getElementById("results");
+const planStatusEl = document.getElementById("planStatus");
+const rangeFromEl = document.getElementById("rangeFrom");
+const rangeToEl = document.getElementById("rangeTo");
+const kcalTargetEl = document.getElementById("kcalTarget");
+const slotOptionsEl = document.getElementById("slotOptions");
 const tagParentsEl = document.getElementById("tagParents");
 const tagChildrenEl = document.getElementById("tagChildren");
 const tagMatchCountEl = document.getElementById("tagMatchCount");
@@ -442,99 +524,211 @@ const recipeModalClose = document.getElementById("recipeModalClose");
 const recipeModalContent = document.getElementById("recipeModalContent");
 
 const REPORT_EMAIL = "info@kaeljourney.com";
-const slotOptionsEl = document.getElementById("slotOptions");
-const mealCountLabelEl = document.getElementById("mealCountLabel");
-const SLOT_LABELS = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
-// Fill order: dinners first, since they open the most packs.
-const GENERATE_ORDER = ["dinner", "lunch", "breakfast", "snack"];
-const dinnersOnly = () => settings.mealSlots.length === 1 && settings.mealSlots[0] === "dinner";
-let budget = Number(budgetInput.value);
 
-budgetInput.addEventListener("input", (e) => {
-  budget = Number(e.target.value);
-  budgetValue.textContent = eur(budget);
-});
-mealCountInput.addEventListener("input", (e) => {
-  mealCount = Number(e.target.value);
-  mealCountValue.textContent = mealCount;
-});
+const slotChips = (selected, attr) => MEAL_SLOTS.map(slot =>
+  `<button type="button" class="pl-tag${selected.includes(slot) ? " active" : ""}" ${attr}="${slot}" aria-pressed="${selected.includes(slot)}">${SLOT_LABELS[slot]}</button>`
+).join("");
 
-function renderSlotOptions() {
-  slotOptionsEl.innerHTML = MEAL_SLOTS.map(slot => {
-    const on = settings.mealSlots.includes(slot);
-    return `<button type="button" class="pl-tag${on ? " active" : ""}" data-slot="${slot}" aria-pressed="${on}">${SLOT_LABELS[slot]}</button>`;
-  }).join("");
-  mealCountLabelEl.textContent = dinnersOnly() ? "Dinners" : "Days";
+function renderControls() {
+  rangeFromEl.value = state.range.from;
+  rangeToEl.value = state.range.to;
+  budgetInput.value = state.budget;
+  budgetValue.textContent = eur(state.budget);
+  kcalTargetEl.value = state.kcalTarget ?? "";
+  slotOptionsEl.innerHTML = slotChips(state.pattern, "data-slot");
 }
+function setRange(from, to) {
+  state.range = { from, to: to < from ? from : to };
+  statusMessage = "";
+  persistState();
+  renderControls();
+  render();
+}
+rangeFromEl.addEventListener("change", () => {
+  if (!rangeFromEl.value) return;
+  // Moving the start keeps the length of the range.
+  const length = rangeDates().length;
+  setRange(rangeFromEl.value, addDays(rangeFromEl.value, Math.max(0, length - 1)));
+});
+rangeToEl.addEventListener("change", () => rangeToEl.value && setRange(state.range.from, rangeToEl.value));
+document.querySelectorAll("[data-range]").forEach(btn => btn.addEventListener("click", () => {
+  const week = weekOf(btn.dataset.range === "next" ? 1 : 0);
+  setRange(week.from, week.to);
+}));
+budgetInput.addEventListener("input", () => {
+  state.budget = Number(budgetInput.value);
+  budgetValue.textContent = eur(state.budget);
+});
+budgetInput.addEventListener("change", () => {
+  persistState();
+  render();
+});
+kcalTargetEl.addEventListener("change", () => {
+  const n = Number(kcalTargetEl.value);
+  state.kcalTarget = kcalTargetEl.value !== "" && n > 0 ? n : null;
+  persistState();
+  render();
+});
 slotOptionsEl.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-slot]");
   if (!btn) return;
   const slot = btn.dataset.slot;
-  const next = settings.mealSlots.includes(slot)
-    ? settings.mealSlots.filter(s => s !== slot)
-    : MEAL_SLOTS.filter(s => s === slot || settings.mealSlots.includes(s));
+  const next = state.pattern.includes(slot)
+    ? state.pattern.filter(s => s !== slot)
+    : MEAL_SLOTS.filter(s => s === slot || state.pattern.includes(s));
   if (!next.length) return; // at least one meal
-  settings = { ...settings, mealSlots: next };
-  persistSettings(settings);
-  renderSlotOptions();
+  state.pattern = next;
+  persistState();
+  renderControls();
+  render();
 });
 
-// Plan result: the shopping ledger for all meals plus the meals themselves
-// as { day, slot, recipe }, sorted by day and meal order.
-function buildPlan(picks, days, slots, fallbackSlots = []) {
-  const sorted = [...picks].sort((a, b) => a.day - b.day || MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
-  return {
-    ...buildPlanResult(sorted.map(p => p.recipe), budget, days * slots.length),
-    picks: sorted,
-    days,
-    slots,
-    fallbackSlots,
-  };
-}
-generateBtn.addEventListener("click", () => {
-  const slots = settings.mealSlots;
-  const days = mealCount;
+// ---------- Generate ----------
+// Fills every enabled meal of every day in the range through one
+// generateSlots call, so packs are shared across the whole range. Locked
+// meals and fixed meals go in first as locked picks; everything else in the
+// range is replaced. A meal type can run out of unique options (14 snacks
+// from 9 items); then a second pass allows repeats by relabelling earlier
+// picks, which keeps them in the costing but out of the "already used for
+// this meal" check.
+function generateRange() {
+  const dates = rangeDates();
+  if (!dates.length) return;
   const matching = matchingRecipes();
-  const pools = Object.fromEntries(slots.map(slot => [slot, poolForSlot(slot, matching)]));
-  const fallbackSlots = slots.filter(slot => pools[slot].fallback);
-  // Locked meals stay (even if they no longer match the filters) as long as
-  // their day and meal are still part of the plan.
-  const locked = [...lockedPicks].map(([key, id]) => {
-    const [day, slot] = key.split("|");
-    return { day: Number(day), slot, recipe: RECIPES.find(r => r.id === id) };
-  }).filter(p => p.recipe && p.day <= days && slots.includes(p.slot));
-  const lockedKeys = new Set(locked.map(pickKey));
+  const slotsUsed = MEAL_SLOTS.filter(slot => dates.some(d => slotsForDay(d).includes(slot)));
+  const pools = Object.fromEntries(slotsUsed.map(slot => [slot, poolForSlot(slot, matching)]));
+  const fallbackSlots = slotsUsed.filter(slot => pools[slot].fallback);
+  const filtersOn = Object.keys(activeFilters).length > 0 || favoritesOnly;
 
-  if (fallbackSlots.length === slots.length && Object.keys(activeFilters).length + (favoritesOnly ? 1 : 0) > 0 && !locked.length) {
-    plan = "no-recipes";
-  } else {
-    const minCost = Math.min(...slots.map(slot => (pools[slot].pool.length ? cheapestFullCost(pools[slot].pool) : Infinity)));
-    if (budget < minCost && locked.length === 0) {
-      plan = "too-low";
-    } else {
-      const requests = [];
-      GENERATE_ORDER.filter(slot => slots.includes(slot)).forEach(slot => {
-        for (let day = 1; day <= days; day++) {
-          if (!lockedKeys.has(`${day}|${slot}`)) requests.push({ slot, day, date: `day-${day}`, pool: pools[slot].pool });
-        }
-      });
-      // Same budget, days, meals, matching pool, settings and locks as last
-      // time = a true regenerate, so ramp the sharing temperature up one
-      // notch. Anything actually different (a slider moved, a filter,
-      // setting, lock or pantry item changed) is a fresh request and should
-      // start back at fully sharing-optimized.
-      const weights = goalWeights();
-      const fingerprint = [budget, days, slots.join(","), settings.strictGroups, JSON.stringify(weights),
-        [...lockedPicks].join(","), JSON.stringify(pantryStock), matching.map(r => r.id).sort().join(",")].join("|");
-      regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
-      lastGenerateFingerprint = fingerprint;
-      const lockedWithDates = locked.map(p => ({ ...p, date: `day-${p.day}` }));
-      const { picks } = generateSlots(budget, requests, regenerateAttempt, { strictGroups: settings.strictGroups, weights, locked: lockedWithDates });
-      plan = buildPlan(picks, days, slots, fallbackSlots);
-      persistCurrentPlan(plan);
-    }
+  const lockedEntries = entriesInRange().filter(e => e.locked);
+  const locked = lockedEntries.map(e => ({ slot: e.slot, date: e.date, recipe: recipeById(e.recipeId), fromEntry: true }));
+  const open = [];
+  dates.forEach(date => slotsForDay(date).forEach(slot => {
+    if (lockedEntries.some(e => e.date === date && e.slot === slot)) return;
+    const rule = state.fixed.find(f => f.slot === slot && f.weekdays.includes(weekdayIndex(date)) && recipeById(f.recipeId));
+    if (rule) locked.push({ slot, date, recipe: recipeById(rule.recipeId) });
+    else open.push({ slot, date });
+  }));
+
+  if (filtersOn && slotsUsed.length && fallbackSlots.length === slotsUsed.length && !locked.length) {
+    statusMessage = "No recipes match the selected filters. Try removing one.";
+    render();
+    return;
   }
+  const cheapest = Math.min(...slotsUsed.map(slot => (pools[slot].pool.length ? cheapestFullCost(pools[slot].pool) : Infinity)));
+  if (open.length && !locked.length && state.budget < cheapest) {
+    statusMessage = `Even the cheapest meal here runs about ${eur(cheapest)}. Raise the budget a bit and try again.`;
+    render();
+    return;
+  }
+
+  const requests = open
+    .sort((a, b) => GENERATE_ORDER.indexOf(a.slot) - GENERATE_ORDER.indexOf(b.slot) || a.date.localeCompare(b.date))
+    .map(r => ({ ...r, pool: pools[r.slot].pool }));
+  // Same range, meals, budget, filters, settings, locks and pantry as last
+  // time = a true regenerate, so ramp the sharing temperature up one notch.
+  // Anything actually different is a fresh request and starts back at
+  // fully sharing-optimized.
+  const weights = goalWeights();
+  const fingerprint = [state.range.from, state.range.to, state.budget, JSON.stringify(state.pattern), JSON.stringify(state.dayPatterns),
+    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, JSON.stringify(pantryStock),
+    lockedEntries.map(e => e.id + e.recipeId).join(","), matching.map(r => r.id).sort().join(",")].join("|");
+  regenerateAttempt = fingerprint === lastGenerateFingerprint ? regenerateAttempt + 1 : 0;
+  lastGenerateFingerprint = fingerprint;
+  const options = { strictGroups: settings.strictGroups, weights };
+
+  let { picks, unfilled } = generateSlots(state.budget, requests, regenerateAttempt, { ...options, locked });
+  while (unfilled.length) {
+    const before = unfilled.length;
+    const relabelled = picks.map(p => ({ ...p, slot: `${p.realSlot || p.slot}:earlier`, realSlot: p.realSlot || p.slot }));
+    const next = generateSlots(state.budget, unfilled, regenerateAttempt, { ...options, locked: relabelled });
+    picks = next.picks.map(p => ({ ...p, slot: p.realSlot || p.slot }));
+    unfilled = next.unfilled;
+    if (unfilled.length === before) break; // budget, not variety, is what's short
+  }
+
+  state.entries = state.entries.filter(e => e.date < state.range.from || e.date > state.range.to || e.locked);
+  picks.filter(p => !p.fromEntry).forEach(p => {
+    state.entries.push({ id: newId(), date: p.date, slot: p.slot, portions: 1, recipeId: p.recipe.id });
+  });
+  persistState();
+
+  const notes = [];
+  if (unfilled.length) notes.push(`The budget ran out for ${unfilled.length} meal${unfilled.length === 1 ? "" : "s"}; raise it or turn some meals off.`);
+  if (fallbackSlots.length) {
+    const names = fallbackSlots.map(s => SLOT_LABELS[s].toLowerCase()).join(" or ");
+    notes.push(`No ${names} options match your filters, so ${fallbackSlots.length === 1 ? "that meal uses" : "those meals use"} all ${fallbackSlots.length === 1 ? "its" : "their"} recipes.`);
+  }
+  statusMessage = notes.join(" ");
   render();
+}
+generateBtn.addEventListener("click", generateRange);
+
+// Another recipe for one meal, chosen the way Generate would (cost, goal,
+// variety, never twice on a day) but with plenty of randomness, so
+// repeated swaps don't keep landing on the same few. Null if nothing fits.
+const SWAP_RANDOMNESS = 8; // a regenerate-attempt level; higher = more random
+function pickReplacement(entry) {
+  const candidates = poolForSlot(entry.slot).pool.filter(r => r.id !== entry.recipeId);
+  if (!candidates.length) return null;
+  const others = entriesInRange()
+    .filter(e => e.id !== entry.id)
+    .map(e => ({ slot: e.slot, date: e.date, recipe: recipeById(e.recipeId) }));
+  const { picks } = generateSlots(Infinity, [{ slot: entry.slot, date: entry.date, pool: candidates }], SWAP_RANDOMNESS,
+    { strictGroups: settings.strictGroups, weights: goalWeights(), locked: others });
+  return picks.length > others.length ? picks[picks.length - 1].recipe : null;
+}
+
+// ---------- Fixed meals (tab) ----------
+const fixedCountEl = document.getElementById("fixedCount");
+const fixedListEl = document.getElementById("fixedList");
+const fixedSlotEl = document.getElementById("fixedSlot");
+const fixedRecipeEl = document.getElementById("fixedRecipe");
+const fixedDaysEl = document.getElementById("fixedDays");
+let fixedDraftDays = [0, 1, 2, 3, 4];
+
+function renderFixed() {
+  fixedCountEl.textContent = state.fixed.length ? `${state.fixed.length} set` : "none";
+  fixedListEl.innerHTML = state.fixed.length
+    ? state.fixed.map(f => {
+      const r = recipeById(f.recipeId);
+      const days = f.weekdays.length === 7 ? "every day" : f.weekdays.map(i => WEEKDAYS[i]).join(", ");
+      return `<div class="pl-pantry-row owned" data-fixed="${f.id}">
+        <div class="pl-pantry-name">${SLOT_LABELS[f.slot]}: ${escapeHtml(r ? r.name : f.recipeId)} <span class="pl-pantry-pack">${days}</span></div>
+        <button type="button" class="pl-plan-btn" data-action="remove-fixed" title="Remove" aria-label="Remove">×</button>
+      </div>`;
+    }).join("")
+    : `<p class="pl-setting-help">No fixed meals yet.</p>`;
+  if (!fixedSlotEl.options.length) {
+    fixedSlotEl.innerHTML = MEAL_SLOTS.map(s => `<option value="${s}"${s === "breakfast" ? " selected" : ""}>${SLOT_LABELS[s]}</option>`).join("");
+  }
+  const keep = fixedRecipeEl.value;
+  fixedRecipeEl.innerHTML = recipesForSlot(fixedSlotEl.value).map(r =>
+    `<option value="${r.id}"${r.id === keep ? " selected" : ""}>${escapeHtml(r.name)}</option>`).join("");
+  fixedDaysEl.innerHTML = WEEKDAYS.map((d, i) =>
+    `<button type="button" class="pl-tag${fixedDraftDays.includes(i) ? " active" : ""}" data-weekday="${i}" aria-pressed="${fixedDraftDays.includes(i)}">${d}</button>`
+  ).join("");
+}
+fixedSlotEl.addEventListener("change", renderFixed);
+fixedDaysEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-weekday]");
+  if (!btn) return;
+  const i = Number(btn.dataset.weekday);
+  fixedDraftDays = fixedDraftDays.includes(i) ? fixedDraftDays.filter(x => x !== i) : [...fixedDraftDays, i].sort();
+  renderFixed();
+});
+document.getElementById("fixedAddBtn").addEventListener("click", () => {
+  if (!fixedRecipeEl.value || !fixedDraftDays.length) return;
+  state.fixed.push({ id: newId(), slot: fixedSlotEl.value, recipeId: fixedRecipeEl.value, weekdays: [...fixedDraftDays] });
+  persistState();
+  renderFixed();
+});
+fixedListEl.addEventListener("click", (e) => {
+  const row = e.target.closest("[data-fixed]");
+  if (!row || !e.target.closest("[data-action='remove-fixed']")) return;
+  state.fixed = state.fixed.filter(f => f.id !== row.dataset.fixed);
+  persistState();
+  renderFixed();
 });
 
 // Recipes carrying a given facet tag, scoped to the favorites toggle but
@@ -797,10 +991,7 @@ function renderPantry() {
 function pantryChanged() {
   persistPantry();
   renderPantry();
-  if (plan && typeof plan === "object") {
-    plan = buildPlanResult(plan.selected, budget, plan.requested);
-    render();
-  }
+  render();
 }
 
 pantrySearchEl.addEventListener("input", renderPantry);
@@ -826,74 +1017,76 @@ pantryListEl.addEventListener("change", (e) => {
   pantryChanged();
 });
 
-function render() {
-  const hasPlan = Boolean(plan && typeof plan === "object");
-  if (!hasPlan) lockedPicks.clear();
-  generateBtn.textContent = lockedPicks.size ? "Reroll unlocked" : "Generate plan";
-  if (!plan) {
-    resultsEl.innerHTML = `<div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>`;
-    return;
-  }
-  if (plan === "no-recipes") {
-    resultsEl.innerHTML = `<div class="pl-warn">No recipes match the selected filters. Try removing one.</div>`;
-    return;
-  }
-  if (plan === "too-low") {
-    const minCost = Math.min(...settings.mealSlots.map(slot => cheapestFullCost(poolForSlot(slot).pool)));
-    resultsEl.innerHTML = `<div class="pl-warn">Even the cheapest meal here runs about ${eur(minCost)}. Bump the budget up a bit and try again.</div>`;
-    return;
-  }
+// ---------- The week on screen ----------
+const ICON_LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+const ICON_LATER = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>';
 
-  const result = plan;
+function mealRowHTML(e) {
+  const r = recipeById(e.recipeId);
+  const slot = SLOT_LABELS[e.slot].toLowerCase();
+  return `
+    <div class="pl-meal-row${e.locked ? " locked" : ""}" data-id="${e.id}">
+      <span class="pl-meal-slot">${SLOT_LABELS[e.slot]}</span>
+      <button type="button" class="pl-meal-name" data-action="open" title="Recipe, nutrition and variations">${escapeHtml(r.name)}</button>
+      <span class="pl-meal-tail">
+        <span class="pl-meal-kcal">${Math.round(r.calories * e.portions)} kcal</span>
+        <input type="number" class="pl-input pl-meal-portions" data-field="portions" min="0.25" step="0.25" value="${e.portions}" title="Portions you eat (the recipe makes 3)" aria-label="Portions of ${escapeHtml(r.name)}" />
+        <button type="button" class="pl-icon-btn${e.locked ? " active" : ""}" data-action="lock" aria-pressed="${Boolean(e.locked)}" aria-label="Lock"
+          title="${e.locked ? "Locked: Generate keeps this meal. Click to unlock." : "Lock: keep this meal when you generate again"}">${ICON_LOCK}</button>
+        <button type="button" class="pl-icon-btn" data-action="swap" aria-label="Swap" title="Swap for another ${slot}">⇄</button>
+        <button type="button" class="pl-icon-btn" data-action="later" aria-label="Not for a month" title="Not for a month: keep this recipe out of plans for ${EATEN_COOLDOWN_DAYS} days and swap in another">${ICON_LATER}</button>
+        <button type="button" class="pl-icon-btn" data-action="remove" aria-label="Remove" title="Remove">×</button>
+      </span>
+    </div>`;
+}
 
-  const multiSlot = result.slots.length > 1 || result.slots[0] !== "dinner";
-  const cardHTML = (p) => {
-    const r = p.recipe;
-    const key = pickKey(p);
-    const locked = lockedPicks.get(key) === r.id;
-    return `
-    <div class="pl-card${locked ? " locked" : ""}" data-recipe-id="${r.id}">
-      ${multiSlot ? `<div class="pl-card-slot">${SLOT_LABELS[p.slot]}</div>` : ""}
-      <div class="pl-card-name">${r.name}</div>
-      <div class="pl-badges">
-        <span class="pl-badge ${r.effort}">${r.effort} · ${r.time}</span>
-        ${mealTypesHTML(r)}
-        <button type="button" class="pl-lock${locked ? " active" : ""}" data-lock="${key}" data-lock-recipe="${r.id}" aria-pressed="${locked}"
-          title="${locked ? "Unlock: Generate may replace this meal" : "Lock: keep this meal when you generate again"}">${locked ? "Locked" : "Lock"}</button>
+function dayHTML(date, entries) {
+  const kcal = entries.reduce((sum, e) => sum + recipeById(e.recipeId).calories * e.portions, 0);
+  const target = HAS_NUTRITION ? nutritionTargetFor([date]) : null;
+  const coverage = target && entries.length
+    ? ` · <span title="Average coverage of protein, fibre, vitamins and minerals for this day's meals (each capped at 100%)">${Math.round(100 * coverageShare(entryNutrition(entries), target))}% nutrients</span>`
+    : "";
+  return `
+    <div class="pl-day" data-date="${date}">
+      <div class="pl-day-head">
+        <span class="pl-day-name">${dayLabel(date)}</span>
+        <span class="pl-day-meta">${Math.round(kcal)}${state.kcalTarget ? " / " + state.kcalTarget : ""} kcal${coverage}</span>
       </div>
-      <div class="pl-ing">${r.use.map(([k, amt]) =>
-        `<b>${ING[k].name}</b> (${formatAmount(k, amt)})`
-      ).join(", ")}</div>
-    </div>
-  `;
-  };
-  const mealsHTML = multiSlot
-    ? Array.from({ length: result.days }, (_, i) => i + 1).map(day => {
-      const dayPicks = result.picks.filter(p => p.day === day);
-      return dayPicks.length ? `<p class="pl-day-label">Day ${day}</p>${dayPicks.map(cardHTML).join("")}` : "";
-    }).join("")
-    : result.picks.map(cardHTML).join("");
-  // Nutrition for the plan, per person (one serving per meal), against what
-  // these meals should roughly provide: the same target the Balanced
-  // nutrition goal aims for.
+      <div class="pl-day-slots" title="Which meals Generate fills on this day">${slotChips(slotsForDay(date), "data-day-slot")}</div>
+      ${entries.map(mealRowHTML).join("")}
+      <button type="button" class="pl-plan-add" data-action="add">+ Add meal</button>
+    </div>`;
+}
+
+function render() {
+  const dates = rangeDates();
+  const entries = entriesInRange();
+  generateBtn.textContent = entries.some(e => e.locked) ? "Reroll unlocked" : "Generate plan";
+  planStatusEl.textContent = statusMessage;
+  planStatusEl.hidden = !statusMessage;
+  const weekHTML = dates.map(d => dayHTML(d, entries.filter(e => e.date === d))).join("");
+  if (!entries.length) {
+    resultsEl.innerHTML = `<div class="pl-empty">Nothing planned for these days yet. Press Generate plan, or add meals by hand.</div>
+      <div class="pl-week pl-week-empty">${weekHTML}</div>`;
+    return;
+  }
+
+  const result = planResult();
   let nutritionHTML = "";
-  if (HAS_NUTRITION && result.picks.length) {
-    const share = result.slots.reduce((sum, s) => sum + SLOT_SHARE[s], 0);
-    const target = scaledReference(share * result.days);
-    const total = sumNutrition(result.picks);
+  const target = HAS_NUTRITION ? nutritionTargetFor(dates) : null;
+  if (target) {
+    const total = entryNutrition(entries);
+    const share = Math.round(100 * target.kcal / REFERENCE_INTAKE.kcal / dates.length);
     nutritionHTML = `
       <details class="pl-drawer pl-plan-nutrition">
         <summary>Nutrition <span class="pl-tab-badge">${Math.round(100 * coverageShare(total, target))}% average coverage</span></summary>
         <div class="pl-drawer-body">
-          <p class="pl-panel-intro">Per person, one serving per meal, compared with what ${multiSlot ? "these meals" : "dinners"} should roughly provide over ${result.days} day${result.days === 1 ? "" : "s"} (${Math.round(share * 100)}% of the daily reference intake per day). Pick the "Balanced nutrition" goal to cover more.</p>
+          <p class="pl-panel-intro">Per person (portions included), compared with what these meals should roughly provide over ${dates.length} day${dates.length === 1 ? "" : "s"}: about ${share}% of the daily reference intake per day for the meals planned. Pick the "Balanced nutrition" goal to cover more.</p>
           ${nutrientBarsHTML(total, target)}
           <p class="pl-nutri-source">${NUTRITION_SOURCE}.</p>
         </div>
       </details>`;
   }
-  const fallbackNote = result.fallbackSlots.length
-    ? `<p class="pl-note">No ${result.fallbackSlots.map(s => SLOT_LABELS[s].toLowerCase()).join(" or ")} options match your filters, so ${result.fallbackSlots.length === 1 ? "that meal uses" : "those meals use"} all ${result.fallbackSlots.length === 1 ? "its" : "their"} recipes.</p>`
-    : "";
 
   const ledgerMeta = (row) => {
     const needed = `${formatAmount(row.key, row.amount)} needed`;
@@ -917,81 +1110,118 @@ function render() {
 
   resultsEl.innerHTML = `
     <div class="pl-body">
-      <div class="pl-meals">${mealsHTML}</div>
+      <div class="pl-week">${weekHTML}</div>
       <div class="pl-ledger">
         <p class="pl-ledger-title">Shopping ledger</p>
         <p class="pl-ledger-sub">Total needed → packs to buy → cost. Tally = meals it's used in.</p>
         ${ledgerHTML}
       </div>
     </div>
-    ${fallbackNote}
     ${nutritionHTML}
     <div class="pl-footer">
-      <div><span class="label">${multiSlot ? "Meals" : "Dinners"} planned</span>${result.selected.length} of ${result.requested}${result.selected.length < result.requested ? " (ran out of budget)" : ""}</div>
+      <div><span class="label">Meals planned</span>${entries.length}</div>
       <div><span class="label">Spent</span>${eur(result.spent)}</div>
-      <div><span class="label">Left over</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
+      <div><span class="label">Budget left</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
       <div title="Value of what's still in opened packs that won't keep, like half a bag of spinach. Rice, spices and other long-keeping items aren't counted."><span class="label">Left in packs</span>≈ ${eur(result.leftover)}</div>
     </div>
-    <p class="pl-note">Costs are the sum of every ingredient's total need across the week, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
+    <p class="pl-note">Costs are the sum of every ingredient's total need across these days, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
     <div class="pl-save-row">
       <input type="text" id="menuNameInput" class="pl-save-input" placeholder="Name this menu…" maxlength="40" />
       <button type="button" class="pl-save-btn" id="saveMenuBtn">Save menu</button>
+      <button type="button" class="pl-save-btn pl-export-btn" id="exportPlanBtn" title="Download the import file for ItGetsBetter (optional)">Export for ItGetsBetter</button>
     </div>
-    <details class="pl-drawer pl-export-drawer">
-      <summary>Export for ItGetsBetter <span class="pl-tab-badge">optional</span></summary>
-      <div class="pl-drawer-body">
-        <p class="pl-panel-intro">Puts this plan on dates (day 1 on the start date) and downloads the import file. To edit meals per date first, open it in the week planner.</p>
-        <div class="pl-export-row">
-          <label class="pl-field-label" for="exportStart">Start date</label>
-          <input type="date" id="exportStart" class="pl-input" value="${isoDate(new Date())}" />
-          <button type="button" class="pl-gen-btn" id="exportPlanBtn">Download export</button>
-        </div>
-        <p class="pl-nutri-source" id="exportStatus"></p>
-      </div>
-    </details>
+    <p class="pl-nutri-source" id="exportStatus"></p>
   `;
 
   document.getElementById("exportPlanBtn").addEventListener("click", () => {
-    const start = document.getElementById("exportStart").value || isoDate(new Date());
-    const [y, m, d] = start.split("-").map(Number);
-    const dateOf = (day) => isoDate(new Date(y, m - 1, d + day - 1));
-    const entries = result.picks.map(p => ({ date: dateOf(p.day), slot: p.slot, portions: 1, recipeId: p.recipe.id }));
-    const data = buildItGetsBetterExport(entries, dateOf(1), dateOf(result.days));
+    const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget);
     downloadJSON(data, `itgetsbetter-meal-plan-${isoDate(new Date())}.json`);
-    document.getElementById("exportStatus").textContent = `Exported ${data.plan.length} meal${data.plan.length === 1 ? "" : "s"} for ${dateOf(1)} to ${dateOf(result.days)}.`;
+    document.getElementById("exportStatus").textContent = `Exported ${data.plan.length} meal${data.plan.length === 1 ? "" : "s"} for ${state.range.from} to ${state.range.to}.`;
   });
-
   document.getElementById("saveMenuBtn").addEventListener("click", () => {
     const nameInput = document.getElementById("menuNameInput");
     const name = nameInput.value.trim() || `Menu – ${new Date().toLocaleDateString()}`;
-    saveMenu(name, result);
+    saveMenu(name);
     nameInput.value = "";
     renderSavedMenus();
   });
 }
 
-// ---------- Recipe detail modal ----------
-resultsEl.addEventListener("click", (e) => {
-  const lockBtn = e.target.closest("[data-lock]");
-  if (lockBtn) {
-    const key = lockBtn.dataset.lock;
-    if (lockedPicks.has(key)) lockedPicks.delete(key); else lockedPicks.set(key, lockBtn.dataset.lockRecipe);
+// Week interactions: per-day meal chips, add, and each meal's actions.
+resultsEl.addEventListener("click", (ev) => {
+  const daySlot = ev.target.closest("[data-day-slot]");
+  if (daySlot) {
+    const date = daySlot.closest(".pl-day").dataset.date;
+    const slot = daySlot.dataset.daySlot;
+    const current = slotsForDay(date);
+    const next = current.includes(slot) ? current.filter(s => s !== slot) : MEAL_SLOTS.filter(s => s === slot || current.includes(s));
+    if (JSON.stringify(next) === JSON.stringify(state.pattern)) delete state.dayPatterns[date];
+    else state.dayPatterns[date] = next;
+    persistState();
     render();
     return;
   }
-  const card = e.target.closest(".pl-card");
-  if (!card) return;
-  const recipe = RECIPES.find(r => r.id === card.dataset.recipeId);
-  if (recipe) openRecipeModal(recipe);
+  const btn = ev.target.closest("[data-action]");
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === "add") {
+    const date = btn.closest(".pl-day").dataset.date;
+    const taken = state.entries.filter(e => e.date === date).map(e => e.slot);
+    const slot = slotsForDay(date).find(s => !taken.includes(s)) || MEAL_SLOTS.find(s => !taken.includes(s)) || "snack";
+    const entry = { id: newId(), date, slot, portions: 1, recipeId: null };
+    const recipe = pickReplacement(entry);
+    if (!recipe) return;
+    state.entries.push({ ...entry, recipeId: recipe.id });
+  } else {
+    const entry = state.entries.find(e => e.id === btn.closest(".pl-meal-row").dataset.id);
+    if (!entry) return;
+    if (action === "open") {
+      openRecipeModal(recipeById(entry.recipeId), entry.id);
+      return;
+    }
+    if (action === "lock") entry.locked = !entry.locked;
+    if (action === "remove") state.entries = state.entries.filter(e => e !== entry);
+    if (action === "later") {
+      markEaten(entry.recipeId);
+      statusMessage = `${recipeById(entry.recipeId).name} is out of your plans for ${EATEN_COOLDOWN_DAYS} days (see "Recently eaten" to undo).`;
+      renderEatenList();
+      updateTagCount();
+    }
+    if (action === "swap" || action === "later") {
+      const recipe = pickReplacement(entry);
+      if (recipe) entry.recipeId = recipe.id;
+      else statusMessage = `No other ${SLOT_LABELS[entry.slot].toLowerCase()} options fit here.`;
+    }
+  }
+  persistState();
+  render();
+});
+resultsEl.addEventListener("change", (ev) => {
+  if (ev.target.dataset.field !== "portions") return;
+  const entry = state.entries.find(e => e.id === ev.target.closest(".pl-meal-row").dataset.id);
+  if (!entry) return;
+  const n = Number(ev.target.value);
+  entry.portions = n > 0 ? n : 1;
+  persistState();
+  render();
 });
 
-function openRecipeModal(recipe) {
+// ---------- Recipe detail modal ----------
+// Opened from a meal in the week, the popup can also change that meal
+// (Variations "Swap in", or pick another recipe by hand).
+let modalEntryId = null;
+const modalEntry = () => (modalEntryId ? state.entries.find(e => e.id === modalEntryId) || null : null);
+
+function openRecipeModal(recipe, entryId = null) {
+  modalEntryId = entryId;
   renderRecipeModal(recipe);
   recipeModalBackdrop.classList.add("open");
 }
 function closeRecipeModal() {
+  modalEntryId = null;
   recipeModalBackdrop.classList.remove("open");
 }
+
 recipeModalClose.addEventListener("click", closeRecipeModal);
 recipeModalBackdrop.addEventListener("click", (e) => {
   if (e.target === recipeModalBackdrop) closeRecipeModal();
@@ -1044,8 +1274,9 @@ function renderRecipeModal(recipe) {
 
   // Other recipes in the same variation group. When this recipe is in the
   // current plan, each one can be swapped in to take its place.
-  const inPlan = (id) => Boolean(plan && typeof plan === "object" && plan.picks.some(p => p.recipe.id === id));
-  const canSwap = inPlan(recipe.id);
+  const entry = modalEntry();
+  const inPlan = (id) => entriesInRange().some(e => e.recipeId === id);
+  const canSwap = Boolean(entry) || inPlan(recipe.id);
   const variations = recipe.group ? RECIPES.filter(r => r.group === recipe.group && r.id !== recipe.id) : [];
   const variationsHTML = variations.length ? `
     <p class="pl-modal-section-title">Variations</p>
@@ -1074,6 +1305,12 @@ function renderRecipeModal(recipe) {
     <div class="pl-modal-meta">${eur(standaloneCost)} if made on its own · ${recipe.calories} kcal per serving</div>
     <div class="pl-modal-tags">${tagsHTML}</div>
     ${variationsHTML}
+    ${entry ? `
+    <details class="pl-drawer pl-drawer-inline">
+      <summary>Pick a different ${SLOT_LABELS[entry.slot].toLowerCase()} for ${dayLabel(entry.date)}</summary>
+      <input type="search" class="pl-search" id="modalPickSearch" placeholder="Search ${SLOT_LABELS[entry.slot].toLowerCase()} recipes…" autocomplete="off" />
+      <ul class="pl-modal-variations pl-modal-picks" id="modalPickList"></ul>
+    </details>` : ""}
 
     <p class="pl-modal-section-title">Ingredients</p>
     <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
@@ -1111,15 +1348,40 @@ function renderRecipeModal(recipe) {
   recipeModalContent.querySelectorAll("[data-open]").forEach(btn => btn.addEventListener("click", () => {
     renderRecipeModal(RECIPES.find(r => r.id === btn.dataset.open));
   }));
-  recipeModalContent.querySelectorAll("[data-swap]").forEach(btn => btn.addEventListener("click", () => {
-    const variation = RECIPES.find(r => r.id === btn.dataset.swap);
-    const picks = plan.picks.map(p => (p.recipe.id === recipe.id ? { ...p, recipe: variation } : p));
-    lockedPicks.forEach((id, key) => { if (id === recipe.id) lockedPicks.set(key, variation.id); });
-    plan = buildPlan(picks, plan.days, plan.slots, plan.fallbackSlots);
-    persistCurrentPlan(plan);
+  // Swap in: replaces the meal the popup was opened from, or otherwise
+  // every meal on screen using this recipe.
+  const replaceWith = (next) => {
+    if (entry) entry.recipeId = next.id;
+    else entriesInRange().forEach(e => { if (e.recipeId === recipe.id) e.recipeId = next.id; });
+    persistState();
     render();
-    renderRecipeModal(variation);
+    renderRecipeModal(next);
+  };
+  recipeModalContent.querySelectorAll("[data-swap]").forEach(btn => btn.addEventListener("click", () => {
+    replaceWith(recipeById(btn.dataset.swap));
   }));
+  const pickSearch = document.getElementById("modalPickSearch");
+  if (pickSearch && entry) {
+    const pickList = document.getElementById("modalPickList");
+    const options = recipesForSlot(entry.slot).filter(r => r.id !== recipe.id);
+    const renderPicks = () => {
+      const q = pickSearch.value.trim().toLowerCase();
+      const matches = options.filter(r => !q || r.name.toLowerCase().includes(q)).slice(0, 12);
+      pickList.innerHTML = matches.map(r => `
+        <li>
+          <button type="button" class="pl-variation-open" data-open="${r.id}">${escapeHtml(r.name)}</button>
+          <button type="button" class="pl-tag" data-pick="${r.id}">Use this</button>
+        </li>`).join("") || `<li class="pl-setting-help">No match.</li>`;
+    };
+    renderPicks();
+    pickSearch.addEventListener("input", renderPicks);
+    pickList.addEventListener("click", (e) => {
+      const use = e.target.closest("[data-pick]");
+      if (use) replaceWith(recipeById(use.dataset.pick));
+      const open = e.target.closest("[data-open]");
+      if (open) renderRecipeModal(recipeById(open.dataset.open));
+    });
+  }
 
   const cookedBtn = document.getElementById("modalCookedBtn");
   if (cookedBtn) cookedBtn.addEventListener("click", () => {
@@ -1152,7 +1414,7 @@ function renderSavedMenus() {
   }
   savedMenusEl.innerHTML = menus.map(m => {
     const picks = menuPicks(m);
-    const names = picks.map(p => p.recipe.name);
+    const names = picks.map(p => recipeById(p.recipeId).name);
     const dinnerMenu = picks.every(p => p.slot === "dinner");
     return `
       <div class="pl-saved-card">
@@ -1185,22 +1447,20 @@ savedMenusEl.addEventListener("click", (e) => {
   if (btn.dataset.action === "load") {
     const menu = loadSavedMenus().find(m => m.id === id);
     if (!menu) return;
+    // Day 1 of the menu lands on the current start date; the range grows
+    // or shrinks to the menu's length, and those days' meals are replaced.
     const picks = menuPicks(menu);
-    const slots = menu.slots || ["dinner"];
-
-    budget = menu.budget;
-    budgetInput.value = budget;
-    budgetValue.textContent = eur(budget);
-    mealCount = menu.mealCount;
-    mealCountInput.value = mealCount;
-    mealCountValue.textContent = mealCount;
-    settings = { ...settings, mealSlots: slots };
-    persistSettings(settings);
-    renderSlotOptions();
-
-    lockedPicks.clear();
-    plan = buildPlan(picks, mealCount, slots);
-    persistCurrentPlan(plan);
+    const days = Math.max(menu.mealCount || 1, ...picks.map(p => p.day));
+    const from = state.range.from;
+    state.range = { from, to: addDays(from, days - 1) };
+    const dates = rangeDates();
+    state.entries = state.entries.filter(e => e.date < from || e.date > state.range.to);
+    picks.forEach(p => state.entries.push({ id: newId(), date: dates[p.day - 1], slot: p.slot, portions: p.portions, recipeId: p.recipeId }));
+    state.pattern = menu.slots || ["dinner"];
+    state.budget = menu.budget;
+    statusMessage = `Loaded "${menu.name}" starting ${dayLabel(from)}.`;
+    persistState();
+    renderControls();
     render();
     resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -1214,7 +1474,7 @@ function renderEatenList() {
     .sort((a, b) => a.daysLeft - b.daysLeft);
 
   if (entries.length === 0) {
-    eatenListEl.innerHTML = `<div class="pl-empty">Nothing marked eaten right now. Mark a recipe eaten from its detail popup (or "Not for a month" in the week planner) to keep it out of plans for a month.</div>`;
+    eatenListEl.innerHTML = `<div class="pl-empty">Nothing marked eaten right now. Mark a recipe eaten from its popup, or use "Not for a month" on a meal, to keep it out of plans for a month.</div>`;
     return;
   }
   eatenListEl.innerHTML = entries.map(e => `
@@ -1238,7 +1498,8 @@ renderTabs();
 renderTagFilters();
 updateTagCount();
 renderSettings();
-renderSlotOptions();
+renderControls();
+renderFixed();
 renderGoalChips();
 renderGoalSliders();
 renderPantry();
