@@ -1,302 +1,5 @@
-const eur = (x) => "€" + x.toFixed(2).replace(".", ",");
-
-function plural(unit, amt) {
-  if (["g", "ml", "tbsp"].includes(unit)) return unit;
-  return amt === 1 ? unit : unit + "s";
-}
-function formatAmount(key, amt) {
-  const u = ING[key].unit;
-  return `${amt} ${plural(u, amt)}`;
-}
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-// Cost of a set of recipes: sums real quantity needed per ingredient,
-// then rounds UP to whole packs before pricing.
-//
-// `leftover` is the euro value of what's still in the bought packs after
-// the plan, counting only ingredients that spoil once opened. Long-keeping
-// ones (LONG_KEEPING in data.js, plus anything measured in spoons, cubes or
-// pinches) are left out, since a half-used bag of rice isn't waste.
-const LONG_KEEPING_UNITS = ["tbsp", "tsp", "cube", "pinch"];
-const isLongKeeping = (key) => LONG_KEEPING.has(key) || LONG_KEEPING_UNITS.includes(ING[key].unit);
-
-// ---------- Pantry ----------
-// What the user already has, by ingredient key:
-//   { state: "staple" }                 always on hand, always free
-//   { state: "full", amount: packs }    unopened packs
-//   { state: "partial", amount: n }     n of the ingredient's unit left
-//   useSoon: true                       should be used up first
-// Owned stock is free in planCost up to the amount owned; only the rest is
-// rounded up to packs and bought. Loaded from localStorage further down;
-// kept here so the costing code can read it.
-let pantryStock = {};
-
-function pantryHas(key) {
-  const p = pantryStock[key];
-  if (!p) return 0;
-  if (p.state === "staple") return Infinity;
-  if (p.state === "full") return (p.amount || 1) * ING[key].packSize;
-  return p.amount || 0;
-}
-
-// Besides total and leftover (see above), planCost reports `pantryUsed`:
-// the euro value of owned stock the recipes use, counting "use soon" items
-// double. The "Use what I have" weight rewards raising it. Staples don't
-// count, since using salt you always have isn't an achievement. Unused
-// "use soon" stock counts toward `leftover`, since it's about to be waste.
-const USE_SOON_FACTOR = 2;
-
-function planCost(recipes) {
-  const totals = {};
-  recipes.forEach(r => r.use.forEach(([k, amt]) => { totals[k] = (totals[k] || 0) + amt; }));
-  const breakdown = {};
-  let total = 0;
-  let leftover = 0;
-  let pantryUsed = 0;
-  Object.entries(totals).forEach(([k, amt]) => {
-    const ing = ING[k];
-    const unitPrice = ing.price / ing.packSize;
-    const have = pantryHas(k);
-    const fromPantry = Math.min(amt, have);
-    const packs = Math.max(0, Math.ceil((amt - fromPantry) / ing.packSize - 1e-9));
-    const cost = packs * ing.price;
-    breakdown[k] = { amount: amt, fromPantry, packs, cost };
-    total += cost;
-    if (!isLongKeeping(k)) leftover += (packs * ing.packSize - (amt - fromPantry)) * unitPrice;
-    const p = pantryStock[k];
-    if (p && p.state !== "staple") {
-      pantryUsed += fromPantry * unitPrice * (p.useSoon ? USE_SOON_FACTOR : 1);
-      if (p.useSoon) leftover += (have - fromPantry) * unitPrice;
-    }
-  });
-  // Use-soon stock the plan doesn't touch at all is still about to go off.
-  Object.entries(pantryStock).forEach(([k, p]) => {
-    if (p.useSoon && p.state !== "staple" && !totals[k] && ING[k]) leftover += pantryHas(k) * ING[k].price / ING[k].packSize;
-  });
-  return { total, leftover, pantryUsed, breakdown };
-}
-
-function cheapestFullCost(pool) {
-  return Math.min(...pool.map(r => planCost([r]).total));
-}
-
-function buildPlanResult(selected, budgetAmount, requested) {
-  const current = planCost(selected);
-  const ledger = Object.entries(current.breakdown)
-    .map(([key, v]) => ({
-      key,
-      name: ING[key].name,
-      packLabel: ING[key].packLabel,
-      amount: v.amount,
-      fromPantry: v.fromPantry,
-      packs: v.packs,
-      cost: v.cost,
-      meals: selected.filter(r => r.use.some(u => u[0] === key)).length,
-    }))
-    .sort((a, b) => b.meals - a.meals || a.name.localeCompare(b.name));
-
-  return {
-    selected,
-    spent: current.total,
-    remaining: budgetAmount - current.total,
-    leftover: current.leftover,
-    ledger,
-    requested,
-  };
-}
-
-// How strongly a plan favors shared ingredients is controlled by a
-// "temperature": near 0 means almost always take the cheapest (most
-// sharing-friendly) candidate, higher means progressively closer to picking
-// uniformly at random. `regenerateAttempt` is how many times Generate has
-// been pressed in a row under the *same* budget/dinner-count/filters (the
-// caller resets it to 0 whenever any of those change). Temperature ramps up
-// from SHARING_TEMPERATURE_FLOOR with each attempt, approaching CEILING, so
-// even the first plan for a given set of settings has a little give in it
-// (not a perfectly rigid repeat every time you land on the same settings),
-// and each subsequent regenerate loosens that further toward genuine
-// variety, slowly. The main defense against staleness across separate
-// visits is the "eaten" cooldown (§ Eaten cooldown) reshaping the candidate
-// pool itself; this floor is just a smaller, complementary nudge.
-const SHARING_TEMPERATURE_FLOOR = 0.6; // euros; temperature even at attempt 0
-const SHARING_TEMPERATURE_CEILING = 4; // euros; temperature this ramp approaches at high attempt counts
-const SHARING_RAMP_DECAY = 0.9; // lower = ramps toward randomness faster; higher = stays sharing-optimized longer
-
-// ---------- Variety ----------
-// Pack sharing on its own pulls plans toward clusters of near-identical
-// dinners: once one taco recipe has bought the wraps and beans, every other
-// tortilla-and-bean recipe is almost free to add. So candidates are scored on
-// marginal cost *plus* a variety penalty, in euros, charged once for every
-// already-selected recipe they repeat something with. Each repeat costs more
-// than the last, since every earlier match counts again.
-//   group:   recipes marked as variations of one meal (data.js `group`)
-//   format:  dish type (soup, curry, wrap, ...)
-//   protein / carb: main protein and starch; "none" never counts as a repeat
-// In strict mode a second recipe from the same group is excluded outright
-// instead of penalized.
-const VARIETY_PENALTY = { group: 6, format: 1.5, protein: 0.6, carb: 0.4 }; // euros per repeat
-
-function varietyPenalty(recipe, selected) {
-  let penalty = 0;
-  for (const s of selected) {
-    if (recipe.group && s.group === recipe.group) penalty += VARIETY_PENALTY.group;
-    if (s.format === recipe.format) penalty += VARIETY_PENALTY.format;
-    if (recipe.protein !== "none" && s.protein === recipe.protein) penalty += VARIETY_PENALTY.protein;
-    if (recipe.carb !== "none" && s.carb === recipe.carb) penalty += VARIETY_PENALTY.carb;
-  }
-  return penalty;
-}
-
-function sharesGroup(recipe, selected) {
-  return Boolean(recipe.group) && selected.some(s => s.group === recipe.group);
-}
-
-// ---------- Plan goals ----------
-// What a plan optimizes for. Every candidate gets one score (lower is
-// better), a weighted sum of four terms, all in euros or euro-equivalents:
-//   cost:     marginal cost, what adding the recipe adds to the shopping bill
-//   leftover: change in the value left over in opened, perishable packs
-//             (negative when the recipe uses up something already bought)
-//   variety:  the variety penalty above
-//   time:     prep time, at €1 per PREP_MINUTES_PER_EURO minutes
-//   pantry:   value of owned stock the recipe uses (see Pantry); subtracted,
-//             so a higher weight pulls harder toward what you already have
-// Presets are just named weight sets; the Advanced sliders edit the
-// weights directly, which turns the goal into "custom".
-const PREP_MINUTES_PER_EURO = 15;
-const PLAN_GOALS = {
-  packs: {
-    label: "Use up packs",
-    help: "Spends little and finishes what it opens, so less ends up half-used in the fridge.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0 },
-  },
-  cheapest: {
-    label: "Cheapest",
-    help: "The lowest shopping bill, with a bit less care for variety.",
-    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0 },
-  },
-  variety: {
-    label: "Variety",
-    help: "As different as possible: dish types, proteins and carbs all change. Costs a bit more.",
-    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0 },
-  },
-  quick: {
-    label: "Quick",
-    help: "Favors short prep times, still keeping an eye on cost.",
-    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0 },
-  },
-  pantry: {
-    label: "Use what I have",
-    help: "Builds the plan around what's in your pantry, especially things marked 'use soon'.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2 },
-  },
-};
-const DEFAULT_GOAL = "packs";
-
-// "15 min", "1 hr 30 min", "40 min (plus marinating)" -> minutes.
-function recipeMinutes(recipe) {
-  const h = /(\d+)\s*hr/.exec(recipe.time);
-  const m = /(\d+)\s*min/.exec(recipe.time);
-  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
-}
-
-function scoreCandidate(recipe, trial, current, selected, weights) {
-  return weights.cost * (trial.total - current.total) +
-    weights.leftover * (trial.leftover - current.leftover) +
-    weights.variety * varietyPenalty(recipe, selected) +
-    weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO -
-    (weights.pantry || 0) * (trial.pantryUsed - current.pantryUsed);
-}
-
-// options:
-//   strictGroups: never two recipes from the same variation group
-//   weights:      plan-goal weights (see PLAN_GOALS)
-//   locked:       recipes that must stay in the plan; the rest is filled
-//                 around them, with their packs already counted as bought
-function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, options = {}) {
-  const { strictGroups = false, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
-  const selected = [...locked];
-  let current = planCost(selected);
-  const temperature = SHARING_TEMPERATURE_FLOOR +
-    (SHARING_TEMPERATURE_CEILING - SHARING_TEMPERATURE_FLOOR) * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
-
-  // Phase 1: reserve enough budget first to still cover every remaining slot
-  // at worst case (cheapest available recipe, no pack sharing). Otherwise an
-  // early pick can eat the budget and leave the plan short of the requested
-  // count, even though a full-count combination was possible.
-  const available = (r) => !selected.includes(r) && !(strictGroups && sharesGroup(r, selected));
-
-  while (selected.length < mealCount) {
-    const remainingPool = pool.filter(available);
-    if (remainingPool.length === 0) break;
-
-    const remainingBudget = budgetAmount - current.total;
-    const slotsLeftAfterThisPick = mealCount - selected.length - 1;
-    const reserve = slotsLeftAfterThisPick > 0
-      ? slotsLeftAfterThisPick * cheapestFullCost(remainingPool)
-      : 0;
-
-    const candidates = remainingPool
-      .map(r => ({ r, trial: planCost([...selected, r]) }))
-      .filter(c => (c.trial.total - current.total) <= remainingBudget - reserve + 0.005)
-      .map(c => ({ ...c, score: scoreCandidate(c.r, c.trial, current, selected, weights) }));
-
-    if (candidates.length === 0) break;
-    // Scores can be negative (a recipe that uses up opened packs), so shift
-    // them to start at 0 before weighting; only the differences matter.
-    const bestScore = Math.min(...candidates.map(c => c.score));
-
-    let pick;
-    if (temperature < 0.01) {
-      // Attempt 0 (or anything else that rounds down to zero temperature):
-      // always take the best-scoring candidate (most already-bought pack
-      // capacity reused, least repetition), full stop. No randomness at all
-      // here by design.
-      pick = candidates.reduce((best, c) => c.score < best.score ? c : best);
-    } else {
-      // Weighted random pick: every affordable candidate can still be
-      // chosen, but candidates with a lower score (more ingredient reuse,
-      // less repetition) get proportionally better odds rather than a
-      // guaranteed win.
-      const weighted = candidates.map(c => ({
-        ...c,
-        weight: Math.exp(-(c.score - bestScore) / temperature),
-      }));
-      const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
-      let roll = Math.random() * totalWeight;
-      pick = weighted[weighted.length - 1];
-      for (const c of weighted) {
-        roll -= c.weight;
-        if (roll <= 0) { pick = c; break; }
-      }
-    }
-
-    selected.push(pick.r);
-    current = pick.trial;
-  }
-
-  // Phase 2: that reserve is conservative and can stop short even when real
-  // (pack-sharing-aware) costs would still fit. If we're short, fill the
-  // rest best-score-first, still only from what actually fits the budget.
-  while (selected.length < mealCount) {
-    const remainingBudget = budgetAmount - current.total;
-    const affordable = pool
-      .filter(available)
-      .map(r => ({ r, trial: planCost([...selected, r]) }))
-      .filter(c => (c.trial.total - current.total) <= remainingBudget + 0.005)
-      .map(c => ({ ...c, score: scoreCandidate(c.r, c.trial, current, selected, weights) }))
-      .sort((a, b) => a.score - b.score);
-
-    if (affordable.length === 0) break;
-
-    const pick = affordable[0];
-    selected.push(pick.r);
-    current = pick.trial;
-  }
-
-  return buildPlanResult(selected, budgetAmount, Math.max(mealCount, locked.length));
 }
 
 function tallyHTML(count) {
@@ -588,6 +291,10 @@ function deriveFacetTags(recipe) {
 RECIPES.forEach(r => { r._facets = [...(r.tags || []), ...deriveFacetTags(r)]; });
 
 // ---------- Tag filtering (faceted: OR within a category, AND across categories) ----------
+// This page plans dinners only; breakfast, lunch and snack content is for
+// the week planner (plan.html).
+const DINNERS = RECIPES.filter(r => mealsOf(r).includes("dinner"));
+
 let activeFilters = {}; // { categoryKey: Set(tagKey) }
 let openCategory = null; // which category's child drawer is expanded, or null
 let favoritesOnly = false;
@@ -606,7 +313,7 @@ function matchesActiveFilters(recipe) {
 }
 
 function matchingRecipes() {
-  let pool = RECIPES;
+  let pool = DINNERS;
   if (favoritesOnly) {
     const favs = loadFavorites();
     pool = pool.filter(r => favs.includes(r.id));
@@ -716,42 +423,6 @@ function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
 }
 
-// ---------- Pantry (localStorage) ----------
-// Shape and meaning: see Pantry near planCost.
-const PANTRY_KEY = "tallyAndThymePantry";
-
-function loadPantry() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(PANTRY_KEY) || "{}");
-    // Drop ingredients that no longer exist in data.js.
-    return Object.fromEntries(Object.entries(stored).filter(([k]) => ING[k]));
-  } catch {
-    return {};
-  }
-}
-function persistPantry() {
-  try {
-    localStorage.setItem(PANTRY_KEY, JSON.stringify(pantryStock));
-  } catch {}
-}
-pantryStock = loadPantry();
-
-// After cooking a recipe: take its amounts out of the pantry. Staples stay;
-// anything used up is removed.
-function takeFromPantry(recipe) {
-  recipe.use.forEach(([k, amt]) => {
-    const p = pantryStock[k];
-    if (!p || p.state === "staple") return;
-    const left = pantryHas(k) - amt;
-    const packSize = ING[k].packSize;
-    if (left <= 0) delete pantryStock[k];
-    // Taking whole packs out of unopened ones leaves the rest unopened.
-    else if (p.state === "full" && amt % packSize === 0) pantryStock[k] = { ...p, amount: left / packSize };
-    else pantryStock[k] = { ...p, state: "partial", amount: Math.round(left * 100) / 100 };
-  });
-  persistPantry();
-}
-
 // ---------- Current plan (localStorage) ----------
 // The last generated or loaded plan's recipe ids, so the week planner page
 // (plan.html) can lay those dinners out over dates.
@@ -762,36 +433,6 @@ function persistCurrentPlan(result) {
     localStorage.setItem(CURRENT_PLAN_KEY, JSON.stringify(result.selected.map(r => r.id)));
   } catch {}
 }
-
-// ---------- Settings (localStorage) ----------
-// strictGroups: never put two variations of the same meal (same recipe
-//               `group`) in one plan, instead of the default heavy penalty
-//               (see Variety).
-// goal:         a PLAN_GOALS key, or "custom" when the Advanced sliders
-//               were moved; `weights` is only read for "custom", so preset
-//               weights tuned in code reach everyone on a preset.
-const SETTINGS_KEY = "tallyAndThymeSettings";
-const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights } };
-
-function loadSettings() {
-  try {
-    const s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
-    if (s.goal !== "custom" && !PLAN_GOALS[s.goal]) s.goal = DEFAULT_GOAL;
-    return s;
-  } catch {
-    return { ...DEFAULT_SETTINGS };
-  }
-}
-function goalWeights() {
-  // Custom weights saved before a term existed (e.g. pantry) default it to 0.
-  return settings.goal === "custom" ? { pantry: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
-}
-function persistSettings(s) {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
-  } catch {}
-}
-let settings = loadSettings();
 
 // ---------- App state & rendering ----------
 let budget = 45;
@@ -859,9 +500,14 @@ generateBtn.addEventListener("click", () => {
 // at all," not a live count of the current selection, so the number stays
 // stable while browsing a category.
 function tagCount(tag) {
-  const base = favoritesOnly ? RECIPES.filter(r => loadFavorites().includes(r.id)) : RECIPES;
+  const base = favoritesOnly ? DINNERS.filter(r => loadFavorites().includes(r.id)) : DINNERS;
   return base.filter(r => r._facets.includes(tag)).length;
 }
+
+const SEARCHABLE_TAG_LIST = 24;
+const tagChildSearchEl = document.getElementById("tagChildSearch");
+const filterBadgeEl = document.getElementById("filterBadge");
+tagChildSearchEl.addEventListener("input", applyTagChildSearch);
 
 function renderTagFilters() {
   const favActive = favoritesOnly;
@@ -876,20 +522,35 @@ function renderTagFilters() {
     }).join("");
   tagParentsEl.innerHTML = parentsHTML;
 
+  const activeCount = Object.values(activeFilters).reduce((n, set) => n + set.size, 0) + (favoritesOnly ? 1 : 0);
+  filterBadgeEl.textContent = activeCount ? `${activeCount} active` : "none";
+
   if (!openCategory) {
     tagChildrenEl.innerHTML = "";
+    tagChildSearchEl.hidden = true;
     return;
   }
   const childTags = Object.keys(TAG_META)
     .filter(t => TAG_META[t].category === openCategory)
     .sort((a, b) => TAG_META[a].label.localeCompare(TAG_META[b].label));
   const activeSet = activeFilters[openCategory] || new Set();
+  // Long lists (Cuisine has ~180) get a search box; short ones don't need it.
+  tagChildSearchEl.hidden = childTags.length <= SEARCHABLE_TAG_LIST;
+  tagChildSearchEl.placeholder = `Search ${TAG_CATEGORIES.find(c => c.key === openCategory).label.toLowerCase()}…`;
   tagChildrenEl.innerHTML = childTags.map(t => {
     const isActive = activeSet.has(t);
     return `<button type="button" class="pl-tag${isActive ? " active" : ""}" data-category="${openCategory}" data-tag="${t}">
       ${TAG_META[t].label}<span class="pl-tag-count">${tagCount(t)}</span>
     </button>`;
   }).join("");
+  applyTagChildSearch();
+}
+// Hides child chips not matching the search box; selected ones always stay.
+function applyTagChildSearch() {
+  const q = tagChildSearchEl.hidden ? "" : tagChildSearchEl.value.trim().toLowerCase();
+  tagChildrenEl.querySelectorAll(".pl-tag").forEach(btn => {
+    btn.hidden = Boolean(q) && !btn.classList.contains("active") && !TAG_META[btn.dataset.tag].label.toLowerCase().includes(q);
+  });
 }
 function updateTagCount() {
   const n = matchingRecipes().length;
@@ -906,6 +567,7 @@ tagParentsEl.addEventListener("click", (e) => {
   } else {
     const cat = btn.dataset.category;
     openCategory = (openCategory === cat) ? null : cat;
+    tagChildSearchEl.value = "";
   }
   renderTagFilters();
   updateTagCount();
@@ -924,8 +586,9 @@ const groupModeHelp = document.getElementById("groupModeHelp");
 function renderSettings() {
   const mode = settings.strictGroups ? "strict" : "soft";
   groupModeToggle.querySelectorAll("button[data-mode]").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.mode === mode);
+    btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
   });
+  document.getElementById("settingsBadge").textContent = settings.strictGroups ? "strict" : "";
   groupModeHelp.textContent = settings.strictGroups
     ? "Never two variations of the same meal (like two kinds of tacos) in one plan."
     : "Variations of the same meal (like two kinds of tacos) rarely end up in one plan, but can if little else fits.";
@@ -938,9 +601,43 @@ groupModeToggle.addEventListener("click", (e) => {
   renderSettings();
 });
 
+// ---------- Plan options tabs ----------
+// Goal / Filters / Pantry / Settings share one card; the open tab is a
+// per-device convenience, so a missing value just falls back to Goal.
+const OPTIONS_TAB_KEY = "tallyAndThymeOptionsTab";
+const optionTabs = [...document.querySelectorAll(".pl-tab")];
+let openTab = "goal";
+try { openTab = localStorage.getItem(OPTIONS_TAB_KEY) || "goal"; } catch {}
+if (!optionTabs.some(t => t.dataset.tab === openTab)) openTab = "goal";
+
+function renderTabs() {
+  optionTabs.forEach(tab => {
+    const selected = tab.dataset.tab === openTab;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(`panel-${tab.dataset.tab}`).hidden = !selected;
+  });
+}
+function selectTab(name, focus = false) {
+  openTab = name;
+  try { localStorage.setItem(OPTIONS_TAB_KEY, name); } catch {}
+  renderTabs();
+  if (focus) optionTabs.find(t => t.dataset.tab === name).focus();
+}
+document.querySelector(".pl-tabs").addEventListener("click", (e) => {
+  const tab = e.target.closest(".pl-tab");
+  if (tab) selectTab(tab.dataset.tab);
+});
+document.querySelector(".pl-tabs").addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const i = optionTabs.findIndex(t => t.dataset.tab === openTab);
+  const next = optionTabs[(i + (e.key === "ArrowRight" ? 1 : optionTabs.length - 1)) % optionTabs.length];
+  selectTab(next.dataset.tab, true);
+});
+
 // ---------- Plan goal picker ----------
 const goalOptionsEl = document.getElementById("goalOptions");
-const goalHelpEl = document.getElementById("goalHelp");
+const goalBadgeEl = document.getElementById("goalBadge");
 const goalSlidersEl = document.getElementById("goalSliders");
 const WEIGHT_LABELS = {
   cost: "Low cost",
@@ -950,14 +647,17 @@ const WEIGHT_LABELS = {
   pantry: "Use what I have",
 };
 
+const goalCard = (key, label, help, active, disabled = false) => `
+  <button type="button" class="pl-goal-card" ${key ? `data-goal="${key}"` : ""} aria-pressed="${active}"${disabled ? " disabled" : ""}>
+    <span class="pl-goal-card-title">${label}</span>
+    <span class="pl-goal-card-help">${help}</span>
+  </button>`;
+
 function renderGoalChips() {
   const custom = settings.goal === "custom";
-  goalOptionsEl.innerHTML = Object.entries(PLAN_GOALS).map(([key, g]) =>
-    `<button type="button" class="pl-tag${settings.goal === key ? " active" : ""}" data-goal="${key}">${g.label}</button>`
-  ).join("") + (custom ? `<button type="button" class="pl-tag active" disabled>Custom</button>` : "");
-  goalHelpEl.textContent = custom
-    ? "Your own mix, set with the sliders under Advanced."
-    : PLAN_GOALS[settings.goal].help;
+  goalOptionsEl.innerHTML = Object.entries(PLAN_GOALS).map(([key, g]) => goalCard(key, g.label, g.help, settings.goal === key)).join("") +
+    (custom ? goalCard(null, "Custom", "Your own mix, set with the sliders below.", true, true) : "");
+  goalBadgeEl.textContent = custom ? "Custom" : PLAN_GOALS[settings.goal].label;
 }
 function renderGoalSliders() {
   const weights = goalWeights();
@@ -1032,7 +732,7 @@ function pantryRowHTML(key) {
 
 function renderPantry() {
   const owned = Object.keys(pantryStock);
-  pantryCountEl.textContent = owned.length ? `· ${owned.length} item${owned.length === 1 ? "" : "s"}` : "";
+  pantryCountEl.textContent = owned.length ? `${owned.length} item${owned.length === 1 ? "" : "s"}` : "empty";
   const query = pantrySearchEl.value.trim().toLowerCase();
   const byName = (a, b) => ING[a].name.localeCompare(ING[b].name);
   if (query) {
@@ -1246,8 +946,8 @@ function renderRecipeModal(recipe) {
     <p class="pl-modal-section-title">Ingredients</p>
     <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
 
-    <p class="pl-modal-section-title">Method</p>
-    <ol class="pl-modal-steps">${stepsHTML}</ol>
+    ${recipe.steps.length ? `<p class="pl-modal-section-title">Method</p>
+    <ol class="pl-modal-steps">${stepsHTML}</ol>` : ""}
 
     <div class="pl-modal-actions">
       ${usesPantry ? `<button type="button" class="pl-modal-report-btn pl-cooked-btn" id="modalCookedBtn" title="Subtract this recipe's amounts from your pantry">Cooked it: take from pantry</button>` : ""}
@@ -1394,6 +1094,7 @@ eatenListEl.addEventListener("click", (e) => {
   updateTagCount();
 });
 
+renderTabs();
 renderTagFilters();
 updateTagCount();
 renderSettings();

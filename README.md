@@ -7,10 +7,14 @@ service worker so it can be installed on your phone like a native app.
 ## Files
 
 ```
-index.html            the page
+index.html            the dinner generator page
+plan.html              the week planner page (breakfast, lunch, dinner, snacks + export)
 style.css              styling
 data.js                ingredient prices and recipes
-app.js                 planning logic + rendering
+planning.js            shared planning logic (costing, pantry, goals, generator)
+app.js                 dinner page rendering
+planner.js             week planner rendering + export
+tools/similarity.js    manual check for near-duplicate recipes (not deployed content)
 manifest.json          makes it installable (name, icons, colors)
 sw.js                  service worker, caches the app so it works offline
 privacy-policy.html    the privacy policy page

@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 4.3
+**Version:** 5.0
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -34,6 +34,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
 - Lets you pick what a plan aims for: **Use up packs** (default), **Cheapest**, **Variety** or **Quick**, or a custom mix via sliders. Shows "Left in packs": roughly how much of what you bought would be left over in opened packs that won't keep.
 - Lets you **lock** meals you like and reroll the rest around them.
+- Has a **week planner** that fills breakfast, lunch, dinner and snacks for a range of days in one go (recipes plus simple items like yogurt or a sandwich), with fixed meals ("oatmeal every weekday"), per-day choice of which meals to plan, one combined shopping list, and an export for ItGetsBetter. No meal times, just slots.
 - Keeps a **pantry** of what you already have (always have / unopened packs / some left, optionally "use soon"). Owned items are free in plans and marked "in your pantry" on the shopping list; the **Use what I have** goal builds plans around them, and "Cooked it" in a recipe popup takes its amounts out of the pantry.
 - Shows, per ingredient, exactly how much is needed, how many retail packs that requires, and the resulting cost, rounded up to whole packs since that's what you actually pay for in a shop.
 - Shows how many meals in the plan use each ingredient, via a tally-mark visual.
@@ -50,7 +51,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 - It doesn't track partial ingredient depletion across separate weekly plans. Each "Generate" is a fresh calculation; saved menus are just a labeled snapshot you can reload, not a running pantry ledger across weeks.
 - It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 264 recipes).
 - It doesn't adjust for allergies, and the only diet filter today is `vegetarian`. There's no verified allergen model (nut-free, gluten-free, etc. are deliberately not offered; see §2.10 for why that was a conscious decision, not an oversight).
-- It only plans dinners. There's no concept of courses (starter/main/dessert) or of other meals (breakfast/lunch).
+- The main page only plans dinners; breakfast, lunch and snacks are planned on the week planner page. There's no concept of courses (starter/main/dessert).
 - Prices are hand-verified against real Dutch supermarket listings as of when each batch was added, but aren't pulled from any live/current source. See §2.4.4 for exactly what's verified vs. estimated.
 - Saved menus and favorites live in one browser's `localStorage` only. They don't sync across devices or browsers, and clearing site data deletes them.
 - The report form cannot silently submit anywhere. See §2.6.3.
@@ -119,12 +120,17 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 
 ```
 /
-├── index.html               Page shell: controls, tag filter parents/children, results,
-│                             saved-menus containers, recipe modal markup, disclaimer footer
+├── index.html               Dinner generator: controls, plan-options card (goal / filters /
+│                             pantry / settings tabs), results, saved menus, recipe modal
+├── plan.html                 Week planner: meals per day, fixed meals, generate, export
 ├── style.css                 All styling (design tokens as CSS variables, layout, components)
 ├── data.js                   Ingredient + recipe data (content, no logic)
-├── app.js                    Planning algorithm + tag taxonomy/filtering + recipe modal +
-│                             favorites + saved menus + DOM rendering
+├── planning.js               Shared planning core: costing, pantry, variety, plan goals,
+│                             generator, settings + pantry storage (§2.5)
+├── app.js                    Dinner page: tag taxonomy/filtering, recipe modal, favorites,
+│                             saved menus, plan-options UI, DOM rendering
+├── planner.js                Week planner page: slots, fixed meals, range generation,
+│                             shopping list, ItGetsBetter export (§2.13)
 ├── manifest.json              PWA manifest (name, icons, colors, display mode)
 ├── sw.js                      Service worker (asset caching for offline use)
 ├── privacy-policy.html         Static privacy policy page (linked from the footer)
@@ -197,7 +203,12 @@ The last four fields exist only to keep plans varied (§2.5.6). They are hand-as
 
 Exact duplicates are not kept: when two recipes for different countries turned out to be the same dish, the second country's recipe was replaced with a different dish from that country (Estonia, Eritrea and Canada, October 2026).
 
-Currently: **264 recipes** defined, all with `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 30 recipes currently use the `involved` effort tier (see §2.5.5).
+Two more optional fields say where a recipe can go in a day:
+
+- **`meals`**: the slots it can fill, any of `"breakfast" | "lunch" | "dinner" | "snack"`. Missing means `["dinner"]` (`mealsOf()` in `planning.js`), which is what every recipe was before slots existed. Some dinners also have `"lunch"` (salads, soups, wraps, sandwiches, quiches) or `"breakfast"` (shakshuka, ful medames).
+- **`kind: "item"`**: a *simple item*, assembled rather than cooked (yogurt with granola, a cheese sandwich, an apple). Same shape as a recipe, priced the same way and still sized for 3 servings, but its `steps` are a line or two, or empty for things like fruit. The recipe popup hides the Method section when `steps` is empty, and the export sends `steps: []`.
+
+Currently: **296 entries**: the 264 dinner recipes, plus 32 breakfast, lunch and snack recipes and simple items added in October 2026. Per slot: 264 can be dinner, 30 lunch, 15 breakfast, 9 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 30 recipes currently use the `involved` effort tier (see §2.5.5).
 
 Most recipes were researched against real published recipes for their dish and cuisine, then scaled down to this app's fixed 3-serving convention and adapted so every ingredient is realistically available at a Dutch supermarket or toko. Where an authentic ingredient genuinely isn't obtainable in the Netherlands, the closest practical substitute was used and flagged in the recipe's own steps (for example, spinach standing in for a leafy green not sold locally, or canned tuna in place of fresh raw fish for food-safety reasons).
 
@@ -289,7 +300,11 @@ Only one category's child drawer is open at a time (`openCategory: string | null
 
 Each child chip shows a count (`tagCount(tag)`): how many recipes (respecting only the ★ Favorites toggle, not other active category selections) carry that tag. This is a static count, not a live faceted preview of what selecting it would do combined with current selections. That's a deliberate simplicity choice, keeping the number stable and easy to reason about while browsing rather than recalculating on every hover. A future pass could make it contextual; see the Future Ideas doc.
 
-### 2.5.6 Plan generation — `generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, options)`
+### 2.5.6 Plan generation — `generateSlots` / `generatePlan` (`planning.js`)
+
+The generator lives in `planning.js`, shared by both pages. Its general form is `generateSlots(budgetAmount, requests, regenerateAttempt, options)`: `requests` is a list of slots to fill, one pick each (`{ slot: "lunch", pool, ...anything else, like the planner's date }`), and `options.locked` holds already-placed `{ slot, recipe }` picks. Every pick is costed against everything picked so far across all slots, so a lunch can finish a pack a dinner opened. Variety and "no repeat" look only within the same slot type (two breakfasts shouldn't both be oats, but oats and a curry don't compete). Requests that carry a `date` also never get a recipe already planned that day, and the same recipe in a different slot on another day costs as much as a variation-group repeat (measured over 100 simulated weeks: no same-day duplicates, about one cross-slot repeat per week, typically a sandwich used for both a breakfast and a lunch). It returns `{ picks, unfilled }`.
+
+`generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, options)` is the dinner page's wrapper: `mealCount` dinner requests from one pool, locked dinners passed as plain recipes. Everything below describes the shared algorithm in terms of that dinner case.
 
 A two-phase greedy, randomized selection algorithm. Reaching the requested number of dinners is treated as more important than any single pick being cost-optimal. `options` carries `strictGroups` (§2.6.4), the plan-goal `weights` (below) and `locked`, the recipes the user locked on the current plan: `selected` starts as the locked recipes (whether or not they still match the filters), so their packs already count as bought and the rest is filled around them.
 
@@ -431,6 +446,8 @@ All three localStorage reads/writes are wrapped in `try`/`catch` and fail silent
 
 ## 2.8 UI Rendering
 
+**Layout of the dinner page.** Under the budget/dinners controls sits one **Plan options** card with four tabs: Goal, Filters, Pantry and Settings. Each tab shows a one-line summary under its name (the active goal, "2 active" filters, "3 items" in the pantry, "strict" when that setting is on), so the state of all four is visible without opening them. Only one panel is shown at a time; the open tab is remembered per device (`tallyAndThymeOptionsTab`, falling back to Goal) and left/right arrow keys move between tabs. Goals are shown as cards with their one-line description; the weight sliders sit in a "Fine-tune the mix" drawer. A filter category with more than 24 options (Cuisine has ~180) gets a search box above its chips; selected chips stay visible while searching. This replaced an earlier layout where goal, advanced sliders, filters, pantry and settings were five stacked sections with the same small labels.
+
 There is no virtual DOM or templating engine. `app.js` builds result HTML via template literals and assigns it to `innerHTML` on dedicated containers (`#results`, `#tagParents`, `#tagChildren`, `#savedMenus`, `#recipeModalContent`). State is held in plain module-level variables (`budget`, `mealCount`, `plan`, `activeFilters`, `openCategory`, `favoritesOnly`). Range inputs update `budget`/`mealCount` directly via `input` event listeners, filter chip clicks mutate `activeFilters`/`openCategory`/`favoritesOnly`, and the Generate button triggers the filtered `generatePlan()` followed by a full re-render of `#results`.
 
 There is no diffing. Every generation (or filter toggle, modal open, or save/load/delete) replaces the relevant container's HTML wholesale. Click handling on the parent chips, child chips, the saved-menus list, and card clicks that open the modal all use event delegation (`closest()` inside a single listener on the container) rather than per-element listeners, since these lists are fully rebuilt on every change. A stale reference to a chip captured before a re-render won't reflect the new state, so any code (or test) touching these needs to re-query after a render rather than hold onto a node.
@@ -452,6 +469,8 @@ Defined entirely as CSS custom properties at the top of `style.css`:
 Typography: **Fraunces** (serif, headings/recipe names), **Inter** (sans, body/UI), **Space Mono** (monospace, prices and numeric values), loaded from Google Fonts at runtime.
 
 The signature visual element is the **tally mark** (`tallyHTML()` in `app.js`): groups of four vertical bars crossed by a fifth diagonal stroke, used to represent how many meals reuse a given ingredient. This motif is also the basis of the app icon, and the source of half the app's name.
+
+Shared components: tabs (`.pl-tab`, mustard underline on the selected one), goal cards (`.pl-goal-card`, mustard border when selected), drawers (`details.pl-drawer` with a chevron, used for "Fine-tune the mix", the planner's Fixed meals and its shopping list), a segmented on/off control (`.pl-segmented`) for settings, and one search input style (`.pl-search`).
 
 Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are rectangular with a caret and, when they have active children, a small circular mustard count badge. Child chips (`.pl-tag`, rendered inside the `.pl-tag-children` drawer) are the original pill shape with a small dimmed count. The ★ Favorites toggle is styled as a parent chip but behaves as a direct on/off switch with no drawer. Saved-menu cards, the recipe modal, and the effort badges all reuse the same panel/rule/mustard/sage/rust tokens rather than introducing new colors.
 
@@ -489,6 +508,31 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - Saved-menu names and the report message are rendered via a small local `escapeHtml()` helper before being injected into `innerHTML`, since both are free-text user input reflected back into the page.
 - A static `privacy-policy.html` page documents all of the above for end users and Play Store review, and is linked from the app's footer.
 
+## 2.13 Week Planner (`plan.html` / `planner.js`)
+
+Plans breakfast, lunch, dinner and snacks for a date range and exports them for ItGetsBetter. State lives under `localStorage` key `tallyAndThymeWeekPlan`:
+
+```js
+{
+  entries: [{ id, date: "2026-10-27", slot: "lunch", portions: 1, recipeId }],
+  kcalTarget: 2000 | null,
+  pattern: ["breakfast", "lunch", "dinner"],       // slots Generate fills each day
+  dayPatterns: { "2026-11-01": ["lunch", "dinner"] }, // per-day overrides
+  fixed: [{ id, slot: "breakfast", recipeId, weekdays: [0, 1, 2, 3, 4] }], // 0 = Monday
+  budget: 100,                                     // for the whole range
+}
+```
+
+There are **no meal times**. Entries saved before slots replaced times may still carry `time`; it's ignored.
+
+- **Generate** replaces the range's meals (after a confirm when it has any). Fixed meals that match a day's enabled slots go in first as locked picks; every other enabled `(date, slot)` becomes a request, ordered dinners → lunches → breakfasts → snacks so cheaper slots can finish packs the dinners opened. It uses the plan goal, strict/soft setting and pantry from the main page (all in `planning.js` storage). When a slot type runs out of unique options (say 14 snacks from 9 items), a second pass relabels earlier picks to a different slot name so repeats are allowed but still costed. If the budget runs out, the status line says how many meals stayed empty.
+- **Days** list each day's entries in slot order, with per-row slot, portions, recipe (only options for that slot, plus the current one), kcal, a "switch" to a random option for that slot, and remove. Chips under each date toggle which slots Generate fills that day.
+- **Fill dinners** still copies a dinner plan from the main page (last generated or a saved menu) onto the range's days.
+- **Shopping**: every entry counts as one cooked recipe (3 servings), priced together via `buildPlanResult` with pack sharing and the pantry. A summary row shows meals, shopping cost, budget left and "left in packs"; the full list is in a drawer.
+- **Export** (`itgetsbetter-meal-plan`, version 1) is unchanged in shape: `time` is always `null`, entries are sorted by date then slot order, and simple items export as recipes with their (possibly empty) `steps`.
+
+Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks, €120 budget): about €113 of shopping and €13.60 left in packs per week, with 15 of 2,600 meals left empty because the budget ran out.
+
 ---
 
 ## Appendix A — Glossary
@@ -509,8 +553,8 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 
 ## Appendix B — Current Content Inventory
 
-- Ingredients defined: 248
-- Recipes defined: 264 (all with `tags`, `calories`, `mealPrep`, and `steps`)
+- Ingredients defined: 261 (248 + 13 breakfast/lunch/snack basics added October 2026)
+- Recipes and simple items defined: 296 (264 dinners; 15 can be breakfast, 30 lunch, 9 snack)
 - Distinct authored tags in use: 186, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 178 of them, spanning national dishes from most of the world's countries
 - Derived facet categories (zero authoring cost): Main Protein (6 buckets), Calories (3 buckets), Effort (3 buckets), Practical → Meal-Preppable
 - Effort tiers: quick / moderate / involved (30 recipes currently `involved`)
