@@ -487,7 +487,7 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - **Facet child counts are static, not live-faceted.** See §2.5.5. A count shown while a drawer is open doesn't shrink to reflect filters already active in other categories.
 - **Saved menus and favorites are single-device, single-browser.** No export/import, no sync, no cross-device access; clearing browser storage deletes them permanently with no recovery path.
 - **Report form cannot submit silently.** See §2.6.3; it hands off to the visitor's email client via `mailto:` rather than transmitting anything itself, which is a hard constraint of having no backend, not a bug.
-- **No offline-first data updates.** The service worker caches a fixed asset list (`sw.js` → `ASSETS`). Adding new files requires remembering to update that list, and any change to `data.js`, `app.js`, `style.css`, or `index.html` requires bumping `CACHE_NAME` so returning users get the new version rather than a stale cached one. This has been a recurring manual step across every recent change.
+- **Service worker is network-first.** When online, every same-origin request goes to the server (revalidating the HTTP cache) and the fresh response is stored for offline use; the cache is only read when the network fails. The install step precaches `ASSETS` with `cache: "reload"` so the offline copy is never an older HTTP-cached file. This replaced a cache-first worker (October 2026) that could serve a mismatched mix of old and new files after an update (a new `index.html` loading `planning.js` next to an old `app.js` that redeclared the same constants), which stopped `app.js` entirely: empty filters, dead sliders. New files still need adding to `ASSETS` to be available offline before first use, and bumping `CACHE_NAME` on release still clears old offline copies, but a forgotten bump no longer leaves users on a stale or broken version.
 - **Only dinners, only one "round".** No concept of courses or of assigning meals to specific days. See the Future Ideas doc.
 
 ## 2.11 Deployment & CI/CD
@@ -560,4 +560,4 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 - Effort tiers: quick / moderate / involved (30 recipes currently `involved`)
 - Serving size: 3 per recipe
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v1`
+- Service worker cache version: `tally-and-thyme-v13` (network-first, see §2.10)
