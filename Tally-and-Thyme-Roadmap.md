@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** agreed plan; Phases 1–3 done, Phases 4–5 not yet built
+**Status:** agreed plan; Phases 1–4 done, Phase 5 not yet built
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -173,6 +173,8 @@ Each meal card gets a lock toggle. Generating again keeps locked meals and fills
 ---
 
 ## 5. Phase 4 — Plan the whole day and export it
+
+**Status: done (30 October 2026).** 13 new ingredients (AH prices, with pack-count estimates marked), 32 new breakfasts, lunches, snacks and simple items, and 19 existing dinners also marked as lunch or breakfast: 15 breakfast, 30 lunch and 9 snack options. Planning logic moved into a shared `planning.js`; the generator now fills any mix of slots in one pass (`generateSlots`) and never repeats a recipe on the same day. The week planner has meals-per-day (with per-day overrides), fixed meals, a range budget, one combined shopping list and no times; the export's `time` is always `null`. Fewer new recipes than the 15–20 per slot planned for breakfast; snacks are simple items only. Same session: the dinner page's goal, filters, pantry and settings were redesigned into one tabbed "Plan options" card. Details in the SAD, §2.4.2, §2.5.6, §2.8 and §2.13.
 
 **Goal:** generate a full planning grid (breakfast, lunch, dinner, snacks) and export it to ItGetsBetter.
 

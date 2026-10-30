@@ -18,7 +18,7 @@
       <h1 class="pl-title">Plan your <span>meals</span></h1>
       <a class="pl-nav-link" href="index.html">← Back to generator</a>
     </div>
-    <p class="pl-sub">Put dinners on dates, then export the week. Recipes make three servings; portions are how many of those you eat.</p>
+    <p class="pl-sub">Fill breakfast, lunch, dinner and snacks for a range of days, then export it. Recipes make three servings; portions are how many of those you eat.</p>
 
     <div class="pl-controls">
       <div class="pl-field">
@@ -36,26 +36,51 @@
       <button type="button" class="pl-save-btn" id="thisWeekBtn">This week</button>
     </div>
 
+    <div class="pl-controls pl-gen-panel">
+      <div class="pl-field">
+        <span class="pl-field-label">Meals each day</span>
+        <div class="pl-setting-options" id="patternOptions"></div>
+      </div>
+      <div class="pl-field">
+        <label for="rangeBudget">Budget for these days (€)</label>
+        <input type="number" id="rangeBudget" class="pl-input pl-budget-input" min="0" step="5" />
+      </div>
+      <button type="button" class="pl-gen-btn" id="generateBtn">Generate meals</button>
+      <p class="pl-setting-help pl-gen-note" id="generateNote"></p>
+    </div>
+
+    <details class="pl-drawer">
+      <summary>Fixed meals <span class="pl-tab-badge" id="fixedCount"></span></summary>
+      <div class="pl-drawer-body">
+        <p class="pl-panel-intro">Always the same meal on chosen days, like oatmeal every weekday breakfast. Generate puts these in first and plans the rest around them.</p>
+        <div id="fixedList"></div>
+        <div class="pl-fixed-form">
+          <select class="pl-input" id="fixedSlot" aria-label="Meal"></select>
+          <select class="pl-input pl-plan-recipe" id="fixedRecipe" aria-label="Recipe"></select>
+          <div class="pl-setting-options" id="fixedDays"></div>
+          <button type="button" class="pl-save-btn" id="fixedAddBtn">Add</button>
+        </div>
+      </div>
+    </details>
+
     <div class="pl-controls">
       <div class="pl-field">
-        <label for="fillSource">Fill dinners from</label>
+        <label for="fillSource">Or fill dinners from</label>
         <select id="fillSource" class="pl-input"></select>
       </div>
-      <div class="pl-field">
-        <label for="fillTime">Dinner time</label>
-        <input type="time" id="fillTime" class="pl-input" value="18:30" />
-      </div>
-      <button type="button" class="pl-save-btn" id="fillBtn">Fill</button>
+      <button type="button" class="pl-save-btn" id="fillBtn">Fill dinners</button>
       <button type="button" class="pl-gen-btn" id="exportBtn">Export for ItGetsBetter</button>
     </div>
     <p class="pl-note" id="planStatus"></p>
 
+    <div id="shopping"></div>
     <div id="days"></div>
 
     <p class="pl-footer"><a href="privacy-policy.html">Privacy Policy</a></p>
   </div>
 
   <script src="data.js"></script>
+  <script src="planning.js"></script>
   <script src="planner.js"></script>
 </body>
 </html>

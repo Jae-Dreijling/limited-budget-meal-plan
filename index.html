@@ -44,49 +44,52 @@
       <button class="pl-gen-btn" id="generateBtn">Generate plan</button>
     </div>
 
-    <div class="pl-goals">
-      <div class="pl-tags-head">
-        <span class="pl-tags-label">Plan goal</span>
+    <section class="pl-options" aria-label="Plan options">
+      <div class="pl-tabs" role="tablist">
+        <button type="button" class="pl-tab" role="tab" id="tab-goal" data-tab="goal" aria-controls="panel-goal">Goal<span class="pl-tab-badge" id="goalBadge"></span></button>
+        <button type="button" class="pl-tab" role="tab" id="tab-filters" data-tab="filters" aria-controls="panel-filters">Filters<span class="pl-tab-badge" id="filterBadge"></span></button>
+        <button type="button" class="pl-tab" role="tab" id="tab-pantry" data-tab="pantry" aria-controls="panel-pantry">Pantry<span class="pl-tab-badge" id="pantryCount"></span></button>
+        <button type="button" class="pl-tab" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings">Settings<span class="pl-tab-badge" id="settingsBadge"></span></button>
       </div>
-      <div class="pl-setting-options" id="goalOptions"></div>
-      <p class="pl-setting-help pl-goal-help" id="goalHelp"></p>
-      <details class="pl-goal-advanced">
-        <summary class="pl-tags-label">Advanced</summary>
-        <div class="pl-goal-sliders" id="goalSliders"></div>
-      </details>
-    </div>
 
-    <div class="pl-tags">
-      <div class="pl-tags-head">
-        <span class="pl-tags-label">Filter recipes</span>
-        <span class="pl-tags-count" id="tagMatchCount"></span>
+      <div class="pl-tab-panel" role="tabpanel" id="panel-goal" aria-labelledby="tab-goal">
+        <p class="pl-panel-intro">What should the plan aim for?</p>
+        <div class="pl-goal-cards" id="goalOptions"></div>
+        <details class="pl-drawer pl-drawer-inline">
+          <summary>Fine-tune the mix</summary>
+          <div class="pl-goal-sliders" id="goalSliders"></div>
+        </details>
       </div>
-      <div class="pl-tag-parents" id="tagParents"></div>
-      <div class="pl-tag-children" id="tagChildren"></div>
-    </div>
 
-    <details class="pl-pantry">
-      <summary class="pl-tags-label">Pantry <span class="pl-pantry-count" id="pantryCount"></span></summary>
-      <div class="pl-pantry-body">
-        <p class="pl-setting-help">Mark what you already have. It's free in your plans and left off the shopping list. Pick "Use what I have" as the plan goal to build plans around it.</p>
-        <input type="search" id="pantrySearch" class="pl-save-input" placeholder="Search ingredients to add…" autocomplete="off" />
+      <div class="pl-tab-panel" role="tabpanel" id="panel-filters" aria-labelledby="tab-filters" hidden>
+        <div class="pl-panel-head">
+          <p class="pl-panel-intro">Only plan from recipes that match.</p>
+          <span class="pl-tags-count" id="tagMatchCount"></span>
+        </div>
+        <div class="pl-tag-parents" id="tagParents"></div>
+        <input type="search" id="tagChildSearch" class="pl-search" placeholder="Search…" autocomplete="off" hidden />
+        <div class="pl-tag-children" id="tagChildren"></div>
+      </div>
+
+      <div class="pl-tab-panel" role="tabpanel" id="panel-pantry" aria-labelledby="tab-pantry" hidden>
+        <p class="pl-panel-intro">What you already have is free in your plans and left off the shopping list. Pick the "Use what I have" goal to build plans around it.</p>
+        <input type="search" id="pantrySearch" class="pl-search" placeholder="Search ingredients to add…" autocomplete="off" />
         <div id="pantryList"></div>
       </div>
-    </details>
 
-    <details class="pl-settings">
-      <summary class="pl-tags-label">Settings</summary>
-      <div class="pl-setting">
-        <div class="pl-setting-text">
-          <span class="pl-setting-label">Similar recipes</span>
-          <span class="pl-setting-help" id="groupModeHelp"></span>
-        </div>
-        <div class="pl-setting-options" id="groupModeToggle">
-          <button type="button" class="pl-tag" data-mode="soft">Soft</button>
-          <button type="button" class="pl-tag" data-mode="strict">Strict</button>
+      <div class="pl-tab-panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+        <div class="pl-setting">
+          <div class="pl-setting-text">
+            <span class="pl-setting-label">Similar recipes</span>
+            <span class="pl-setting-help" id="groupModeHelp"></span>
+          </div>
+          <div class="pl-segmented" id="groupModeToggle">
+            <button type="button" data-mode="soft">Soft</button>
+            <button type="button" data-mode="strict">Strict</button>
+          </div>
         </div>
       </div>
-    </details>
+    </section>
 
     <div id="results">
       <div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>
@@ -118,6 +121,7 @@
   </div>
 
   <script src="data.js"></script>
+  <script src="planning.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

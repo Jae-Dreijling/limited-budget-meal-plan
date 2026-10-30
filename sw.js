@@ -1,9 +1,10 @@
-const CACHE_NAME = "tally-and-thyme-v11";
+const CACHE_NAME = "tally-and-thyme-v12";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./data.js",
+  "./planning.js",
   "./app.js",
   "./plan.html",
   "./planner.js",
