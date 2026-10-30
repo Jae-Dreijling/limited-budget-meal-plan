@@ -374,41 +374,70 @@ function toggleFavorite(id) {
 // ---------- Saved menus (localStorage) ----------
 const SAVED_MENUS_KEY = "tallyAndThymeSavedMenus";
 
+// A menu keeps its meals the way an ItGetsBetter file does: `range` and
+// `plan` rows { date, slot, time: null, portions, recipe_id }, plus its
+// name, slots, budget, spent and savedAt. Loading it moves the dates to the
+// chosen start date. Older menus stored day numbers (`picks`) or only
+// dinner `recipeIds`; they are converted when read, dated from the day
+// they were saved.
 function loadSavedMenus() {
+  let menus;
   try {
-    return JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || "[]");
+    menus = JSON.parse(localStorage.getItem(SAVED_MENUS_KEY) || "[]");
   } catch {
     return [];
   }
+  if (!Array.isArray(menus)) return [];
+  let converted = false;
+  menus = menus.filter(m => m && typeof m.name === "string").map(m => {
+    if (Array.isArray(m.plan) && m.range) return m;
+    if (!Array.isArray(m.picks) && !Array.isArray(m.recipeIds)) return null;
+    converted = true;
+    const picks = m.picks || m.recipeIds.map((recipeId, i) => ({ day: i + 1, slot: "dinner", recipeId }));
+    const from = isoDate(new Date(m.savedAt || Date.now()));
+    const days = Math.max(m.mealCount || 1, ...picks.map(p => p.day));
+    const { picks: _, recipeIds: __, mealCount: ___, ...rest } = m;
+    return {
+      ...rest,
+      range: { from, to: addDays(from, days - 1) },
+      plan: picks.map(p => ({ date: addDays(from, p.day - 1), slot: p.slot, time: null, portions: p.portions || 1, recipe_id: p.recipeId })),
+    };
+  }).filter(Boolean);
+  if (converted) persistSavedMenus(menus);
+  return menus;
 }
 function persistSavedMenus(menus) {
   try {
     localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(menus));
   } catch {}
 }
-// A menu stores its meals by day number (1 = the plan's first day), so it
-// can be loaded onto any dates: { day, slot, recipeId, portions }. Menus
-// saved before meal slots only have `recipeIds`: dinners, one per day.
 function saveMenu(name) {
-  const dates = rangeDates();
   const entries = entriesInRange();
   const menus = loadSavedMenus();
   menus.unshift({
     id: newId(),
     name,
-    recipeIds: entries.map(e => e.recipeId),
-    picks: entries.map(e => ({ day: dates.indexOf(e.date) + 1, slot: e.slot, recipeId: e.recipeId, portions: e.portions })),
+    range: { ...state.range },
+    plan: entries.map(e => ({ date: e.date, slot: e.slot, time: null, portions: e.portions, recipe_id: e.recipeId })),
     slots: [...state.pattern],
     budget: state.budget,
-    mealCount: dates.length,
     spent: planResult().spent,
     savedAt: Date.now(),
   });
   persistSavedMenus(menus);
 }
+// A menu's meals by day number (1 = its first day), recipes that still exist.
 function menuPicks(menu) {
-  const picks = menu.picks || menu.recipeIds.map((recipeId, i) => ({ day: i + 1, slot: "dinner", recipeId }));
-  return picks.filter(p => recipeById(p.recipeId)).map(p => ({ portions: 1, ...p }));
+  const dates = datesInRange(menu.range.from, menu.range.to);
+  return menu.plan
+    .filter(p => recipeById(p.recipe_id) && dates.includes(p.date))
+    .map(p => ({ day: dates.indexOf(p.date) + 1, slot: p.slot, recipeId: p.recipe_id, portions: p.portions || 1 }));
+}
+const menuDays = (menu) => datesInRange(menu.range.from, menu.range.to).length;
+// The menu as an ItGetsBetter file, on the dates it was saved for.
+function menuExport(menu) {
+  const entries = menu.plan.map(p => ({ date: p.date, slot: p.slot, portions: p.portions || 1, recipeId: p.recipe_id }));
+  return buildItGetsBetterExport(entries, menu.range.from, menu.range.to, state.kcalTarget);
 }
 function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
@@ -699,6 +728,102 @@ function pickReplacement(entry) {
   return picks.length > others.length ? picks[picks.length - 1].recipe : null;
 }
 
+// ---------- Nutrition hints ----------
+// Under the plan's nutrition bars: up to HINT_MAX nutrients below
+// HINT_THRESHOLD of target, worst first, each with the single swap that
+// helps most. A swap is tried for every unlocked meal against the other
+// recipes for that meal, under the same rules as Swap (filters, never twice
+// on a day, repeats and strict groups), must not make the plan's overall
+// nutrient gap worse, and must fit the budget. Each option scores the share
+// of the nutrient's target it adds minus HINT_POINTS_PER_EURO per euro of
+// extra cost, and has to come out above zero. Vitamin D is left out: food alone rarely covers it, so it
+// gets one note instead. Worked out once per plan (cached by its meals,
+// budget and targets).
+const HINT_THRESHOLD = 0.7;
+const HINT_MAX = 3;
+const HINT_MIN_GAIN = 0.1;        // at least 10 points of the target
+const HINT_POINTS_PER_EURO = 0.05; // €1 extra weighs as much as 5 points
+const HINT_SHORTLIST = 5;         // per meal, best gains costed in full
+let hintCache = { key: null, hints: [] };
+// The plan's Nutrition drawer stays open across re-renders once opened.
+let nutritionOpen = false;
+
+function nutritionHints(entries, target) {
+  const key = JSON.stringify([entries.map(e => [e.id, e.recipeId, e.portions, e.locked]), state.budget, target, settings.repeats, settings.strictGroups,
+    Object.keys(activeFilters).map(k => [k, [...activeFilters[k]]]), favoritesOnly]);
+  if (hintCache.key === key) return hintCache.hints;
+
+  const total = entryNutrition(entries);
+  const share = (k, t = total) => (t[k] || 0) / target[k];
+  const low = COVERAGE_NUTRIENTS
+    .filter(k => k !== "vitD" && share(k) < HINT_THRESHOLD)
+    .sort((a, b) => share(a) - share(b))
+    .slice(0, HINT_MAX);
+  const gapBefore = nutritionGap(total, target);
+  const recipes = entries.map(e => recipeById(e.recipeId));
+  const spent = planCost(recipes).total;
+  const matching = matchingRecipes();
+  const pools = {};
+
+  const hints = low.map(k => {
+    let best = null;
+    entries.forEach((entry, i) => {
+      if (entry.locked) return;
+      const current = recipes[i];
+      const sameDay = entries.filter(e => e.date === entry.date).map(e => e.recipeId);
+      const sameSlot = entries.filter(e => e !== entry && e.slot === entry.slot).map(e => recipeById(e.recipeId));
+      pools[entry.slot] = pools[entry.slot] || poolForSlot(entry.slot, matching).pool;
+      const now = recipeNutrition(current).values;
+      const shortlist = pools[entry.slot]
+        .filter(r => !sameDay.includes(r.id))
+        .filter(r => settings.repeats || !sameSlot.includes(r))
+        .filter(r => !settings.strictGroups || sameSlot.includes(r) || !sharesGroup(r, sameSlot))
+        .map(r => {
+          const v = recipeNutrition(r).values;
+          const next = { ...total };
+          Object.keys(v).forEach(n => { next[n] = (next[n] || 0) + (v[n] - (now[n] || 0)) * entry.portions; });
+          return { r, next, gain: Math.min(1, share(k, next)) - Math.min(1, share(k)) };
+        })
+        .filter(c => c.gain >= HINT_MIN_GAIN && nutritionGap(c.next, target) < gapBefore)
+        .sort((a, b) => b.gain - a.gain)
+        .slice(0, HINT_SHORTLIST);
+      shortlist.forEach(c => {
+        const cost = planCost(recipes.map((r, j) => (j === i ? c.r : r))).total;
+        if (cost > state.budget + 0.005 && cost > spent) return;
+        const score = c.gain - HINT_POINTS_PER_EURO * (cost - spent);
+        if (score > 0 && (!best || score > best.score)) best = { ...c, entry, extra: cost - spent, score };
+      });
+    });
+    return { nutrient: k, pct: Math.round(100 * share(k)), swap: best && {
+      entryId: best.entry.id, date: best.entry.date, slot: best.entry.slot,
+      from: recipeById(best.entry.recipeId).name, to: best.r, newPct: Math.round(100 * share(k, best.next)), extra: best.extra,
+    } };
+  });
+  hintCache = { key, hints };
+  return hints;
+}
+
+// "Vitamin B1" -> "vitamin B1", "Selenium" -> "selenium".
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+
+function nutritionHintsHTML(entries, target) {
+  const hints = nutritionHints(entries, target);
+  const total = entryNutrition(entries);
+  const vitDLow = (total.vitD || 0) / target.vitD < HINT_THRESHOLD;
+  if (!hints.length && !vitDLow) return "";
+  const cost = (extra) => (Math.abs(extra) < 0.005 ? "at no extra cost" : extra > 0 ? `for ${eur(extra)} more` : `and saves ${eur(-extra)}`);
+  return `<div class="pl-hints">
+    ${hints.map(h => `<div class="pl-hint">
+      <p><strong>Low on ${lowerFirst(nutrientLabel(h.nutrient))}</strong> (${h.pct}%).
+      ${h.swap
+        ? `Swapping ${escapeHtml(h.swap.from)} (${SLOT_LABELS[h.swap.slot].toLowerCase()}, ${dayLabel(h.swap.date)}) for <strong>${escapeHtml(h.swap.to.name)}</strong> brings it to ${h.swap.newPct}% ${cost(h.swap.extra)}.`
+        : "No single swap within your budget and filters helps much; the Balanced nutrition goal may."}</p>
+      ${h.swap ? `<button type="button" class="pl-save-btn pl-secondary-btn" data-action="apply-hint" data-entry="${h.swap.entryId}" data-recipe="${h.swap.to.id}" title="Swap in ${escapeHtml(h.swap.to.name)}">Apply</button>` : ""}
+    </div>`).join("")}
+    ${vitDLow ? `<p class="pl-setting-help">Vitamin D is hard to get from food alone. The Health Council advises a supplement for some groups, such as women over 50, everyone over 70 and people who get little sun.</p>` : ""}
+  </div>`;
+}
+
 // ---------- Fixed meals (tab) ----------
 const fixedCountEl = document.getElementById("fixedCount");
 const fixedListEl = document.getElementById("fixedList");
@@ -715,7 +840,7 @@ function renderFixed() {
       const days = f.weekdays.length === 7 ? "every day" : f.weekdays.map(i => WEEKDAYS[i]).join(", ");
       return `<div class="pl-pantry-row owned" data-fixed="${f.id}">
         <div class="pl-pantry-name">${SLOT_LABELS[f.slot]}: ${escapeHtml(r ? r.name : f.recipeId)} <span class="pl-pantry-pack">${days}</span></div>
-        <button type="button" class="pl-plan-btn" data-action="remove-fixed" title="Remove" aria-label="Remove">×</button>
+        <button type="button" class="pl-plan-btn" data-action="remove-fixed" title="Remove this fixed meal" aria-label="Remove this fixed meal">×</button>
       </div>`;
     }).join("")
     : `<p class="pl-setting-help">No fixed meals yet.</p>`;
@@ -1123,11 +1248,11 @@ function mealRowHTML(e) {
       <span class="pl-meal-tail">
         <span class="pl-meal-kcal">${Math.round(r.calories * e.portions)} kcal</span>
         <input type="number" class="pl-input pl-meal-portions" data-field="portions" min="0.25" step="0.25" value="${e.portions}" title="Portions you eat (each meal is cooked for ${settings.servings})" aria-label="Portions of ${escapeHtml(r.name)}" />
-        <button type="button" class="pl-icon-btn${e.locked ? " active" : ""}" data-action="lock" aria-pressed="${Boolean(e.locked)}" aria-label="Lock"
+        <button type="button" class="pl-icon-btn${e.locked ? " active" : ""}" data-action="lock" aria-pressed="${Boolean(e.locked)}" aria-label="Lock this meal"
           title="${e.locked ? "Locked: Generate keeps this meal. Click to unlock." : "Lock: keep this meal when you generate again"}">${ICON_LOCK}</button>
-        <button type="button" class="pl-icon-btn" data-action="swap" aria-label="Swap" title="Swap for another ${slot}">⇄</button>
+        <button type="button" class="pl-icon-btn" data-action="swap" aria-label="Swap for another ${slot}" title="Swap for another ${slot}">⇄</button>
         <button type="button" class="pl-icon-btn" data-action="later" aria-label="Not for a month" title="Not for a month: keep this recipe out of plans for ${EATEN_COOLDOWN_DAYS} days and swap in another">${ICON_LATER}</button>
-        <button type="button" class="pl-icon-btn" data-action="remove" aria-label="Remove" title="Remove">×</button>
+        <button type="button" class="pl-icon-btn" data-action="remove" aria-label="Remove this meal from the plan" title="Remove this meal from the plan">×</button>
       </span>
     </div>`;
 }
@@ -1174,10 +1299,11 @@ function render() {
     const total = entryNutrition(entries);
     const share = Math.round(100 * target.kcal / activeReference.kcal / dates.length);
     nutritionHTML = `
-      <details class="pl-drawer pl-plan-nutrition">
+      <details class="pl-drawer pl-plan-nutrition"${nutritionOpen ? " open" : ""}>
         <summary>Nutrition <span class="pl-tab-badge">${Math.round(100 * coverageShare(total, target))}% average coverage</span></summary>
         <div class="pl-drawer-body">
           <p class="pl-panel-intro">Per person (portions included), compared with what these meals should roughly provide over ${dates.length} day${dates.length === 1 ? "" : "s"}: about ${share}% of the daily reference intake per day for the meals planned. Pick the "Balanced nutrition" goal to cover more.</p>
+          ${nutritionHintsHTML(entries, target)}
           ${nutrientBarsHTML(total, target)}
           <p class="pl-nutri-source">${NUTRITION_SOURCE}.</p>
         </div>
@@ -1216,6 +1342,7 @@ function render() {
     ${nutritionHTML}
     <div class="pl-footer">
       <div><span class="label">Meals planned</span>${entries.length}</div>
+      <div title="Meals whose fresh produce is mostly in season on their date, by the Dutch season calendar. Plans lean toward these a little."><span class="label">In season</span>${entries.filter(e => isSeasonal(recipeById(e.recipeId), monthOf(e.date))).length} of ${entries.length}</div>
       <div><span class="label">Spent</span>${eur(result.spent)}</div>
       <div><span class="label">Budget left</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
       <div title="Value of what's still in opened packs that won't keep, like half a bag of spinach. Rice, spices and other long-keeping items aren't counted."><span class="label">Left in packs</span>≈ ${eur(result.leftover)}</div>
@@ -1229,6 +1356,7 @@ function render() {
     <p class="pl-nutri-source" id="exportStatus"></p>
   `;
 
+  resultsEl.querySelector(".pl-plan-nutrition")?.addEventListener("toggle", (e) => { nutritionOpen = e.target.open; });
   document.getElementById("exportPlanBtn").addEventListener("click", () => {
     const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget);
     downloadJSON(data, `itgetsbetter-meal-plan-${isoDate(new Date())}.json`);
@@ -1260,7 +1388,13 @@ resultsEl.addEventListener("click", (ev) => {
   const btn = ev.target.closest("[data-action]");
   if (!btn) return;
   const action = btn.dataset.action;
-  if (action === "add") {
+  if (action === "apply-hint") {
+    const entry = state.entries.find(e => e.id === btn.dataset.entry);
+    if (!entry || !recipeById(btn.dataset.recipe)) return;
+    statusMessage = `Swapped in ${recipeById(btn.dataset.recipe).name}.`;
+    entry.recipeId = btn.dataset.recipe;
+    nutritionOpen = true;
+  } else if (action === "add") {
     const date = btn.closest(".pl-day").dataset.date;
     const taken = state.entries.filter(e => e.date === date).map(e => e.slot);
     const slot = slotsForDay(date).find(s => !taken.includes(s)) || MEAL_SLOTS.find(s => !taken.includes(s)) || "snack";
@@ -1309,6 +1443,8 @@ resultsEl.addEventListener("change", (ev) => {
 // (Variations "Swap in", or pick another recipe by hand).
 let modalEntryId = null;
 const modalEntry = () => (modalEntryId ? state.entries.find(e => e.id === modalEntryId) || null : null);
+
+const monthName = (month) => new Date(2000, month - 1, 1).toLocaleDateString(undefined, { month: "long" });
 
 function openRecipeModal(recipe, entryId = null) {
   modalEntryId = entryId;
@@ -1374,6 +1510,15 @@ function renderRecipeModal(recipe) {
   // current plan, each one can be swapped in to take its place.
   const entry = modalEntry();
   const inPlan = (id) => entriesInRange().some(e => e.recipeId === id);
+  // Seasons for the meal's date when opened from the plan, otherwise today.
+  const month = monthOf(entry ? entry.date : null);
+  const produce = seasonalProduce(recipe, month);
+  const ingNames = (keys) => keys.map(k => ING[k].name).join(", ");
+  const seasonHTML = produce.inSeason.length || produce.outOfSeason.length ? `
+    <div class="pl-modal-season">${[
+      produce.inSeason.length ? `In season in ${monthName(month)}: ${ingNames(produce.inSeason)}.` : "",
+      produce.outOfSeason.length ? `Not in season then: ${ingNames(produce.outOfSeason)}.` : "",
+    ].filter(Boolean).join(" ")}</div>` : "";
   const canSwap = Boolean(entry) || inPlan(recipe.id);
   const variations = recipe.group ? RECIPES.filter(r => r.group === recipe.group && r.id !== recipe.id) : [];
   const variationsHTML = variations.length ? `
@@ -1391,16 +1536,18 @@ function renderRecipeModal(recipe) {
       <h2 class="pl-modal-name">${escapeHtml(recipe.name)}</h2>
       <div class="pl-modal-head-actions">
         <button type="button" class="pl-modal-eaten${isEaten ? " active" : ""}" id="modalEatenBtn" title="${isEaten ? "Mark as not eaten (bring back into rotation now)" : "Mark as eaten (hide from plans for " + EATEN_COOLDOWN_DAYS + " days)"}">${isEaten ? "✓ Eaten" : "Mark eaten"}</button>
-        <button type="button" class="pl-modal-fav${isFav ? " active" : ""}" id="modalFavBtn" title="${isFav ? "Remove from favorites" : "Add to favorites"}">${isFav ? "★" : "☆"}</button>
+        <button type="button" class="pl-modal-fav${isFav ? " active" : ""}" id="modalFavBtn" title="${isFav ? "Remove from favorites" : "Add to favorites"}" aria-label="${isFav ? "Remove from favorites" : "Add to favorites"}">${isFav ? "★" : "☆"}</button>
       </div>
     </div>
     <div class="pl-modal-badges">
       <span class="pl-badge ${recipe.effort}">${recipe.effort} · ${recipe.time}</span>
       ${mealTypesHTML(recipe)}
+      ${isSeasonal(recipe, month) ? `<span class="pl-season-badge" title="Most of its fresh produce is in season in ${monthName(month)} (Dutch season calendar)">In season</span>` : ""}
       ${recipe.mealPrep ? `<span class="pl-mealprep-badge">Meal-preppable</span>` : ""}
       ${isEaten ? `<span class="pl-eaten-badge">Back in rotation in ${daysLeft} day${daysLeft === 1 ? "" : "s"}</span>` : ""}
     </div>
     <div class="pl-modal-meta">${eur(standaloneCost)} for ${settings.servings} serving${settings.servings === 1 ? "" : "s"} if made on its own · ${recipe.calories} kcal per serving</div>
+    ${seasonHTML}
     <div class="pl-modal-tags">${tagsHTML}</div>
     ${variationsHTML}
     ${entry ? `
@@ -1524,6 +1671,7 @@ function renderSavedMenus() {
         <div class="pl-saved-meals">${names.join(", ")}</div>
         <div class="pl-saved-actions">
           <button type="button" class="pl-saved-load" data-action="load" data-id="${m.id}">Load</button>
+          <button type="button" class="pl-saved-load" data-action="export" data-id="${m.id}" title="Download this menu as an ItGetsBetter meal plan file">Export</button>
           <button type="button" class="pl-saved-delete" data-action="delete" data-id="${m.id}">Delete</button>
         </div>
       </div>
@@ -1542,13 +1690,19 @@ savedMenusEl.addEventListener("click", (e) => {
     return;
   }
 
+  if (btn.dataset.action === "export") {
+    const menu = loadSavedMenus().find(m => m.id === id);
+    if (menu) downloadJSON(menuExport(menu), `itgetsbetter-meal-plan-${menu.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase()}.json`);
+    return;
+  }
+
   if (btn.dataset.action === "load") {
     const menu = loadSavedMenus().find(m => m.id === id);
     if (!menu) return;
     // Day 1 of the menu lands on the current start date; the range grows
     // or shrinks to the menu's length, and those days' meals are replaced.
     const picks = menuPicks(menu);
-    const days = Math.max(menu.mealCount || 1, ...picks.map(p => p.day));
+    const days = menuDays(menu);
     const from = state.range.from;
     state.range = { from, to: addDays(from, days - 1) };
     const dates = rangeDates();
@@ -1591,6 +1745,168 @@ eatenListEl.addEventListener("click", (e) => {
   renderEatenList();
   updateTagCount();
 });
+
+// ---------- Back up and import ----------
+// One file format for everything: the ItGetsBetter meal-plan file. A backup
+// adds a `tally_and_thyme` section with everything this app keeps on the
+// device; ItGetsBetter only reads the fields it knows, so it can still import
+// a backup as a plan. Import reads either kind. Each part is written back to
+// its localStorage key and the page reloads, so the usual load functions
+// check and clean what came in (unknown recipes and ingredients dropped).
+const BACKUP_VERSION = 1;
+const IMPORT_NOTICE_KEY = "tallyAndThymeImportNotice";
+const knownRecipeIds = (ids) => (Array.isArray(ids) ? ids : []).filter(id => typeof id === "string" && recipeById(id));
+
+function buildBackup() {
+  const file = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget);
+  file.tally_and_thyme = {
+    version: BACKUP_VERSION,
+    plan: state,
+    settings,
+    pantry: pantryStock,
+    favorites: loadFavorites(),
+    saved_menus: loadSavedMenus(),
+    eaten: loadEatenLog(),
+  };
+  return file;
+}
+
+// What an imported file can restore: [{ key, label, count, write() }].
+function importParts(file) {
+  const tt = file.tally_and_thyme && typeof file.tally_and_thyme === "object" ? file.tally_and_thyme : null;
+  const parts = [];
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  if (tt && tt.plan && typeof tt.plan === "object") {
+    const entries = (Array.isArray(tt.plan.entries) ? tt.plan.entries : []).filter(e => e && recipeById(e.recipeId));
+    const skipped = (Array.isArray(tt.plan.entries) ? tt.plan.entries.length : 0) - entries.length;
+    parts.push({
+      key: "plan", label: "Plan", count: `${plural(entries.length, "meal")}${tt.plan.fixed?.length ? `, ${plural(tt.plan.fixed.length, "fixed meal")}` : ""}`,
+      skipped,
+      write: () => localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify({ ...tt.plan, entries })),
+    });
+  } else if (Array.isArray(file.plan)) {
+    // A plain ItGetsBetter file: its meals replace those days in the plan.
+    const rows = file.plan.filter(p => p && typeof p.date === "string" && MEAL_SLOTS.includes(p.slot) && recipeById(p.recipe_id));
+    const dates = rows.map(p => p.date).sort();
+    if (rows.length) parts.push({
+      key: "plan", label: "Plan", count: plural(rows.length, "meal"),
+      skipped: file.plan.length - rows.length,
+      write: () => {
+        const from = file.range?.from || dates[0];
+        const to = file.range?.to || dates[dates.length - 1];
+        const kept = state.entries.filter(e => e.date < from || e.date > to);
+        const added = rows.map(p => ({ id: newId(), date: p.date, slot: p.slot, portions: p.portions > 0 ? p.portions : 1, recipeId: p.recipe_id }));
+        localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify({ ...state, range: { from, to }, entries: [...kept, ...added] }));
+      },
+    });
+  }
+  if (!tt) return parts;
+
+  if (tt.settings && typeof tt.settings === "object") parts.push({
+    key: "settings", label: "Settings", count: "goal, servings, targets and options",
+    write: () => localStorage.setItem(SETTINGS_KEY, JSON.stringify(tt.settings)),
+  });
+  if (tt.pantry && typeof tt.pantry === "object") {
+    const pantry = Object.fromEntries(Object.entries(tt.pantry).filter(([k, v]) => ING[k] && v && typeof v === "object"));
+    parts.push({
+      key: "pantry", label: "Pantry", count: plural(Object.keys(pantry).length, "item"),
+      write: () => localStorage.setItem(PANTRY_KEY, JSON.stringify(pantry)),
+    });
+  }
+  if (Array.isArray(tt.favorites)) {
+    const favorites = knownRecipeIds(tt.favorites);
+    parts.push({
+      key: "favorites", label: "Favorites", count: plural(favorites.length, "recipe"),
+      write: () => localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)),
+    });
+  }
+  if (Array.isArray(tt.saved_menus)) {
+    const menus = tt.saved_menus.filter(m => m && typeof m.name === "string" && (Array.isArray(m.plan) || Array.isArray(m.picks) || Array.isArray(m.recipeIds)));
+    parts.push({
+      key: "menus", label: "Saved menus", count: plural(menus.length, "menu"),
+      write: () => localStorage.setItem(SAVED_MENUS_KEY, JSON.stringify(menus)),
+    });
+  }
+  if (tt.eaten && typeof tt.eaten === "object") {
+    const eaten = Object.fromEntries(Object.entries(tt.eaten).filter(([id, t]) => recipeById(id) && typeof t === "number"));
+    parts.push({
+      key: "eaten", label: "Recently eaten", count: plural(Object.keys(eaten).length, "recipe"),
+      write: () => localStorage.setItem(EATEN_LOG_KEY, JSON.stringify(eaten)),
+    });
+  }
+  return parts;
+}
+
+const importPreviewEl = document.getElementById("importPreview");
+const importFileEl = document.getElementById("importFile");
+let pendingImport = null;
+
+function showImportPreview(name, parts, error) {
+  importPreviewEl.hidden = false;
+  if (error) {
+    importPreviewEl.innerHTML = `<p class="pl-import-error">${escapeHtml(error)}</p>`;
+    pendingImport = null;
+    return;
+  }
+  pendingImport = parts;
+  const skipped = parts.reduce((n, p) => n + (p.skipped || 0), 0);
+  importPreviewEl.innerHTML = `
+    <p class="pl-import-title">In <strong>${escapeHtml(name)}</strong>. Checked parts replace what's on this device:</p>
+    ${parts.map(p => `
+      <label class="pl-import-part"><input type="checkbox" data-part="${p.key}" checked /> ${p.label} <span class="pl-import-count">${escapeHtml(p.count)}</span></label>`).join("")}
+    ${skipped ? `<p class="pl-setting-help">${skipped} meal${skipped === 1 ? "" : "s"} use recipes this app doesn't have and will be skipped.</p>` : ""}
+    <div class="pl-import-actions">
+      <button type="button" class="pl-save-btn" id="importApplyBtn">Replace checked</button>
+      <button type="button" class="pl-save-btn pl-secondary-btn" id="importCancelBtn">Cancel</button>
+    </div>`;
+}
+
+document.getElementById("backupBtn").addEventListener("click", () => {
+  downloadJSON(buildBackup(), `tally-and-thyme-backup-${isoDate(new Date())}.json`);
+});
+document.getElementById("importBtn").addEventListener("click", () => importFileEl.click());
+importFileEl.addEventListener("change", async () => {
+  const fileEl = importFileEl.files[0];
+  importFileEl.value = "";
+  if (!fileEl) return;
+  let file;
+  try {
+    file = JSON.parse(await fileEl.text());
+  } catch {
+    return showImportPreview(fileEl.name, [], "This file isn't valid JSON. Use a file from \"Back up everything\" or \"Export for ItGetsBetter\".");
+  }
+  if (!file || file.format !== "itgetsbetter-meal-plan" || file.version !== 1) {
+    return showImportPreview(fileEl.name, [], "This isn't a Tally and Thyme backup or an ItGetsBetter meal plan file.");
+  }
+  const parts = importParts(file);
+  if (!parts.length) return showImportPreview(fileEl.name, [], "There's nothing in this file this app can use (no known recipes).");
+  showImportPreview(fileEl.name, parts);
+});
+importPreviewEl.addEventListener("click", (e) => {
+  if (e.target.id === "importCancelBtn") {
+    importPreviewEl.hidden = true;
+    pendingImport = null;
+  }
+  if (e.target.id === "importApplyBtn" && pendingImport) {
+    const chosen = [...importPreviewEl.querySelectorAll("input[data-part]:checked")].map(i => i.dataset.part);
+    const applied = pendingImport.filter(p => chosen.includes(p.key));
+    if (!applied.length) return;
+    try {
+      applied.forEach(p => p.write());
+      sessionStorage.setItem(IMPORT_NOTICE_KEY, `Imported: ${applied.map(p => p.label.toLowerCase()).join(", ")}.`);
+    } catch {}
+    location.reload();
+  }
+});
+// After the reload an import causes, say what came in.
+try {
+  const notice = sessionStorage.getItem(IMPORT_NOTICE_KEY);
+  if (notice) {
+    sessionStorage.removeItem(IMPORT_NOTICE_KEY);
+    statusMessage = notice;
+  }
+} catch {}
 
 renderTabs();
 renderTagFilters();

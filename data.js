@@ -365,6 +365,38 @@ const LONG_KEEPING = new Set([
 ]);
 
 
+// ---------- Seasons ----------
+// Months (1 = January) in which fresh produce is in season in the
+// Netherlands: grown outdoors or in an unheated greenhouse, or from storage
+// (apples, pears). From the Voedingscentrum groente- en fruitkalender
+// (based on Velt, with Bionext and Voedingscentrum), which Milieu Centraal
+// links to. Only produce with a real season is listed: produce in season all
+// year (leek, onions, carrots, beetroot, mushrooms), imported fruit (bananas,
+// citrus, avocados) and frozen or canned produce are left out and count as
+// neutral. Plans lean a little toward what's in season (see Seasons in
+// planning.js); nothing is ever blocked.
+const SEASON = {
+  spinach:         [3, 4, 5, 6, 7, 8, 9, 10],
+  broccoli:        [6, 7, 8, 9, 10, 11],
+  cauliflower:     [3, 4, 5, 6, 7, 8, 9, 10, 11],
+  pepper:          [7, 8, 9, 10],
+  courgette:       [7, 8, 9, 10, 11],
+  eggplant:        [7, 8, 9, 10],
+  cucumber:        [7, 8, 9, 10],
+  freshtomato:     [6, 7, 8, 9, 10],
+  cherrytomatoes:  [6, 7, 8, 9, 10],
+  celery:          [7, 8, 9, 10, 11],          // bleekselderij
+  boksoy:          [4, 5, 6, 7, 8, 9, 10],     // paksoi
+  pointedcabbage:  [5, 6, 7, 8, 9, 10],        // spitskool
+  iceberglettuce:  [5, 6, 7, 8, 9, 10],        // kropsla
+  kale:            [1, 2, 3, 10, 11, 12],      // boerenkool
+  corncob:         [8, 9],
+  turnip:          [1, 2, 3, 4, 5, 6, 9, 10, 11, 12], // meiraap, then raap
+  apple:           [1, 2, 3, 4, 5, 8, 9, 10, 11, 12],
+  pears:           [1, 2, 3, 4, 5, 8, 9, 10, 11, 12],
+  grapes:          [8, 9, 10, 11],
+};
+
 // ---------- Nutrition mapping ----------
 // For every ingredient: [NEVO code, grams per unit]. The NEVO code picks the
 // food in the Dutch food composition database (RIVM, NEVO online 2025/9.0)

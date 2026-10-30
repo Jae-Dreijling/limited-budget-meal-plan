@@ -539,3 +539,28 @@ body {
   .pl-goal-card-help { font-size:11.5px; }
   .pl-tab { font-size:12.5px; }
 }
+
+/* Settings > Your data: back up and import */
+.pl-secondary-btn { background:none; color: var(--chalk); border:1px solid var(--rule); }
+.pl-secondary-btn:hover { background: rgba(255,255,255,0.06); }
+.pl-setting-data .pl-setting-options { flex-wrap:wrap; }
+.pl-import-preview { flex: 1 1 100%; display:flex; flex-direction:column; gap:8px; padding:12px 14px; border:1px solid var(--rule); border-radius:10px; background: rgba(0,0,0,0.15); font-size:13px; }
+.pl-import-preview[hidden] { display:none; }
+.pl-import-title { margin:0; }
+.pl-import-part { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.pl-import-count { color: var(--chalk-dim); font-size:12px; }
+.pl-import-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:4px; }
+.pl-import-error { margin:0; color: var(--rust); }
+
+/* Seasons */
+.pl-season-badge {
+  font-size:10px; text-transform:uppercase; letter-spacing:0.06em; padding:3px 9px; border-radius:20px;
+  background: rgba(143,175,138,0.16); color: var(--sage); border:1px solid rgba(143,175,138,0.35);
+}
+.pl-modal-season { font-size:12px; color: var(--chalk-dim); margin-top:6px; }
+
+/* Nutrition hints */
+.pl-hints { display:flex; flex-direction:column; gap:10px; margin-bottom:14px; }
+.pl-hint { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--rule); border-radius:10px; background: rgba(0,0,0,0.15); font-size:13px; }
+.pl-hint p { margin:0; flex:1 1 260px; }
+.pl-hint .pl-save-btn { padding:7px 14px; }

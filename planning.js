@@ -175,6 +175,37 @@ function sharesGroup(recipe, selected) {
   return Boolean(recipe.group) && selected.some(s => s.group === recipe.group);
 }
 
+// ---------- Seasons ----------
+// A gentle lean toward produce in season (SEASON in data.js) in the month a
+// meal is planned for: each in-season ingredient lowers a candidate's score
+// a little, each out-of-season one raises it a little, a few at most per
+// recipe. Small next to cost and variety, so it mostly decides between
+// otherwise similar recipes. Produce without a season counts for neither.
+// Simulated full weeks (4 meals a day, €130): in-season produce +35-45% in
+// July and October, out-of-season produce -25% in January, cost within ±€3.
+const SEASON_BONUS = 1.5;   // euros per in-season ingredient
+const SEASON_PENALTY = 0.8; // euros per out-of-season ingredient
+const SEASON_MAX_COUNTED = 3;
+const HAS_SEASONS = typeof SEASON !== "undefined";
+const monthOf = (date) => (date ? Number(date.slice(5, 7)) : new Date().getMonth() + 1);
+function seasonalProduce(recipe, month) {
+  const inSeason = [], outOfSeason = [];
+  if (HAS_SEASONS) recipe.use.forEach(([k]) => {
+    if (SEASON[k]) (SEASON[k].includes(month) ? inSeason : outOfSeason).push(k);
+  });
+  return { inSeason, outOfSeason };
+}
+function seasonScore(recipe, month) {
+  const { inSeason, outOfSeason } = seasonalProduce(recipe, month);
+  return SEASON_PENALTY * Math.min(outOfSeason.length, SEASON_MAX_COUNTED) -
+    SEASON_BONUS * Math.min(inSeason.length, SEASON_MAX_COUNTED);
+}
+// "Seasonal" meal: some in-season produce and no more out-of-season than in.
+function isSeasonal(recipe, month) {
+  const { inSeason, outOfSeason } = seasonalProduce(recipe, month);
+  return inSeason.length > 0 && inSeason.length >= outOfSeason.length;
+}
+
 // ---------- Plan goals ----------
 // What a plan optimizes for. Every candidate gets one score (lower is
 // better), a weighted sum of these terms, all in euros or euro-equivalents:
@@ -412,7 +443,8 @@ if (HAS_NUTRITION) {
 // nutrients fill toward 100%, limit nutrients (salt, saturated fat, sugar)
 // turn red past 100%. With `neutral` (a single serving against a whole
 // day's needs, where 30% is fine) bars don't use warning colours.
-const nutrientLabel = (key) => (key === "salt" ? "Salt" : NUTRIENTS.find(n => n.key === key).label.replace(/^of which /, ""));
+const NUTRIENT_SHORT_LABELS = { salt: "Salt", satfat: "Saturated fat", sugar: "Sugars" };
+const nutrientLabel = (key) => NUTRIENT_SHORT_LABELS[key] || NUTRIENTS.find(n => n.key === key).label;
 const nutrientUnit = (key) => (key === "salt" ? "g" : NUTRIENTS.find(n => n.key === key).unit);
 const formatNutrient = (v, unit) => (unit === "kcal" ? Math.round(v) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
 
@@ -457,6 +489,8 @@ const mealsOf = (recipe) => recipe.meals || ["dinner"];
 //                 REPEAT_PENALTY instead of the full variety penalty, so a
 //                 repeat wins when it saves money (a big pack finished
 //                 over several breakfasts), not by default.
+//   seasons:      lean toward produce in season in the month of each
+//                 request's `date` (today without one); default on, see Seasons
 //   weights:      plan-goal weights (see PLAN_GOALS)
 //   locked:       [{ slot, recipe }] already placed (locked dinners, fixed
 //                 meals); their packs count as bought and the rest is
@@ -471,7 +505,7 @@ const REPEAT_PENALTY = 0.75; // euros per earlier time in the plan
 const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
 
 function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = {}) {
-  const { strictGroups = false, repeats = false, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
+  const { strictGroups = false, repeats = false, seasons = true, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
   const picks = [...locked];
   const recipesSoFar = () => picks.map(p => p.recipe);
   const sameSlot = (slot) => picks.filter(p => p.slot === slot).map(p => p.recipe);
@@ -530,7 +564,8 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
           : elsewhere.has(c.r) ? VARIETY_PENALTY.group : 0;
         return {
           ...c,
-          score: scoreCandidate(c.r, c.trial, current, others, weights) + nutritionScore(c.r) + weights.variety * repeatPenalty,
+          score: scoreCandidate(c.r, c.trial, current, others, weights) + nutritionScore(c.r) + weights.variety * repeatPenalty +
+            (seasons ? seasonScore(c.r, monthOf(request.date)) : 0),
         };
       });
   };

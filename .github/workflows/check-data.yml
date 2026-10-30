@@ -23,5 +23,7 @@ jobs:
         run: node tools/check-data.js
       - name: Near-duplicate recipes and variety fields
         run: node tools/similarity.js
+      - name: Icon buttons have hover text
+        run: node tools/check-buttons.js
       - name: Prices due for a re-check
         run: node tools/price-age.js --warn

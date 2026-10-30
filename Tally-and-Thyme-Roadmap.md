@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** Phases 1–7 done (October 2026)
+**Status:** Phases 1–7 done (October 2026); Phase 8 in progress
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -301,6 +301,55 @@ Build order: automatic checks first, so new content is checked as it's added.
 3. **Household size.** Choose how many servings to cook (1–8; recipes are written for 3). Amounts, shopping and packs scale; nutrition stays per serving; the export carries the chosen servings and scaled amounts.
 4. **Personal nutrition targets.** A profile in Settings (sex, age group, activity, optional weight) sets daily energy and nutrient targets from the Dutch Health Council's reference values (2018, based on EFSA's), with energy from the Henry BMR equations × activity level. "Average adult" (the EU label values) stays the default, and a daily calorie target overrides the estimated energy.
 5. **More breakfast, lunch and snack content.** Added 13 breakfasts, 10 lunches and 15 snacks (38 entries; Spanish tortilla and the potato & egg skillet also became breakfasts), with 10 new AH-priced ingredients (muesli, oranges, pears, kiwis, mandarins, grapes, crispbread, dark chocolate, popcorn kernels, split peas for snert), all mapped to NEVO. New groups: muesli, breakfast wraps, pancakes, chicken wraps, sweet dairy and nuts.
+
+---
+
+## 6d. Phase 8 — Clear buttons, backups, seasons, nutrition hints, recipes from every country
+
+**Status:** in progress (started 30 October 2026). Chosen from the options after Phase 7. Done: 6d.1–6d.4. Next: 6d.5, one region per session.
+
+Build order: the small, self-contained pieces first; seasonal data before the big content push, so new recipes get season data as they're written.
+
+### 6d.1 Every icon button explains itself
+
+Every button that shows only an icon (×, ☆, lock, swap, "not for a month", remove, the pantry and fixed-meal controls, close buttons) gets a `title` (the hover text) and an `aria-label` (for screen readers) saying what it does, e.g. "Lock this meal: Generate keeps it". A browser check lists every visible button without text and fails if one has no `title`. Rule for later: no icon-only button without both.
+
+### 6d.2 Backup and move between devices
+
+One file format for everything: the ItGetsBetter meal-plan file (`format: "itgetsbetter-meal-plan"`, version 1). ItGetsBetter's importer (`src/lib/mealPlanImport.ts`) only reads the fields it knows, so extra data doesn't break it.
+
+- **Export for ItGetsBetter** stays as it is: the plan and its recipes.
+- **Back up everything** (new, Settings tab, under "Your data") writes the same file plus a `tally_and_thyme` section: `{ version: 1, plan` (the week state: entries with locks, range, meals per day, per-day exceptions, fixed meals, budget, calorie target)`, settings, pantry, favorites, saved_menus, eaten }`. ItGetsBetter can still import it as a plan.
+- **Import…** reads either kind of file. It shows what's in it ("28 meals, 12 pantry items, 4 saved menus, 9 favorites") with a checkbox per part and replaces the checked parts. A plain ItGetsBetter file only offers the plan. Recipes the app doesn't know (ids not in `data.js`) are skipped and counted in the summary.
+- **Saved menus use the same format.** Each saved menu is stored as the plan part of an ItGetsBetter file (`range`, `plan` rows with date, slot, portions, recipe_id) plus its name, budget and when it was saved; loading one shifts the dates to the chosen start date. Old saved menus (a list of dinner recipe ids) are converted on first load: dinners on consecutive days. Each saved menu gets its own "Export" too.
+
+### 6d.3 Seasonal produce
+
+- **Data:** `SEASON` in `data.js` maps fresh vegetables, fruit and herbs to the months they're in season in the Netherlands (grown outdoors or in unheated greenhouses, plus stored produce like apples, carrots, onions and potatoes in winter), based on the Milieu Centraal groente- en fruitkalender. Imported produce with no Dutch season (bananas, avocados, limes) isn't listed and counts as neutral. `tools/check-data.js` checks keys and months.
+- **Planning:** always on, a gentle lean. A recipe gets a small bonus for the share of its fresh produce (by cost) that's in season in the month of the meal's date. Out-of-season produce is never blocked. The bonus is tuned by simulation so it shifts a choice between similar recipes, not cost or variety.
+- **UI:** "In season" mark on a recipe in the popup (and which ingredients are in season this month); the week shows how many meals are mostly seasonal.
+
+### 6d.4 Nutrition hints
+
+Below the plan's nutrition bars, up to three hints for what the plan is short on:
+
+- Nutrients under about 70% of target for the plan's meals, worst first. Vitamin D is left out of the hints when only food can't reach it, and mentioned once in a note ("hard to get from food; the Health Council advises a supplement for some groups").
+- For each hint, the single best swap: try every unlocked meal against the other recipes for that meal (same rules as Swap: never twice on one day, groups, filters, repeats setting, budget) and pick the one that closes the most of the gap for the least extra money. "Low on iron (62%). Swapping Thursday's dinner for Lentil Dal brings it to 81% for +€1.10." with an **Apply** button.
+- Hints follow the active targets (average adult or your own profile). Nothing is shown when every nutrient is above the threshold.
+
+### 6d.5 Recipes from every country, for every meal
+
+Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (30 / 46 / 25) are mostly Dutch or generic.
+
+- **Goal:** for every country, a real local breakfast and a lunch or snack, where such a tradition exists; two where they're clearly different dishes. Countries that share a dish (a Levantine breakfast, a Nordic open sandwich) share one recipe tagged with each cuisine instead of near-copies. About 300+ new recipes in total.
+- **Batches by region**, one per session, about 30–40 recipes each, in this order: Benelux and Western Europe; Northern Europe; Southern Europe; Central and Eastern Europe; Middle East and North Africa; West Africa; Central, East and Southern Africa; South Asia; East Asia; Southeast Asia; Central Asia and the Caucasus; Caribbean (with Suriname); Latin America; North America and the Pacific.
+- **Same standard as before:** authentic dish, cooked from ingredients sold at AH or a toko (new ingredients priced and marked when estimated), 3 servings, NEVO mapping for every new ingredient, `meals`, `format`/`protein`/`carb`, groups for variations, season data for new produce. Each batch passes `tools/check-data.js` and `tools/similarity.js` and is tried in a full-day plan in the browser before the next one.
+
+### 6d.6 Decisions (30 October 2026)
+
+- Recipes: every country, in regional batches (rather than a deeper top-40 or Europe only).
+- Export: one file format; "Export for ItGetsBetter" and "Back up everything" stay separate buttons.
+- Seasons: a gentle lean that's always on (not a plan goal or a setting).
 
 ---
 

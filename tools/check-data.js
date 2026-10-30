@@ -13,9 +13,9 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const browserStubs = "const localStorage = { getItem: () => null, setItem() {} };\n";
-const { ING, RECIPES, LONG_KEEPING, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = new Function(
+const { ING, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = new Function(
   read("data.js") + "\n" + read("nutrition.js") + "\n" + browserStubs + read("planning.js") +
-  "\nreturn { ING, RECIPES, LONG_KEEPING, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
+  "\nreturn { ING, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
 )();
 
 const inCI = Boolean(process.env.GITHUB_ACTIONS);
@@ -39,6 +39,12 @@ for (const [key, ing] of Object.entries(ING)) {
 for (const key of Object.keys(ING_NUTRITION)) if (!ING[key]) error(`ING_NUTRITION.${key}: no such ingredient`);
 for (const key of Object.keys(NUTRITION)) if (!ING[key] || ING_NUTRITION[key]?.[0] === null) error(`nutrition.js has ${key}, which has no NEVO mapping; rebuild nutrition.js`);
 for (const key of LONG_KEEPING) if (!ING[key]) error(`LONG_KEEPING: no such ingredient "${key}"`);
+for (const [key, months] of Object.entries(SEASON)) {
+  if (!ING[key]) error(`SEASON: no such ingredient "${key}"`);
+  if (!Array.isArray(months) || !months.length || months.some(m => !Number.isInteger(m) || m < 1 || m > 12) || new Set(months).size !== months.length)
+    error(`SEASON ${key}: months must be distinct numbers 1-12`);
+  else if (months.length === 12) warn(`SEASON ${key}: in season all year, so it changes nothing; leave it out`);
+}
 
 // ---------- Recipes ----------
 const EFFORTS = ["quick", "moderate", "involved"];

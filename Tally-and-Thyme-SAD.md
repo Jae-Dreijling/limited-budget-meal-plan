@@ -32,11 +32,13 @@ Right now it's a personal tool, using Dutch supermarket pricing. Recipes are wri
 - Shows **nutrition**: per serving in the recipe popup (energy, protein, carbs, sugars, fat, saturated fat, fibre, salt as % of the daily reference intake, plus vitamins and minerals), and per plan as coverage bars per person. A **Balanced nutrition** goal builds plans that cover more vitamins and minerals. Values come from the Dutch food composition database NEVO (RIVM); the app shows the required "Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven" wherever they're used.
 - Cooks for **1–8 servings** per meal (Settings): shopping amounts, packs, costs, the popup's ingredient list and the export all scale; nutrition stays per serving.
 - Compares nutrition with the **average adult** (EU food-label values) by default, or with **your own targets** from a short profile (sex, age group, activity, optional weight) using the Dutch Health Council's reference values.
+- Gives **nutrition hints**: what the plan is short on, with the one swap that fixes most of it and an Apply button.
 - Lets you mark a recipe "eaten" / "not for a month" to keep it out of plans for 30 days.
 - Shows the plan per date as compact rows (meal, recipe, kcal, portions) with **Lock**, **Swap**, **Not for a month** and **Remove** on every meal, "+ Add meal" per day, fixed meals ("oatmeal every weekday"), a daily calorie target, and an optional **Export for ItGetsBetter**.
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
 - Generates a plan of dinners drawn from that (possibly filtered) recipe pool, favoring combinations that share ingredients to avoid waste and stretch the budget, while prioritizing hitting the exact number of dinners requested.
 - Can **repeat meals** to save money (Settings): the same breakfast, lunch, dinner or snack up to 5 times a week when that is cheaper, like finishing a big tub of yogurt; off by default.
+- Leans toward **produce in season** in the Netherlands in the month of each meal (Voedingscentrum season calendar): the recipe popup says what is and isn't in season, and the plan counts its seasonal meals. Nothing is ever blocked.
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
 - Lets you pick what a plan aims for: **Use up packs** (default), **Cheapest**, **Variety** or **Quick**, or a custom mix via sliders. Shows "Left in packs": roughly how much of what you bought would be left over in opened packs that won't keep.
 - Lets you **lock** meals you like and reroll the rest around them, swap a single meal, or pick another recipe for it by hand from its popup.
@@ -49,6 +51,7 @@ Right now it's a personal tool, using Dutch supermarket pricing. Recipes are wri
 - Lets you **favorite** a recipe from that popup (heart/star toggle, stored locally). Favorited recipes can then be isolated via the ★ Favorites filter.
 - Lets you **report an issue** with a recipe from the popup. This opens a small message form that hands off to your own email client via a `mailto:` link (see §2.6.3 for why, given this is a backend-less static site).
 - Lets you save a generated plan under a name you choose, purely on your own device (`localStorage`), no account, no server round-trip. Saved menus are listed below the generator, and each can be reloaded (restoring the budget/meal-count sliders and recalculating the ledger against current prices) or deleted.
+- **Backs up** everything (plan, pantry, favorites, saved menus, settings) to one file and imports it on another device; the file is also a valid ItGetsBetter meal plan, and each saved menu can be exported on its own.
 - Works offline and can be installed on a phone home screen like a native app.
 
 ## 1.4 What It Currently Does Not Do
@@ -151,6 +154,7 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── tools/similarity.js         Manual check: variety fields present, near-duplicate recipes (§2.4.3)
 ├── tools/build-nutrition.js    Regenerates nutrition.js from the NEVO CSV in sources/ (§2.4.5)
 ├── tools/check-data.js         Data checks, run in CI (§2.4.3)
+├── tools/check-buttons.js      Icon-only buttons have a title and aria-label, run in CI (§2.9)
 ├── tools/price-age.js          Lists prices not changed in N months, from git history (§2.4.4)
 ├── .github/workflows/check-data.yml   GitHub Action: check-data, similarity, price-age on push / PR
 ├── sources/                    Raw source datasets (NEVO), local only, gitignored
@@ -443,29 +447,38 @@ A generated plan can be named and saved locally, independent of the recipe/ingre
 
 ### 2.7.1 Storage shape
 
-One `localStorage` key, `tallyAndThymeSavedMenus`, holding a JSON array:
+One `localStorage` key, `tallyAndThymeSavedMenus`, holding a JSON array. Each menu keeps its meals the way an ItGetsBetter file does (§2.13), so a menu can be exported as one directly:
 
 ```js
 {
-  id: string,          // `${Date.now()}-${random}`, not a UUID, but collision-safe enough here
-  name: string,         // user-supplied, or a default "Menu – <date>" if left blank
-  recipeIds: string[],  // NOT full recipe objects; resolved against RECIPES at load/render time
+  id: string,          // `${Date.now()}-${random}`
+  name: string,        // user-supplied, or "Menu – <date>" if left blank
+  range: { from, to }, // the dates it was saved for
+  plan: [{ date, slot, time: null, portions, recipe_id }], // recipe ids, NOT recipe snapshots
+  slots: string[],     // meals per day when saved
   budget: number,
-  mealCount: number,
-  spent: number,        // snapshot of cost at save time
-  savedAt: number,       // Date.now()
+  spent: number,       // snapshot of cost at save time
+  savedAt: number,     // Date.now()
 }
 ```
 
-Storing `recipeIds` rather than full recipe snapshots is deliberate: a saved menu always reflects the current `data.js` content when reloaded. If a recipe's price changes (or the recipe is renamed), the saved menu picks that up automatically. The trade-off: if a recipe is ever deleted from `RECIPES` entirely, that ID silently drops out of the reloaded plan (`.filter(Boolean)` after the `RECIPES.find()` lookup) rather than erroring.
+Menus saved before October 2026 stored day numbers (`picks`) or only dinner `recipeIds`; `loadSavedMenus()` converts them on first read, dating them from the day they were saved, and writes them back.
 
-### 2.7.2 Save / Load / Delete
+Storing recipe ids rather than recipe snapshots is deliberate: a saved menu always reflects the current `data.js` content (prices, names). A recipe that no longer exists is skipped when the menu is shown or loaded.
 
-- **Save**: appends to the array (`unshift`, so newest-first) and writes the whole array back with `JSON.stringify`.
-- **Load**: resolves `recipeIds` back to recipe objects, restores the `budget`/`mealCount` module state (and the corresponding slider UI), and calls `buildPlanResult()` to recompute the ledger against current prices. It does not replay the generator, so a reloaded menu is always the exact same recipes, just re-priced.
-- **Delete**: filters the array by ID and rewrites it.
+### 2.7.2 Save / Load / Export / Delete
 
-All three localStorage reads/writes are wrapped in `try`/`catch` and fail silently (returning `[]` on read failure), since private-browsing modes and storage-disabled contexts can throw on access.
+- **Save**: the meals in the current date range, newest menu first.
+- **Load**: day 1 of the menu lands on the current start date; the range takes the menu's length, those days' meals are replaced, and meals per day and budget are restored. It doesn't rerun the generator, so a loaded menu is the exact same recipes, re-priced.
+- **Export**: downloads the menu as an ItGetsBetter meal-plan file, on the dates it was saved for.
+- **Delete**: removes it.
+
+All reads and writes are wrapped in `try`/`catch` and fail quietly, since private browsing and storage-disabled contexts can throw on access.
+
+### 2.7.3 Back up and import (Settings → Your data)
+
+- **Back up everything** downloads the ItGetsBetter meal-plan file for the current range plus a `tally_and_thyme` section: `{ version: 1, plan` (the whole week state), `settings, pantry, favorites, saved_menus, eaten }`. ItGetsBetter's importer only reads the fields it knows, so it imports a backup as a plan (checked against its `parseMealPlanFile`).
+- **Import…** reads a backup or a plain ItGetsBetter file (`format: "itgetsbetter-meal-plan"`, version 1) and lists what it holds, with a checkbox per part. Checked parts are written to their `localStorage` keys and the page reloads, so the normal load functions check what came in; unknown recipes and ingredients are dropped and counted. A plain ItGetsBetter file only offers the plan: its meals replace the meals on its dates.
 
 ## 2.8 UI Rendering
 
@@ -497,6 +510,8 @@ Shared components: tabs (`.pl-tab`, mustard underline on the selected one), goal
 
 Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are rectangular with a caret and, when they have active children, a small circular mustard count badge. Child chips (`.pl-tag`, rendered inside the `.pl-tag-children` drawer) are the original pill shape with a small dimmed count. The ★ Favorites toggle is styled as a parent chip but behaves as a direct on/off switch with no drawer. Saved-menu cards, the recipe modal, and the effort badges all reuse the same panel/rule/mustard/sage/rust tokens rather than introducing new colors.
 
+Every button that shows only an icon (lock, swap ⇄, not for a month, remove ×, favorite ☆, close ×) has a `title` saying what it does, shown on hover, and the same text as `aria-label` for screen readers. `tools/check-buttons.js` enforces this in CI.
+
 ## 2.10 Known Technical Limitations
 
 - **Data is validated in CI, not at runtime.** `tools/check-data.js` catches broken references and suspicious amounts on every push, but the app itself still fails silently (`NaN` or a wrong cost) on bad data that reaches it.
@@ -508,7 +523,7 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - **Calories are unsourced estimates** across the board. See §2.4.4. This also means the auto-derived Calories facet category (§2.5.3) inherits that same uncertainty, even though the bucketing arithmetic itself is exact.
 - **No verified allergen or vegan data.** Deliberately not offered as a filter. Main Protein's "Plant-Based" bucket only guarantees the absence of the specific meat/fish ingredient keys listed in `PROTEIN_INGREDIENT_MAP` (§2.5.3). It is not a vetted vegetarian or vegan claim and must not be read as one; see the Future Ideas doc for what a real allergen pass would require before shipping.
 - **Facet child counts are static, not live-faceted.** See §2.5.5. A count shown while a drawer is open doesn't shrink to reflect filters already active in other categories.
-- **Saved menus and favorites are single-device, single-browser.** No export/import, no sync, no cross-device access; clearing browser storage deletes them permanently with no recovery path.
+- **Saved data is single-device.** Plan, pantry, favorites and saved menus live in one browser's `localStorage`. There is no sync; "Back up everything" and "Import…" (§2.7.3) move them by hand, and clearing browser storage without a backup deletes them.
 - **Report form cannot submit silently.** See §2.6.3; it hands off to the visitor's email client via `mailto:` rather than transmitting anything itself, which is a hard constraint of having no backend, not a bug.
 - **Service worker is network-first.** When online, every same-origin request goes to the server (revalidating the HTTP cache) and the fresh response is stored for offline use; the cache is only read when the network fails. The install step precaches `ASSETS` with `cache: "reload"` so the offline copy is never an older HTTP-cached file. This replaced a cache-first worker (October 2026) that could serve a mismatched mix of old and new files after an update (a new `index.html` loading `planning.js` next to an old `app.js` that redeclared the same constants), which stopped `app.js` entirely: empty filters, dead sliders. New files still need adding to `ASSETS` to be available offline before first use, and bumping `CACHE_NAME` on release still clears old offline copies, but a forgotten bump no longer leaves users on a stale or broken version.
 - **Only dinners, only one "round".** No concept of courses or of assigning meals to specific days. See the Future Ideas doc.
@@ -532,6 +547,10 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - Saved-menu names and the report message are rendered via a small local `escapeHtml()` helper before being injected into `innerHTML`, since both are free-text user input reflected back into the page.
 - A static `privacy-policy.html` page documents all of the above for end users and Play Store review, and is linked from the app's footer.
 
+### 2.5.10 Seasons
+
+`SEASON` in `data.js` lists the months fresh produce is in season in the Netherlands (outdoors, unheated greenhouse or storage), from the Voedingscentrum groente- en fruitkalender (based on Velt, with Bionext). Only produce with a real season is listed; all-year local produce (leek, onions, carrots, beetroot, mushrooms), imported fruit and frozen or canned produce count as neutral. In `generateSlots`, each candidate's score gets `seasonScore(recipe, month)`: −€1.50 per in-season ingredient and +€0.80 per out-of-season one, at most 3 of each, for the month of the request's date (option `seasons`, on by default). Simulated full weeks (4 meals a day, €130): in-season produce +35–45% in July and October, out-of-season produce −25% in January, cost within ±€3. `isSeasonal()` (some in-season produce and no more out-of-season than in) drives the popup's "In season" badge and the plan's "In season" count. `tools/check-data.js` checks keys and months.
+
 ### 2.5.9 Nutrition in planning
 
 `recipeNutrition(recipe)` (in `planning.js`) sums each ingredient's grams × per-100 g values and divides by the 3 servings, giving per-serving values (plus salt = sodium × 2.5) and `coverage`, the share of the recipe's weight that has NEVO data. Targets are the **EU reference intakes for an average adult** (Regulation (EU) 1169/2011, Annex XIII, the "% RI" on food labels: e.g. vitamin C 80 mg, iron 14 mg, vitamin D 5 µg), with fibre at EFSA's 25 g.
@@ -541,6 +560,7 @@ With a **profile** set, `personalReference(profile, kcal)` replaces these with t
 - **Coverage nutrients** (protein, fibre, 7 minerals, 11 vitamins) should be reached; **limit nutrients** (salt, saturated fat, sugars) should not be exceeded. `nutritionGap(total, target)` adds up each coverage nutrient's missing share (0–1) and how far each limit is exceeded.
 - A plan's target is the reference intake scaled by the **slot shares** of everything in it (breakfast 25%, lunch 30%, dinner 35%, snack 10% of a day), one serving per meal per person, so a dinners-only plan aims for dinner-sized amounts.
 - The **Balanced nutrition** goal adds `nutrition × €1 × change in gap` to each candidate's score (weight 15). Simulated over full weeks (7 breakfasts, lunches and dinners, €130): average coverage of the 20 coverage nutrients rose from 76% (default goal) to 85%, nutrients fully covered from ~5 to ~8 of 20, for about €8 more per week. Vitamin D stays low under every setting, as expected from food alone.
+- **Nutrition hints** (`nutritionHints` in `app.js`): in the plan's Nutrition drawer, up to 3 coverage nutrients under 70% of target, worst first, each with the single swap that helps most. Every unlocked meal is tried against the other recipes for its meal type under Swap's rules (filters, never twice on a day, repeats, strict groups); a swap must not raise the plan's overall `nutritionGap`, must fit the budget, and scores the share of target it adds minus 5 points per euro extra (it must come out above zero). **Apply** makes the swap. Vitamin D is left out of the hints and gets one note instead (food alone rarely covers it; the Health Council advises a supplement for some groups). Results are cached per plan, so ordinary clicks don't recompute them.
 - Plans show an "average coverage" figure: the mean of each coverage nutrient's % of target, capped at 100%.
 
 ## 2.13 The week (`index.html` / `app.js`)
@@ -600,5 +620,5 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 - Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
 - Serving size: recipes written for 3, scalable to 1–8 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v16` (network-first, see §2.10)
+- Service worker cache version: `tally-and-thyme-v17` (network-first, see §2.10)
 - Nutrition: NEVO online 2025/9.0, 258 of 271 ingredients mapped, 26 nutrients

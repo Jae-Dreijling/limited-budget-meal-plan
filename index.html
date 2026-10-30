@@ -161,6 +161,18 @@
             <button type="button" data-repeats="on">Allowed</button>
           </div>
         </div>
+        <div class="pl-setting pl-setting-data">
+          <div class="pl-setting-text">
+            <span class="pl-setting-label">Your data</span>
+            <span class="pl-setting-help">Save your plan, pantry, favorites, saved menus and settings to one file, and load it on another phone or computer. ItGetsBetter can import the same file as a meal plan.</span>
+          </div>
+          <div class="pl-setting-options">
+            <button type="button" class="pl-save-btn" id="backupBtn" title="Download one file with everything this app has saved on this device">Back up everything</button>
+            <button type="button" class="pl-save-btn pl-secondary-btn" id="importBtn" title="Load a backup or an ItGetsBetter meal plan file">Import…</button>
+            <input type="file" id="importFile" accept=".json,application/json" hidden />
+          </div>
+          <div class="pl-import-preview" id="importPreview" hidden></div>
+        </div>
       </div>
     </section>
 
@@ -188,7 +200,7 @@
 
   <div class="pl-modal-backdrop" id="recipeModalBackdrop">
     <div class="pl-modal" id="recipeModal" role="dialog" aria-modal="true">
-      <button type="button" class="pl-modal-close" id="recipeModalClose" aria-label="Close">&times;</button>
+      <button type="button" class="pl-modal-close" id="recipeModalClose" aria-label="Close" title="Close">&times;</button>
       <div id="recipeModalContent"></div>
     </div>
   </div>
