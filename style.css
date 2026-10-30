@@ -564,3 +564,14 @@ body {
 .pl-hint { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; border:1px solid var(--rule); border-radius:10px; background: rgba(0,0,0,0.15); font-size:13px; }
 .pl-hint p { margin:0; flex:1 1 260px; }
 .pl-hint .pl-save-btn { padding:7px 14px; }
+
+/* Clear plan, next to Generate */
+.pl-gen-actions { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.pl-gen-actions .pl-gen-btn { margin-left:0; }
+.pl-clear-btn {
+  background:none; color: var(--chalk-dim); border:1px solid var(--rule); border-radius:8px;
+  font-family:'Inter', sans-serif; font-weight:500; font-size:14px; padding:11px 16px; cursor:pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.pl-clear-btn:hover { color: var(--rust); border-color: var(--rust); }
+.pl-clear-btn[hidden] { display:none; }

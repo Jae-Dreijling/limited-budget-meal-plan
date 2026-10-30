@@ -714,6 +714,18 @@ function generateRange() {
 }
 generateBtn.addEventListener("click", generateRange);
 
+// Clear plan: removes every meal on the dates shown, locked ones included,
+// so the next Generate starts from nothing. Other dates are kept.
+const clearPlanBtn = document.getElementById("clearPlanBtn");
+clearPlanBtn.addEventListener("click", () => {
+  const count = entriesInRange().length;
+  if (!count || !confirm(`Remove all ${count} meal${count === 1 ? "" : "s"} from ${dayLabel(state.range.from)} to ${dayLabel(state.range.to)}?`)) return;
+  state.entries = state.entries.filter(e => e.date < state.range.from || e.date > state.range.to);
+  statusMessage = `Cleared ${count} meal${count === 1 ? "" : "s"}.`;
+  persistState();
+  render();
+});
+
 // Another recipe for one meal, chosen the way Generate would (cost, goal,
 // variety, never twice on a day) but with plenty of randomness, so
 // repeated swaps don't keep landing on the same few. Null if nothing fits.
@@ -1284,6 +1296,7 @@ function render() {
   const dates = rangeDates();
   const entries = entriesInRange();
   generateBtn.textContent = entries.some(e => e.locked) ? "Reroll unlocked" : "Generate plan";
+  clearPlanBtn.hidden = !entries.length;
   planStatusEl.textContent = statusMessage;
   planStatusEl.hidden = !statusMessage;
   const weekHTML = dates.map(d => dayHTML(d, entries.filter(e => e.date === d))).join("");

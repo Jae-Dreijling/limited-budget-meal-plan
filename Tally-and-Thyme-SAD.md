@@ -584,6 +584,7 @@ Until October 2026 there were two pages that both generated plans: the main page
 There are **no meal times**; a `time` left on old planner entries is dropped on load. Without a saved pattern, the main page's old `settings.mealSlots` is used, otherwise dinner only.
 
 - **Controls:** date range (From / To, "This week", "Next week"; moving the start keeps the range's length), "Meals each day" chips, budget slider (up to €300), Generate. The options card has five tabs: Goal, Filters, Pantry, **Fixed** (fixed meals), Settings (daily calorie target, similar recipes).
+- **Clear plan** (next to Generate, shown when the dates have meals) removes every meal on the dates shown, locked ones included, after a confirmation; meals on other dates stay.
 - **Generate** (`generateRange`) fills every enabled meal of every day through one `generateSlots` call, dinners first so other meals can finish their packs. Locked meals and fixed meals go in as locked picks; every other meal in the range is replaced. Filters apply to every meal, and a meal type they empty falls back to all its recipes, with a note in the status line. When a meal type runs out of unique options, a second pass relabels earlier picks so repeats are allowed but still costed. Recipes on the "eaten" cooldown are left out. With any locked meal the button reads "Reroll unlocked".
 - **The week:** one card per date with kcal (against the target), average nutrient coverage, the day's meal chips, and a compact row per meal: meal type, recipe name (opens the popup), kcal, portions, and icon buttons **Lock**, **Swap**, **Not for a month** (marks the recipe eaten for 30 days and swaps it) and **Remove**. "+ Add meal" fills the day's first missing meal. Swap and Add use `pickReplacement`: a one-request `generateSlots` with every other meal locked and high randomness (`SWAP_RANDOMNESS`), so the pick respects cost, goal, variety and the same-day rule but varies between presses. On phones a row wraps: name on one line, kcal, portions and buttons below.
 - **Popup:** opened from a meal it knows that meal (`modalEntryId`): Variations' "Swap in" replaces just that meal, and "Pick a different …" is a searchable list of that meal type's recipes. Opened elsewhere, "Swap in" replaces every meal on screen with that recipe.
@@ -620,5 +621,5 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 - Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
 - Serving size: recipes written for 3, scalable to 1–8 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v18` (network-first, see §2.10)
+- Service worker cache version: `tally-and-thyme-v19` (network-first, see §2.10)
 - Nutrition: NEVO online 2025/9.0, 267 of 280 ingredients mapped, 26 nutrients
