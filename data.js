@@ -351,6 +351,81 @@ const LONG_KEEPING = new Set([
   "oats", "granola", "jam", "honey", "hagelslag", "frozenberries", "ricecakes", "ontbijtkoek",
 ]);
 
+
+// ---------- Nutrition mapping ----------
+// For every ingredient: [NEVO code, grams per unit]. The NEVO code picks the
+// food in the Dutch food composition database (RIVM, NEVO online 2025/9.0)
+// whose per-100 g values describe this ingredient; tools/build-nutrition.js
+// copies those values, unchanged, into nutrition.js. Grams per unit converts
+// the ingredient's own unit (clove, can, slice, tbsp...) to grams; it's
+// omitted for g and ml (ml counted as g). Cans are drained weight where the
+// liquid is normally poured off.
+// null = no suitable NEVO food (mostly spices in tiny amounts); those count
+// as zero and lower a recipe's nutrition coverage instead of being guessed.
+// "≈" marks the closest NEVO food standing in for one it doesn't list.
+const ING_NUTRITION = {
+  pasta: [4], rice: [5], garlic: [830, 5], butter: [879], spinach: [51], parmesan: [718],
+  chicken: [108], soy: [5470], broccoli: [921], tortillas: [2359, 40], blackbeans: [5176, 240],
+  cheese: [513], onion: [63, 150], lime: [691, 45], salsa: [2614], eggs: [83, 52], frozenveg: [1905],
+  potatoes: [1], oliveoil: [601, 13.5], tomatoes: [2293, 400], chickpeas: [3185, 240], coconutmilk: [2290, 400],
+  beef: [1405], bread: [236, 42], pepper: [2742, 160],
+  bamiveg: [5263], wokoil: [2472, 13.5], vegchicken: [5485], bamikruiden: [2671], woknoodles: [3206],
+  peanutsauce: [616], cassavecrackers: [269] /* ≈ prawn crackers */,
+  soepgroente: [75], tomatopuree: [141], chickenstock: [429, 10], passata: [2293] /* ≈ tinned tomatoes */,
+  beefmeatballs: [2337], vermicelli: [4], wholewheatflour: [222], almondflour: [5579], quark: [305],
+  leek: [562, 200], courgette: [922, 250], italianherbs: [1220, 0.6] /* ≈ dried basil */,
+  smokedpaprika: [1229, 1.6], goatcheese: [1650], cherrytomatoes: [2731],
+  sunfloweroil: [317], ginger: [832], shallot: [63, 30] /* ≈ onion */, lemongrass: [null, 20], allspice: [null],
+  celery: [557], mihoen: [5] /* ≈ white rice */, adjumapepper: [2524, 10], ketjapmanis: [1215], ketjapasin: [1213],
+  minifries: [1456], friedonions: [1484], freshturmeric: [832] /* ≈ ginger root */,
+  groundcoriander: [null, 6.7], groundcumin: [827, 6.7], groundcardamom: [null, 1.9], chiliflakes: [1221, 2],
+  eggnoodles: [4] /* ≈ dried pasta */, boksoy: [21, 250] /* ≈ Chinese cabbage */, freshcilantro: [5415],
+  fishsauce: [5470, 18] /* ≈ soy sauce */, sugar: [377, 15], edamame: [971] /* ≈ boiled soya beans */,
+  pointedcabbage: [53], ricenoodles: [5] /* ≈ white rice */, sesameoil: [3376, 13.5], tofu: [5519],
+  fivespice: [1223, 5] /* ≈ curry powder */, veganmince: [2047], pastaveg: [1905], freshbasil: [2177],
+  wholewheatmacaroni: [811], creamcheesespread: [719], mozzarella: [1955], parbakedbaguette: [2793, 250],
+  wheatflour: [220, 15], beefstockcube: [429, 10], cognac: [394, 15], freshthyme: [5415, 1],
+  gruyere: [722], frenchfries: [1456], shoarmastrips: [3027], goudacheese: [2758],
+  cucumber: [2739, 300], freshtomato: [2734, 100], iceberglettuce: [1399], garlicsauce: [2573], lemon: [158, 80],
+  tahini: [1461, 15], pistachiopaste: [5112, 11] /* ≈ pistachios */, puffpastry: [265, 75], pistachios: [5112],
+  balsamicglaze: [5253, 16] /* ≈ balsamic vinegar */, quinoa: [3153], hazelnuts: [200], salmon: [1587],
+  freshparsley: [128], rucola: [2736], wholewheatpenne: [811], greenbeans: [50], peas: [23], whitebeans: [3049, 240],
+  beeftartare: [1415], cottagecheese: [654], driedthyme: [1230] /* ≈ dried parsley */, penne: [4], pesto: [2178],
+  spaghetti: [4], mushroommix: [19], chestnutmushrooms: [19], plantcookingcream: [2262] /* ≈ soya cream */,
+  veganstockcube: [429, 10], nutritionalyeast: [null, 5], beefstockliquid: [1528], chickenstockliquid: [1528],
+  paneer: [1955] /* ≈ mozzarella */, garammasala: [1223, 1.75] /* ≈ curry powder */, currypowder: [1223, 5.4],
+  naan: [2790, 130] /* ≈ pita */, redlentils: [120] /* ≈ dried green/brown lentils */, plainyogurt: [1502],
+  cookingcream: [2275], cauliflower: [14], thairedcurrypaste: [1232, 16] /* ≈ hot pepper paste */,
+  thaigreencurrypaste: [1232, 16] /* ≈ hot pepper paste */, peanuts: [2048], tamarindpaste: [694, 15],
+  beansprouts: [58], staranise: [5156, 0.6], cinnamonstick: [826, 2], freshmint: [3450], ricepaper: [5, 9] /* ≈ white rice */,
+  pork: [1430], hoisinsauce: [428, 15] /* ≈ barbecue sauce */, oystersauce: [5153, 15], cornstarch: [215, 10],
+  cashews: [199], springonion: [2737, 15], dumplingwrappers: [1914, 10] /* ≈ unbaked dough */, misopaste: [871, 15],
+  mirin: [null, 15], ricevinegar: [2615, 15], panko: [1013], dashigranules: [842, 2], teriyakisauce: [5471, 15],
+  nori: [3227, 1.4], gochujang: [1232, 15] /* ≈ hot pepper paste */, gochugaru: [1221, 5], sesameseeds: [838, 7.7],
+  kimchi: [73] /* ≈ sauerkraut */, tempeh: [5573], sambaloelek: [1232, 5], tacoseasoning: [2613, 30],
+  enchiladasauce: [2614] /* ≈ tomato salsa */, jalapenos: [2524], sourcream: [812], avocado: [689, 140],
+  refriedbeans: [660, 450] /* ≈ canned brown beans */, bbqsauce: [428, 17], breadcrumbs: [1013], bacon: [1432],
+  burgerbuns: [230, 60], couscous: [1889], raselhanout: [1223, 1.5] /* ≈ curry powder */, driedapricots: [175],
+  harissa: [1232, 5] /* ≈ hot pepper paste */, bratwurst: [1417, 100], sauerkraut: [73], codfillet: [820],
+  lambmince: [1444], feta: [3362], olives: [3221], pita: [2790, 70], oregano: [1228, 1.6], chorizo: [2996],
+  saffron: [null, 0.025], mussels: [5326], prawns: [3320], redwine: [422], baconlardons: [1432], ham: [784], milk: [286],
+  corncob: [57, 150], driedramen: [5397], peanutoil: [308, 4.5], stewingbeef: [1408], darksoysauce: [5470, 18.75],
+  rockcandysugar: [377], carrot: [71], eggplant: [10, 300], sweetpotato: [671], mustard: [824, 15],
+  worcestershiresauce: [5470, 15] /* ≈ soy sauce */, capers: [2402], peanutbutter: [455, 15], kidneybeans: [3184, 220],
+  pumpkin: [682], cornmeal: [696], palmoil: [3451, 13.5], okra: [680], lambleg: [1443], attieke: [667] /* ≈ cassava */,
+  beefsteak: [1404, 137], veal: [3016], raisins: [33], walnuts: [206], pigeonpeas: [5167, 250] /* ≈ black-eyed beans */,
+  driedlime: [null, 6], baharat: [1223, 1.75] /* ≈ curry powder */, milletflour: [847], sweetcorn: [2900, 285],
+  vineleaves: [null], groundcinnamon: [826, 1.8], nigellaseeds: [null, 2.25], driedanchovies: [3199], turnip: [5522, 150],
+  chilipepper: [2524, 15], darkbeer: [3268], yeast: [1025, 3], favabeans: [62], freshdill: [5415], cloves: [828, 1.8],
+  plantain: [665, 200], tuna: [1590], chickpeaflour: [118] /* ≈ dried peas */, berbere: [1223, 1.75] /* ≈ curry powder */,
+  cassava: [667], pumpkinseeds: [2806], bulgur: [1015], pinenuts: [2176], barleyflour: [1890], desiccatedcoconut: [5497],
+  rabbit: [109], kale: [959], rookworst: [324, 350], egusiseeds: [null], sumac: [null, 1.8], nutmeg: [825, 1.8],
+  lingonberryjam: [445], beetroot: [12], fenugreek: [null, 1.75],
+  oats: [213], banana: [151, 120], apple: [147, 160], granola: [2675], jam: [445], honey: [443], hagelslag: [1963],
+  frozenberries: [157] /* ≈ blackberries */, cheeseslices: [2756, 19], hummus: [3207], mayonnaise: [451, 14],
+  ricecakes: [1481, 10], ontbijtkoek: [240, 30],
+};
+
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
 // calories on the first 17 recipes are estimates (no source page — same
 // basis as the calculations below, not measured), backfilled to match the
