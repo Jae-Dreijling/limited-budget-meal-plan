@@ -1,8 +1,8 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 4.0
+**Version:** 4.1
 **Status:** Reflects current implementation
-**Last updated:** 31 August 2026
+**Last updated:** 30 October 2026
 
 ---
 
@@ -31,6 +31,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 - Lets you set a weekly budget (€) and a number of dinners (3–7).
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
 - Generates a plan of dinners drawn from that (possibly filtered) recipe pool, favoring combinations that share ingredients to avoid waste and stretch the budget, while prioritizing hitting the exact number of dinners requested.
+- Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
 - Shows, per ingredient, exactly how much is needed, how many retail packs that requires, and the resulting cost, rounded up to whole packs since that's what you actually pay for in a shop.
 - Shows how many meals in the plan use each ingredient, via a tally-mark visual.
 - Shows each recipe's effort tier (`quick` / `moderate` / `involved`), prep time, and an estimated calorie count.
@@ -131,6 +132,9 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── README.md                   Setup, deployment, and customization instructions
 ├── Tally-and-Thyme-SAD.md       This document
 ├── Tally-and-Thyme-Future-Ideas.md   Backlog / ideas for future versions
+├── Tally-and-Thyme-Roadmap.md   Agreed, phased plan for the next round of work
+├── tools/similarity.js         Manual check: variety fields present, near-duplicate recipes (§2.4.3)
+├── sources/                    Raw source datasets (NEVO), local only, gitignored
 └── .gitignore
 ```
 
@@ -174,10 +178,21 @@ RECIPES = [
     tags: string[],                         // cuisine / health / price / diet / occasion tags, flat namespace
     mealPrep: boolean,                      // does it keep/reheat well for a few days?
     steps: string[],                        // numbered cooking instructions, shown in the recipe modal
-    use: [ [ingredientKey, amount], ... ]
+    use: [ [ingredientKey, amount], ... ],
+    group?: string,                         // variation group: recipes that are versions of one meal
+    format: string,                         // dish type: soup, curry, stew, wrap, rice-dish, bowl, pasta, porridge, ...
+    protein: string,                        // main protein: chicken, beef, pork, lamb, fish, beans, egg, cheese, none, ...
+    carb: string                            // main starch: rice, potato, bread, tortilla, noodles, maize, none, ...
   }
 ]
 ```
+
+The last four fields exist only to keep plans varied (§2.5.6). They are hand-assigned, not derived:
+
+- **`group`** marks recipes that are variations of the same meal, e.g. `filled-tortillas` covers Black Bean Tacos, Beef Tacos, both quesadillas, Beef Fajitas and Baleadas. 37 groups currently cover 108 recipes; the rest have no `group`. Groups were chosen by ingredient overlap *and* by how similar two dishes feel on a menu, since ingredient overlap alone misses "tacos vs quesadillas" (only ~60% overlap) while flagging genuinely different dishes that happen to share staples.
+- **`format` / `protein` / `carb`** are on every recipe and catch milder repetition (two curries, three rice dishes) between recipes in different groups. `protein` here is a single value per recipe and is separate from the multi-valued Main Protein filter facet (§2.5.3).
+
+Exact duplicates are not kept: when two recipes for different countries turned out to be the same dish, the second country's recipe was replaced with a different dish from that country (Estonia, Eritrea and Canada, October 2026).
 
 Currently: **264 recipes** defined, all with `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 30 recipes currently use the `involved` effort tier (see §2.5.5).
 
@@ -188,6 +203,7 @@ Most recipes were researched against real published recipes for their dish and c
 - Every `use` key in a recipe must exist in `ING`.
 - The `amount` in a recipe's `use` entry must be expressed in the *same unit* as that ingredient's `unit` field (e.g. garlic is always counted in cloves, never bulbs).
 - These constraints are **not validated at runtime**. A typo or unit mismatch will silently produce wrong costs rather than an error. This is a known gap (see §2.10). In practice, every batch of new content added so far has been validated ad hoc with a one-off Node script that checks for dangling ingredient references and duplicate recipe IDs before shipping; that script isn't checked into the repo.
+- Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap so new recipes can be grouped or reconsidered before shipping. It is run by hand, not in CI.
 
 ### 2.4.4 Price sourcing status
 
@@ -268,16 +284,29 @@ Only one category's child drawer is open at a time (`openCategory: string | null
 
 Each child chip shows a count (`tagCount(tag)`): how many recipes (respecting only the ★ Favorites toggle, not other active category selections) carry that tag. This is a static count, not a live faceted preview of what selecting it would do combined with current selections. That's a deliberate simplicity choice, keeping the number stable and easy to reason about while browsing rather than recalculating on every hover. A future pass could make it contextual; see the Future Ideas doc.
 
-### 2.5.6 Plan generation — `generatePlan(budgetAmount, mealCount, pool)`
+### 2.5.6 Plan generation — `generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, strictGroups)`
 
 A two-phase greedy, randomized selection algorithm. Reaching the requested number of dinners is treated as more important than any single pick being cost-optimal:
 
 **Phase 1.** Repeat until `mealCount` recipes are selected or no candidate remains:
 1. For every not-yet-selected recipe in the pool, compute the marginal cost of adding it: `planCost(selected + candidate) − planCost(selected)`. Because `planCost` is pack-aware, this is naturally near-zero when the candidate only uses ingredients already covered by unused capacity in packs already being bought.
 2. Reserve enough of the remaining budget to still afford every dinner slot still needed after this pick, costed at the cheapest still-available recipe's own standalone price (a worst case that ignores any pack-sharing discount). Discard any candidate whose marginal cost would eat into that reserve.
-3. Pick uniformly at random among what's left, so repeated generations produce varied plans rather than the same one every time.
+3. Score each remaining candidate as **marginal cost + variety penalty** (below), and pick by weighted random: weight `exp(−score / temperature)`. The temperature starts low and ramps up each time Generate is pressed again with unchanged settings (`regenerateAttempt`), so the first plan is close to the best-scoring one and repeated presses loosen toward variety.
 
-**Phase 2.** The reserve in phase 1 is conservative and can occasionally stop the plan short of the requested count, even when real (pack-sharing-aware) costs would still fit. If phase 1 didn't reach `mealCount`, keep filling remaining slots cheapest-first using actual marginal cost, to maximize the chance of still hitting the requested number.
+**Phase 2.** The reserve in phase 1 is conservative and can occasionally stop the plan short of the requested count, even when real (pack-sharing-aware) costs would still fit. If phase 1 didn't reach `mealCount`, keep filling remaining slots best-score-first, still only from candidates whose real marginal cost fits the budget, to maximize the chance of still hitting the requested number.
+
+**Variety penalty — `varietyPenalty(recipe, selected)`.** Scoring on marginal cost alone pulls plans toward clusters of near-identical dinners: once one tortilla recipe has bought the wraps and beans, every other tortilla-and-bean recipe is almost free to add. Measured over 400 generated plans (€45, 5 dinners), 61% contained two or more tortilla/bean meals and 76% contained two variations of the same meal. The penalty is charged in euros, so it combines directly with marginal cost, once per already-selected recipe the candidate repeats something with (`VARIETY_PENALTY`):
+
+| Repeat | Penalty per already-selected match |
+|---|---|
+| same `group` | €6 |
+| same `format` | €1.50 |
+| same `protein` (not `none`) | €0.60 |
+| same `carb` (not `none`) | €0.40 |
+
+With it, the same measurement drops to about 3.5% and 1.8%, at roughly €1–2.50 more per weekly plan. The penalty only affects *which* affordable recipe gets picked; budget checks always use real marginal cost.
+
+**Strict mode.** With the "Similar recipes: Strict" setting (§2.6.4), `strictGroups` is true and a candidate sharing a `group` with any selected recipe is excluded outright in both phases instead of penalized.
 
 This is a local greedy heuristic, not an optimal solver. It doesn't guarantee the cheapest possible combination of N recipes for a given budget, only a reasonable one found by making locally-good choices in a randomized order, with a safeguard against under-filling the requested count. At 264 recipes this remains fine in practice, since filtering typically narrows the live pool back down to a manageable size before the algorithm runs.
 
@@ -295,6 +324,8 @@ Factored out of `generatePlan` so it can be reused by the saved-menu Load path (
 
 Clicking a `.pl-card` in the results (event delegation on `#results`, reading `data-recipe-id`) looks the recipe up in `RECIPES` and calls `openRecipeModal(recipe)`, which populates `#recipeModalContent` and toggles the `.open` class on a fixed-position backdrop (`#recipeModalBackdrop`). The modal shows the recipe's name, effort/time badge, a meal-prep badge when `recipe.mealPrep` is true, all tags, the full ingredient list (reusing `formatAmount()`), the numbered `steps`, and a standalone price: `planCost([recipe]).total`, i.e. what buying every ingredient for just this one recipe would cost with no pack-sharing against other meals in a plan. That figure is deliberately labeled "if made on its own," since it runs somewhat against the app's core pack-sharing premise and could otherwise read as inconsistent with the plan-level ledger. The modal closes via its close button, clicking the backdrop, or Escape.
 
+For a recipe with a `group`, the modal also lists its **Variations**: the other recipes in that group. Clicking one opens its modal. When the open recipe is in the current plan, each variation not already in the plan gets a "Swap in" button that replaces the recipe in the plan with that variation, rebuilds the ledger via `buildPlanResult`, and updates the stored current plan.
+
 ### 2.6.2 Favorites (`localStorage`)
 
 A star button in the modal toggles the recipe's id in a `localStorage` array (key `tallyAndThymeFavorites`) via `toggleFavorite(id)`, using the same read/write/try-catch pattern as saved menus (§2.7). Favoriting a recipe doesn't move it anywhere on its own; it only becomes visible through the pinned ★ Favorites toggle in the filter row (§2.5.5), which narrows `matchingRecipes()` to just the favorited set before any category filters are applied.
@@ -302,6 +333,12 @@ A star button in the modal toggles the recipe's id in a `localStorage` array (ke
 ### 2.6.3 Report form — why it's a `mailto:` link, not a submission
 
 The modal's "Report an issue" button reveals a small panel with a textarea and a send button. Clicking send builds a `mailto:info@kaeljourney.com` URL (recipe name and id plus the typed message, URL-encoded) and sets `window.location.href` to it. This opens the visitor's own email client with the message pre-filled; nothing is transmitted by the app itself. This follows directly from §2.1: there is no backend, so a static site has no server endpoint to POST a report to. A third-party form service, or a real backend, would both add an external dependency and ongoing maintenance the rest of this architecture avoids. `mailto:` needs no new infrastructure and is honest about what's actually happening. The in-panel copy says this explicitly, so it doesn't read as a broken "Send" button when nothing appears to happen; the actual send has to complete in whatever mail client picks up the link.
+
+### 2.6.4 Settings (`localStorage`)
+
+A collapsible "Settings" panel below the filters holds per-device preferences, stored as one JSON object under the `localStorage` key `tallyAndThymeSettings` and merged over `DEFAULT_SETTINGS` on load, so new settings can be added without migrating old saved objects. The one setting so far:
+
+- **Similar recipes: Soft / Strict** (`strictGroups`, default `false` = Soft). Soft keeps the heavy variety penalty for a second recipe from the same variation group; Strict excludes it entirely (§2.5.6). Changing it also resets the regenerate ramp, since it's part of the Generate fingerprint.
 
 ## 2.7 Saved Menus (`localStorage`)
 
