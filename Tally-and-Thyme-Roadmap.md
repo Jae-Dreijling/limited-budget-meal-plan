@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** agreed plan; Phase 1 done, Phases 2–5 not yet built
+**Status:** agreed plan; Phases 1–2 done, Phases 3–5 not yet built
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -103,6 +103,8 @@ New optional fields per recipe:
 ---
 
 ## 3. Phase 2 — Plan goals
+
+**Status: done (30 October 2026).** Four presets (Use up packs, Cheapest, Variety, Quick) plus Advanced sliders, and lock & reroll. Added a fourth scoring term not in the original plan: **leftover**, the value left in opened packs that won't keep (shown as "Left in packs" under each plan), so "Use up packs" and "Cheapest" mean different things. Measured over 300 plans (€45, 5 dinners): the default spends €29.18 with €4.50 left in packs, vs €32.45 / €6.81 with Phase 1 scoring; Cheapest €27.01; Quick 21 vs 29 min per dinner; Variety max 1.05 dinners per dish type. Details in the SAD, §2.5.6, §2.6.4 and §2.6.5.
 
 **Goal:** the user picks what the plan should optimize for, instead of one hard-coded behavior.
 

@@ -72,6 +72,27 @@ body {
 .pl-badge.quick { background: rgba(143,174,139,0.18); color: var(--sage); }
 .pl-badge.moderate { background: rgba(216,169,59,0.18); color: var(--mustard); }
 .pl-badge.involved { background: rgba(193,91,65,0.18); color: var(--rust); }
+.pl-badges { align-items:center; }
+.pl-lock {
+  margin-left:auto; background:transparent; border:1px solid var(--rule); color: var(--chalk-dim); border-radius:20px;
+  font-family:'Inter', sans-serif; font-size:11px; padding:3px 10px; cursor:pointer;
+  transition: border-color 0.12s ease, color 0.12s ease, background 0.12s ease;
+}
+.pl-lock:hover { border-color: var(--mustard); color: var(--chalk); }
+.pl-lock.active { background: var(--mustard); border-color: var(--mustard); color:#20291f; font-weight:600; }
+.pl-card.locked { border-color: rgba(216,169,59,0.55); }
+
+.pl-goals { margin:-8px 0 22px; }
+.pl-goal-help { margin:8px 0 0; }
+.pl-goal-advanced { margin-top:10px; }
+.pl-goal-advanced summary { cursor:pointer; display:inline-block; }
+.pl-goal-sliders {
+  display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:10px 20px;
+  margin-top:10px; padding:12px; border-radius:10px; background: rgba(0,0,0,0.15); border:1px solid var(--rule);
+}
+.pl-goal-slider { display:grid; grid-template-columns: 1fr auto; gap:4px 10px; font-size:12px; color: var(--chalk-dim); }
+.pl-goal-slider input { grid-column: 1 / -1; grid-row: 2; accent-color: var(--mustard); width:100%; }
+.pl-goal-slider-value { font-family:'Space Mono', monospace; color: var(--chalk); }
 .pl-ing { font-size:13px; color: var(--chalk-dim); line-height:1.6; }
 .pl-ing b { color: var(--chalk); font-weight:500; }
 
