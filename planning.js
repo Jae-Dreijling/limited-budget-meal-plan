@@ -451,6 +451,12 @@ const mealsOf = (recipe) => recipe.meals || ["dinner"];
 //
 // options:
 //   strictGroups: never two recipes from the same variation group (per slot)
+//   repeats:      the same recipe may come back for the same meal on other
+//                 days (requests with a `date`), at most MAX_REPEATS times
+//                 in any REPEAT_WINDOW_DAYS days. Each earlier time costs
+//                 REPEAT_PENALTY instead of the full variety penalty, so a
+//                 repeat wins when it saves money (a big pack finished
+//                 over several breakfasts), not by default.
 //   weights:      plan-goal weights (see PLAN_GOALS)
 //   locked:       [{ slot, recipe }] already placed (locked dinners, fixed
 //                 meals); their packs count as bought and the rest is
@@ -459,8 +465,13 @@ const mealsOf = (recipe) => recipe.meals || ["dinner"];
 // Returns { picks: [{ slot, recipe, ...rest of the request }], unfilled:
 // [requests left over] }, picks in the order requests were filled, after
 // the locked ones.
+const MAX_REPEATS = 5;
+const REPEAT_WINDOW_DAYS = 7;
+const REPEAT_PENALTY = 0.75; // euros per earlier time in the plan
+const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
+
 function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = {}) {
-  const { strictGroups = false, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
+  const { strictGroups = false, repeats = false, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
   const picks = [...locked];
   const recipesSoFar = () => picks.map(p => p.recipe);
   const sameSlot = (slot) => picks.filter(p => p.slot === slot).map(p => p.recipe);
@@ -485,10 +496,18 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
   // recipe already planned that day, in any slot: no quesadillas for both
   // lunch and dinner. The same recipe in another slot on another day is
   // allowed but costs as much as a variation-group repeat.
+  // With `repeats`, every pick of the recipe within the window counts
+  // toward MAX_REPEATS (whatever its slot), the new one included.
+  const timesNear = (r, date) =>
+    picks.filter(p => p.recipe === r && p.date && daysApart(p.date, date) < REPEAT_WINDOW_DAYS).length;
+  const canRepeat = (request) => repeats && Boolean(request.date);
   const available = (r, request) => {
     const taken = sameSlot(request.slot);
-    if (taken.includes(r) || (strictGroups && sharesGroup(r, taken))) return false;
-    return !(request.date && picks.some(p => p.date === request.date && p.recipe === r));
+    if (request.date && picks.some(p => p.date === request.date && p.recipe === r)) return false;
+    if (canRepeat(request) && timesNear(r, request.date) >= MAX_REPEATS) return false;
+    // A repeat is the same recipe, not a variation, so strict groups don't apply.
+    if (taken.includes(r)) return canRepeat(request);
+    return !(strictGroups && sharesGroup(r, taken));
   };
   const candidatesFor = (request, budgetLeft) => {
     const taken = sameSlot(request.slot);
@@ -501,11 +520,19 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
       .filter(r => available(r, request))
       .map(r => ({ r, trial: planCost([...recipesSoFar(), r]) }))
       .filter(c => (c.trial.total - current.total) <= budgetLeft + 0.005)
-      .map(c => ({
-        ...c,
-        score: scoreCandidate(c.r, c.trial, current, taken, weights) + nutritionScore(c.r) +
-          (elsewhere.has(c.r) ? weights.variety * VARIETY_PENALTY.group : 0),
-      }));
+      .map(c => {
+        // A repeat is only compared with the other recipes for this meal,
+        // plus a smaller penalty per earlier time.
+        const repeat = taken.includes(c.r);
+        const others = repeat ? taken.filter(t => t !== c.r) : taken;
+        const repeatPenalty = repeat
+          ? REPEAT_PENALTY * picks.filter(p => p.recipe === c.r).length
+          : elsewhere.has(c.r) ? VARIETY_PENALTY.group : 0;
+        return {
+          ...c,
+          score: scoreCandidate(c.r, c.trial, current, others, weights) + nutritionScore(c.r) + weights.variety * repeatPenalty,
+        };
+      });
   };
   // A pick keeps everything its request carried (like the planner's `date`).
   const take = (request, c) => {
@@ -760,6 +787,8 @@ function downloadJSON(data, filename) {
 // strictGroups: never put two variations of the same meal (same recipe
 //               `group`) in one plan, instead of the default heavy penalty
 //               (see Variety).
+// repeats:      allow the same recipe for a meal up to MAX_REPEATS times
+//               in a week when that saves money (see Generator).
 // goal:         a PLAN_GOALS key, or "custom" when the Advanced sliders
 //               were moved; `weights` is only read for "custom", so preset
 //               weights tuned in code reach everyone on a preset.
@@ -772,7 +801,7 @@ const SETTINGS_KEY = "tallyAndThymeSettings";
 //               age: PROFILE_AGES, activity: ACTIVITY_PAL key, weight: kg
 //               or null } for personal targets (see Personal targets).
 const MAX_SERVINGS = 8;
-const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"], servings: RECIPE_SERVINGS, profile: null };
+const DEFAULT_SETTINGS = { strictGroups: false, repeats: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"], servings: RECIPE_SERVINGS, profile: null };
 
 function loadSettings() {
   try {
@@ -780,6 +809,7 @@ function loadSettings() {
     if (s.goal !== "custom" && !PLAN_GOALS[s.goal]) s.goal = DEFAULT_GOAL;
     s.mealSlots = Array.isArray(s.mealSlots) ? MEAL_SLOTS.filter(m => s.mealSlots.includes(m)) : ["dinner"];
     if (!s.mealSlots.length) s.mealSlots = ["dinner"];
+    s.repeats = s.repeats === true;
     s.servings = Number.isInteger(s.servings) && s.servings >= 1 && s.servings <= MAX_SERVINGS ? s.servings : RECIPE_SERVINGS;
     const p = s.profile;
     s.profile = p && ["female", "male"].includes(p.sex) && PROFILE_AGES.includes(p.age) && ACTIVITY_PAL[p.activity]

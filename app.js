@@ -651,11 +651,11 @@ function generateRange() {
   // fully sharing-optimized.
   const weights = goalWeights();
   const fingerprint = [state.range.from, state.range.to, state.budget, JSON.stringify(state.pattern), JSON.stringify(state.dayPatterns),
-    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, settings.servings, JSON.stringify(settings.profile), state.kcalTarget, JSON.stringify(pantryStock),
+    JSON.stringify(state.fixed), JSON.stringify(weights), settings.strictGroups, settings.repeats, settings.servings, JSON.stringify(settings.profile), state.kcalTarget, JSON.stringify(pantryStock),
     lockedEntries.map(e => e.id + e.recipeId).join(","), matching.map(r => r.id).sort().join(",")].join("|");
   regenerateAttempt = fingerprint === lastGenerateFingerprint ? regenerateAttempt + 1 : 0;
   lastGenerateFingerprint = fingerprint;
-  const options = { strictGroups: settings.strictGroups, weights };
+  const options = { strictGroups: settings.strictGroups, repeats: settings.repeats, weights };
 
   let { picks, unfilled } = generateSlots(state.budget, requests, regenerateAttempt, { ...options, locked });
   while (unfilled.length) {
@@ -695,7 +695,7 @@ function pickReplacement(entry) {
     .filter(e => e.id !== entry.id)
     .map(e => ({ slot: e.slot, date: e.date, recipe: recipeById(e.recipeId) }));
   const { picks } = generateSlots(Infinity, [{ slot: entry.slot, date: entry.date, pool: candidates }], SWAP_RANDOMNESS,
-    { strictGroups: settings.strictGroups, weights: goalWeights(), locked: others });
+    { strictGroups: settings.strictGroups, repeats: settings.repeats, weights: goalWeights(), locked: others });
   return picks.length > others.length ? picks[picks.length - 1].recipe : null;
 }
 
@@ -892,6 +892,7 @@ Object.values(profileEls).forEach(el => el.addEventListener("change", profileCha
 
 const groupModeToggle = document.getElementById("groupModeToggle");
 const groupModeHelp = document.getElementById("groupModeHelp");
+const repeatToggle = document.getElementById("repeatToggle");
 
 function renderSettings() {
   servingsInput.value = settings.servings;
@@ -904,7 +905,11 @@ function renderSettings() {
     settings.servings !== RECIPE_SERVINGS ? `${settings.servings} servings` : "",
     settings.profile ? "my targets" : "",
     settings.strictGroups ? "strict" : "",
+    settings.repeats ? "repeats" : "",
   ].filter(Boolean).join(" · ");
+  repeatToggle.querySelectorAll("button[data-repeats]").forEach(btn => {
+    btn.setAttribute("aria-pressed", String((btn.dataset.repeats === "on") === settings.repeats));
+  });
   groupModeHelp.textContent = settings.strictGroups
     ? "Never two variations of the same meal (like two kinds of tacos) in one plan."
     : "Variations of the same meal (like two kinds of tacos) rarely end up in one plan, but can if little else fits.";
@@ -913,6 +918,13 @@ groupModeToggle.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-mode]");
   if (!btn) return;
   settings = { ...settings, strictGroups: btn.dataset.mode === "strict" };
+  persistSettings(settings);
+  renderSettings();
+});
+repeatToggle.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-repeats]");
+  if (!btn) return;
+  settings = { ...settings, repeats: btn.dataset.repeats === "on" };
   persistSettings(settings);
   renderSettings();
 });
