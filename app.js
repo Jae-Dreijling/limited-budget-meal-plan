@@ -73,7 +73,36 @@ const SHARING_TEMPERATURE_FLOOR = 0.6; // euros; temperature even at attempt 0
 const SHARING_TEMPERATURE_CEILING = 4; // euros; temperature this ramp approaches at high attempt counts
 const SHARING_RAMP_DECAY = 0.9; // lower = ramps toward randomness faster; higher = stays sharing-optimized longer
 
-function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
+// ---------- Variety ----------
+// Pack sharing on its own pulls plans toward clusters of near-identical
+// dinners: once one taco recipe has bought the wraps and beans, every other
+// tortilla-and-bean recipe is almost free to add. So candidates are scored on
+// marginal cost *plus* a variety penalty, in euros, charged once for every
+// already-selected recipe they repeat something with. Each repeat costs more
+// than the last, since every earlier match counts again.
+//   group:   recipes marked as variations of one meal (data.js `group`)
+//   format:  dish type (soup, curry, wrap, ...)
+//   protein / carb: main protein and starch; "none" never counts as a repeat
+// In strict mode a second recipe from the same group is excluded outright
+// instead of penalized.
+const VARIETY_PENALTY = { group: 6, format: 1.5, protein: 0.6, carb: 0.4 }; // euros per repeat
+
+function varietyPenalty(recipe, selected) {
+  let penalty = 0;
+  for (const s of selected) {
+    if (recipe.group && s.group === recipe.group) penalty += VARIETY_PENALTY.group;
+    if (s.format === recipe.format) penalty += VARIETY_PENALTY.format;
+    if (recipe.protein !== "none" && s.protein === recipe.protein) penalty += VARIETY_PENALTY.protein;
+    if (recipe.carb !== "none" && s.carb === recipe.carb) penalty += VARIETY_PENALTY.carb;
+  }
+  return penalty;
+}
+
+function sharesGroup(recipe, selected) {
+  return Boolean(recipe.group) && selected.some(s => s.group === recipe.group);
+}
+
+function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, strictGroups = false) {
   const selected = [];
   let current = planCost([]);
   const temperature = SHARING_TEMPERATURE_FLOOR +
@@ -83,8 +112,10 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
   // at worst case (cheapest available recipe, no pack sharing). Otherwise an
   // early pick can eat the budget and leave the plan short of the requested
   // count, even though a full-count combination was possible.
+  const available = (r) => !selected.includes(r) && !(strictGroups && sharesGroup(r, selected));
+
   while (selected.length < mealCount) {
-    const remainingPool = pool.filter(r => !selected.includes(r));
+    const remainingPool = pool.filter(available);
     if (remainingPool.length === 0) break;
 
     const remainingBudget = budgetAmount - current.total;
@@ -95,25 +126,26 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
 
     const candidates = remainingPool
       .map(r => ({ r, trial: planCost([...selected, r]) }))
-      .filter(c => (c.trial.total - current.total) <= remainingBudget - reserve + 0.005);
+      .filter(c => (c.trial.total - current.total) <= remainingBudget - reserve + 0.005)
+      .map(c => ({ ...c, score: (c.trial.total - current.total) + varietyPenalty(c.r, selected) }));
 
     if (candidates.length === 0) break;
 
     let pick;
     if (temperature < 0.01) {
       // Attempt 0 (or anything else that rounds down to zero temperature):
-      // always take the candidate that reuses the most already-bought pack
-      // capacity, full stop. No randomness at all here by design.
-      pick = candidates.reduce((best, c) =>
-        (c.trial.total - current.total) < (best.trial.total - current.total) ? c : best
-      );
+      // always take the best-scoring candidate (most already-bought pack
+      // capacity reused, least repetition), full stop. No randomness at all
+      // here by design.
+      pick = candidates.reduce((best, c) => c.score < best.score ? c : best);
     } else {
       // Weighted random pick: every affordable candidate can still be
-      // chosen, but candidates with lower marginal cost (more ingredient
-      // reuse) get proportionally better odds rather than a guaranteed win.
+      // chosen, but candidates with a lower score (more ingredient reuse,
+      // less repetition) get proportionally better odds rather than a
+      // guaranteed win.
       const weighted = candidates.map(c => ({
         ...c,
-        weight: Math.exp(-(c.trial.total - current.total) / temperature),
+        weight: Math.exp(-c.score / temperature),
       }));
       const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
       let roll = Math.random() * totalWeight;
@@ -130,14 +162,15 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0) {
 
   // Phase 2: that reserve is conservative and can stop short even when real
   // (pack-sharing-aware) costs would still fit. If we're short, fill the
-  // rest cheapest-first using actual marginal cost.
+  // rest best-score-first, still only from what actually fits the budget.
   while (selected.length < mealCount) {
     const remainingBudget = budgetAmount - current.total;
     const affordable = pool
-      .filter(r => !selected.includes(r))
+      .filter(available)
       .map(r => ({ r, trial: planCost([...selected, r]) }))
       .filter(c => (c.trial.total - current.total) <= remainingBudget + 0.005)
-      .sort((a, b) => (a.trial.total - current.total) - (b.trial.total - current.total));
+      .map(c => ({ ...c, score: (c.trial.total - current.total) + varietyPenalty(c.r, selected) }))
+      .sort((a, b) => a.score - b.score);
 
     if (affordable.length === 0) break;
 
@@ -577,6 +610,26 @@ function persistCurrentPlan(result) {
   } catch {}
 }
 
+// ---------- Settings (localStorage) ----------
+// strictGroups: never put two variations of the same meal (same recipe
+// `group`) in one plan, instead of the default heavy penalty (see Variety).
+const SETTINGS_KEY = "tallyAndThymeSettings";
+const DEFAULT_SETTINGS = { strictGroups: false };
+
+function loadSettings() {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+function persistSettings(s) {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+  } catch {}
+}
+let settings = loadSettings();
+
 // ---------- App state & rendering ----------
 let budget = 45;
 let mealCount = 5;
@@ -618,14 +671,15 @@ generateBtn.addEventListener("click", () => {
     if (budget < minCost) {
       plan = "too-low";
     } else {
-      // Same budget, dinner count, and matching pool as last time = a true
-      // regenerate, so ramp the sharing temperature up one notch. Anything
-      // actually different (a slider moved, a filter changed) is a fresh
-      // request and should start back at fully sharing-optimized.
-      const fingerprint = `${budget}|${mealCount}|${pool.map(r => r.id).sort().join(",")}`;
+      // Same budget, dinner count, matching pool and settings as last time =
+      // a true regenerate, so ramp the sharing temperature up one notch.
+      // Anything actually different (a slider moved, a filter or setting
+      // changed) is a fresh request and should start back at fully
+      // sharing-optimized.
+      const fingerprint = `${budget}|${mealCount}|${settings.strictGroups}|${pool.map(r => r.id).sort().join(",")}`;
       regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
       lastGenerateFingerprint = fingerprint;
-      plan = generatePlan(budget, mealCount, pool, regenerateAttempt);
+      plan = generatePlan(budget, mealCount, pool, regenerateAttempt, settings.strictGroups);
       persistCurrentPlan(plan);
     }
   }
@@ -694,6 +748,26 @@ tagChildrenEl.addEventListener("click", (e) => {
   toggleFilterTag(btn.dataset.category, btn.dataset.tag);
   renderTagFilters();
   updateTagCount();
+});
+
+const groupModeToggle = document.getElementById("groupModeToggle");
+const groupModeHelp = document.getElementById("groupModeHelp");
+
+function renderSettings() {
+  const mode = settings.strictGroups ? "strict" : "soft";
+  groupModeToggle.querySelectorAll("button[data-mode]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.mode === mode);
+  });
+  groupModeHelp.textContent = settings.strictGroups
+    ? "Never two variations of the same meal (like two kinds of tacos) in one plan."
+    : "Variations of the same meal (like two kinds of tacos) rarely end up in one plan, but can if little else fits.";
+}
+groupModeToggle.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-mode]");
+  if (!btn) return;
+  settings = { ...settings, strictGroups: btn.dataset.mode === "strict" };
+  persistSettings(settings);
+  renderSettings();
 });
 
 function render() {
@@ -801,6 +875,21 @@ function renderRecipeModal(recipe) {
   const tagsHTML = recipe.tags.map(t => `<span class="pl-modal-tag">${t}</span>`).join("");
   const stepsHTML = recipe.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("");
 
+  // Other recipes in the same variation group. When this recipe is in the
+  // current plan, each one can be swapped in to take its place.
+  const inPlan = (id) => Boolean(plan && typeof plan === "object" && plan.selected.some(r => r.id === id));
+  const canSwap = inPlan(recipe.id);
+  const variations = recipe.group ? RECIPES.filter(r => r.group === recipe.group && r.id !== recipe.id) : [];
+  const variationsHTML = variations.length ? `
+    <p class="pl-modal-section-title">Variations</p>
+    <ul class="pl-modal-variations">${variations.map(v => `
+      <li>
+        <button type="button" class="pl-variation-open" data-open="${v.id}">${escapeHtml(v.name)}</button>
+        ${inPlan(v.id) ? `<span class="pl-variation-note">already in plan</span>`
+          : canSwap ? `<button type="button" class="pl-tag" data-swap="${v.id}">Swap in</button>` : ""}
+      </li>`).join("")}
+    </ul>` : "";
+
   recipeModalContent.innerHTML = `
     <div class="pl-modal-head">
       <h2 class="pl-modal-name">${escapeHtml(recipe.name)}</h2>
@@ -816,6 +905,7 @@ function renderRecipeModal(recipe) {
     </div>
     <div class="pl-modal-meta">${eur(standaloneCost)} if made on its own · ${recipe.calories} kcal per serving</div>
     <div class="pl-modal-tags">${tagsHTML}</div>
+    ${variationsHTML}
 
     <p class="pl-modal-section-title">Ingredients</p>
     <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
@@ -846,6 +936,18 @@ function renderRecipeModal(recipe) {
     renderTagFilters();
     updateTagCount();
   });
+
+  recipeModalContent.querySelectorAll("[data-open]").forEach(btn => btn.addEventListener("click", () => {
+    renderRecipeModal(RECIPES.find(r => r.id === btn.dataset.open));
+  }));
+  recipeModalContent.querySelectorAll("[data-swap]").forEach(btn => btn.addEventListener("click", () => {
+    const variation = RECIPES.find(r => r.id === btn.dataset.swap);
+    const selected = plan.selected.map(r => r.id === recipe.id ? variation : r);
+    plan = buildPlanResult(selected, budget, plan.requested);
+    persistCurrentPlan(plan);
+    render();
+    renderRecipeModal(variation);
+  }));
 
   document.getElementById("modalReportBtn").addEventListener("click", () => {
     document.getElementById("reportPanel").classList.toggle("open");
@@ -944,6 +1046,7 @@ eatenListEl.addEventListener("click", (e) => {
 
 renderTagFilters();
 updateTagCount();
+renderSettings();
 render();
 renderSavedMenus();
 renderEatenList();

@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** agreed plan, not yet built
+**Status:** agreed plan; Phase 1 done, Phases 2–5 not yet built
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -17,7 +17,7 @@ These were settled while planning and should not be re-litigated during the buil
 
 | Topic | Decision |
 |---|---|
-| Similar recipes | Group near-identical recipes into **variation groups**. Exact duplicates are merged into one recipe. |
+| Similar recipes | Group near-identical recipes into **variation groups**. Exact duplicates from different countries: keep one, and replace the other with a genuinely different dish from that country. |
 | Group strictness | **Soft by default:** a second recipe from the same group is allowed but heavily penalized. A setting in the app switches to **strict** (never two from one group in a plan). |
 | Breakfast / lunch / snack content | Both **full recipes** and **simple items** (no cooking steps, e.g. yogurt with fruit, a cheese sandwich) are allowed. |
 | Leftovers | **Not modelled in the app at all.** Every slot that's turned on gets a real recipe or item. Eating leftovers instead of a planned meal is something the user does in real life, not something the app plans. |
@@ -59,6 +59,8 @@ Conclusion: comparing ingredients is a good way to *find* candidate groups, but 
 ---
 
 ## 2. Phase 1 — Variety
+
+**Status: done (30 October 2026).** 37 groups over 108 recipes; Estonian Sausage, Eritrean Shiro Wat and Canadian Mac and Cheese replaced by Hakklihakaste, Zigni and Tourtière. Measured over 400 plans (€45, 5 dinners): plans with 2+ tortilla/bean meals went from 61% to 3.5%, plans repeating a group from 76% to 1.8% (0% in strict mode), at about €1–2.50 more per plan. Details in the SAD, §2.4.2 and §2.5.6.
 
 **Goal:** a generated plan never feels repetitive, even when repetition would be cheapest.
 
