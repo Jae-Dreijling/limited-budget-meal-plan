@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 6.0
+**Version:** 7.0
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -28,16 +28,16 @@ Right now it's a personal tool, built for a household of two (three servings per
 
 ## 1.3 What It Currently Does
 
-- Lets you set a budget (€) and plan either dinners only (1–7) or whole days: tick any of breakfast, lunch, dinner and snack, and pick the number of days (1–7). Every recipe is labeled with the meals it fits ("Breakfast · Lunch", "Dinner", …), and "Meal type" is a filter.
+- Everything happens on **one page** with real dates: pick a date range ("This week", "Next week" or any dates), which meals to plan each day (breakfast, lunch, dinner, snack, with per-day exceptions) and a budget, then Generate. The plan is saved on the device and is still there after a reload. Every recipe is labeled with the meals it fits, and "Meal type" is a filter.
 - Shows **nutrition**: per serving in the recipe popup (energy, protein, carbs, sugars, fat, saturated fat, fibre, salt as % of the daily reference intake, plus vitamins and minerals), and per plan as coverage bars per person. A **Balanced nutrition** goal builds plans that cover more vitamins and minerals. Values come from the Dutch food composition database NEVO (RIVM); the app shows the required "Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven" wherever they're used.
-- Lets you mark a recipe "eaten" / "not for a month" to keep it out of plans on both pages for 30 days.
-- Can export a main-page plan to ItGetsBetter directly (optional, with a start date), or hand it to the week planner to adjust per date first.
+- Lets you mark a recipe "eaten" / "not for a month" to keep it out of plans for 30 days.
+- Shows the plan per date as compact rows (meal, recipe, kcal, portions) with **Lock**, **Swap**, **Not for a month** and **Remove** on every meal, "+ Add meal" per day, fixed meals ("oatmeal every weekday"), a daily calorie target, and an optional **Export for ItGetsBetter**.
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
 - Generates a plan of dinners drawn from that (possibly filtered) recipe pool, favoring combinations that share ingredients to avoid waste and stretch the budget, while prioritizing hitting the exact number of dinners requested.
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
 - Lets you pick what a plan aims for: **Use up packs** (default), **Cheapest**, **Variety** or **Quick**, or a custom mix via sliders. Shows "Left in packs": roughly how much of what you bought would be left over in opened packs that won't keep.
-- Lets you **lock** meals you like and reroll the rest around them.
-- Has a **week planner** that fills breakfast, lunch, dinner and snacks for a range of days in one go (recipes plus simple items like yogurt or a sandwich), with fixed meals ("oatmeal every weekday"), per-day choice of which meals to plan, one combined shopping list, and an export for ItGetsBetter. No meal times, just slots.
+- Lets you **lock** meals you like and reroll the rest around them, swap a single meal, or pick another recipe for it by hand from its popup.
+- Saves a plan as a menu and loads it onto any start date later.
 - Keeps a **pantry** of what you already have (always have / unopened packs / some left, optionally "use soon"). Owned items are free in plans and marked "in your pantry" on the shopping list; the **Use what I have** goal builds plans around them, and "Cooked it" in a recipe popup takes its amounts out of the pantry.
 - Shows, per ingredient, exactly how much is needed, how many retail packs that requires, and the resulting cost, rounded up to whole packs since that's what you actually pay for in a shop.
 - Shows how many meals in the plan use each ingredient, via a tally-mark visual.
@@ -54,7 +54,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 - It doesn't track partial ingredient depletion across separate weekly plans. Each "Generate" is a fresh calculation; saved menus are just a labeled snapshot you can reload, not a running pantry ledger across weeks.
 - It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 264 recipes).
 - It doesn't adjust for allergies, and the only diet filter today is `vegetarian`. There's no verified allergen model (nut-free, gluten-free, etc. are deliberately not offered; see §2.10 for why that was a conscious decision, not an oversight).
-- The main page only plans dinners; breakfast, lunch and snacks are planned on the week planner page. There's no concept of courses (starter/main/dessert).
+- There's no concept of courses (starter/main/dessert).
 - Prices are hand-verified against real Dutch supermarket listings as of when each batch was added, but aren't pulled from any live/current source. See §2.4.4 for exactly what's verified vs. estimated.
 - Saved menus and favorites live in one browser's `localStorage` only. They don't sync across devices or browsers, and clearing site data deletes them.
 - The report form cannot silently submit anywhere. See §2.6.3.
@@ -123,19 +123,17 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 
 ```
 /
-├── index.html               Dinner generator: controls, plan-options card (goal / filters /
-│                             pantry / settings tabs), results, saved menus, recipe modal
-├── plan.html                 Week planner: meals per day, fixed meals, generate, export
+├── index.html               The app: dates / meals / budget controls, plan-options card (goal,
+│                             filters, pantry, fixed meals, settings), the week, saved menus, popup
+├── plan.html                 Redirect to index.html (the week planner page was merged into it)
 ├── style.css                 All styling (design tokens as CSS variables, layout, components)
 ├── data.js                   Ingredient + recipe data (content, no logic)
 ├── nutrition.js              GENERATED from NEVO by tools/build-nutrition.js: per-100 g values
 │                             for 26 nutrients per ingredient (§2.4.5); do not edit by hand
 ├── planning.js               Shared core: costing, pantry, variety, plan goals, nutrition,
 │                             generator, eaten cooldown, ItGetsBetter export, settings (§2.5)
-├── app.js                    Dinner page: tag taxonomy/filtering, recipe modal, favorites,
-│                             saved menus, plan-options UI, DOM rendering
-├── planner.js                Week planner page: slots, fixed meals, range generation,
-│                             shopping list, ItGetsBetter export (§2.13)
+├── app.js                    The page: plan state by date, generate, week view and meal actions,
+│                             tag filtering, recipe popup, favorites, saved menus, options UI (§2.13)
 ├── manifest.json              PWA manifest (name, icons, colors, display mode)
 ├── sw.js                      Service worker (asset caching for offline use)
 ├── privacy-policy.html         Static privacy policy page (linked from the footer)
@@ -317,7 +315,7 @@ Each child chip shows a count (`tagCount(tag)`): how many recipes (respecting on
 
 ### 2.5.6 Plan generation — `generateSlots` / `generatePlan` (`planning.js`)
 
-The generator lives in `planning.js`, shared by both pages. Its general form is `generateSlots(budgetAmount, requests, regenerateAttempt, options)`: `requests` is a list of slots to fill, one pick each (`{ slot: "lunch", pool, ...anything else, like the planner's date }`), and `options.locked` holds already-placed `{ slot, recipe }` picks. Every pick is costed against everything picked so far across all slots, so a lunch can finish a pack a dinner opened. Variety and "no repeat" look only within the same slot type (two breakfasts shouldn't both be oats, but oats and a curry don't compete). Requests that carry a `date` also never get a recipe already planned that day, and the same recipe in a different slot on another day costs as much as a variation-group repeat (measured over 100 simulated weeks: no same-day duplicates, about one cross-slot repeat per week, typically a sandwich used for both a breakfast and a lunch). It returns `{ picks, unfilled }`.
+The generator lives in `planning.js`, apart from the page code. Its general form is `generateSlots(budgetAmount, requests, regenerateAttempt, options)`: `requests` is a list of slots to fill, one pick each (`{ slot: "lunch", pool, ...anything else, like the planner's date }`), and `options.locked` holds already-placed `{ slot, recipe }` picks. Every pick is costed against everything picked so far across all slots, so a lunch can finish a pack a dinner opened. Variety and "no repeat" look only within the same slot type (two breakfasts shouldn't both be oats, but oats and a curry don't compete). Requests that carry a `date` also never get a recipe already planned that day, and the same recipe in a different slot on another day costs as much as a variation-group repeat (measured over 100 simulated weeks: no same-day duplicates, about one cross-slot repeat per week, typically a sandwich used for both a breakfast and a lunch). It returns `{ picks, unfilled }`.
 
 `generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, options)` is the dinner page's wrapper: `mealCount` dinner requests from one pool, locked dinners passed as plain recipes. Everything below describes the shared algorithm in terms of that dinner case.
 
@@ -533,34 +531,33 @@ Filter chips come in two visual tiers. Parent chips (`.pl-tag-parent`) are recta
 - The **Balanced nutrition** goal adds `nutrition × €1 × change in gap` to each candidate's score (weight 15). Simulated over full weeks (7 breakfasts, lunches and dinners, €130): average coverage of the 20 coverage nutrients rose from 76% (default goal) to 85%, nutrients fully covered from ~5 to ~8 of 20, for about €8 more per week. Vitamin D stays low under every setting, as expected from food alone.
 - Plans show an "average coverage" figure: the mean of each coverage nutrient's % of target, capped at 100%.
 
-## 2.13 Week Planner (`plan.html` / `planner.js`)
+## 2.13 The week (`index.html` / `app.js`)
 
-Plans breakfast, lunch, dinner and snacks for a date range and exports them for ItGetsBetter. State lives under `localStorage` key `tallyAndThymeWeekPlan`:
+Until October 2026 there were two pages that both generated plans: the main page (filters, goal, popup, locks; days numbered 1, 2, 3) and a separate week planner (`plan.html` / `planner.js`: real dates, per-day meals, fixed meals, hand edits, saved state). They were merged into one page with all of it; `plan.html` is now a redirect so bookmarks and installed shortcuts keep working.
+
+**State** lives under `localStorage` key `tallyAndThymeWeekPlan`, the key the old planner used, so a week planned there carried over:
 
 ```js
 {
-  entries: [{ id, date: "2026-10-27", slot: "lunch", portions: 1, recipeId }],
-  kcalTarget: 2000 | null,
-  pattern: ["breakfast", "lunch", "dinner"],       // slots Generate fills each day
-  dayPatterns: { "2026-11-01": ["lunch", "dinner"] }, // per-day overrides
+  entries: [{ id, date: "2026-11-03", slot: "lunch", portions: 1, recipeId, locked: true }],
+  range: { from: "2026-11-02", to: "2026-11-08" },     // starts as this week, then remembered
+  pattern: ["breakfast", "lunch", "dinner"],            // meals Generate fills each day
+  dayPatterns: { "2026-11-08": ["lunch", "dinner"] },    // per-day exceptions
   fixed: [{ id, slot: "breakfast", recipeId, weekdays: [0, 1, 2, 3, 4] }], // 0 = Monday
-  budget: 100,                                     // for the whole range
+  budget: 140,                                           // for the whole range
+  kcalTarget: 2000 | null,
 }
 ```
 
-There are **no meal times**. Entries saved before slots replaced times may still carry `time`; it's ignored.
+There are **no meal times**; a `time` left on old planner entries is dropped on load. Without a saved pattern, the main page's old `settings.mealSlots` is used, otherwise dinner only.
 
-- **Generate** replaces the range's meals (after a confirm when it has any). Fixed meals that match a day's enabled slots go in first as locked picks; every other enabled `(date, slot)` becomes a request, ordered dinners → lunches → breakfasts → snacks so cheaper slots can finish packs the dinners opened. It uses the plan goal, strict/soft setting and pantry from the main page (all in `planning.js` storage). When a slot type runs out of unique options (say 14 snacks from 9 items), a second pass relabels earlier picks to a different slot name so repeats are allowed but still costed. If the budget runs out, the status line says how many meals stayed empty.
-- Generate leaves out recipes on the shared "eaten" cooldown, like the main page.
-- **Days** list each day's entries in slot order, with per-row slot, portions, recipe (only options for that slot, plus the current one), kcal, a "switch" to a random option for that slot, **"Not for a month"** (marks the recipe eaten for 30 days, shared with the main page, and swaps in another option) and remove. Chips under each date toggle which slots Generate fills that day. Each day's header shows its kcal and average nutrient coverage.
-- **Fill from a main-page plan** lays the last generated plan or a saved menu over the range (its day 1 on the start date), replacing only the meal types that plan contains. Plans and menus from before meal slots are read as one dinner per day.
-- **Nutrition** drawer: daily average per person over the range (portions included) against the reference intakes.
-- **Shopping**: every entry counts as one cooked recipe (3 servings), priced together via `buildPlanResult` with pack sharing and the pantry. A summary row shows meals, shopping cost, budget left and "left in packs"; the full list is in a drawer.
-- **Export** (`itgetsbetter-meal-plan`, version 1; built by `buildItGetsBetterExport` in `planning.js`, shared with the main page) keeps its shape: `time` is always `null`, entries are sorted by date then slot order, simple items export as recipes with their (possibly empty) `steps`, `nutrition_per_portion` is filled from NEVO (kcal, protein, carbs, fat, fibre, sugar, salt per serving), and `source.nutrition_data` carries the NEVO reference.
-
-### 2.13.1 Main page: full days, export, cooldown
-
-The main page plans the same way: `settings.mealSlots` (default `["dinner"]`) picks the meals, the count slider is "Dinners" or "Days", and generation runs `generateSlots` with one request per day and meal (dinners first), `date: "day-N"` so the same-day rule applies. Filters apply to every meal; a meal type they empty entirely falls back to all its recipes, with a note. The plan result is `{ ...ledger, picks: [{ day, slot, recipe }], days, slots }`; locks are per `day|slot`; saved menus and the current plan store picks (`{ day, slot, recipeId }`), and older dinner-only ones still load. Below a plan, an optional "Export for ItGetsBetter" drawer puts day 1 on a chosen start date and downloads the same file as the planner. The "eaten" cooldown (`tallyAndThymeEatenLog`, now in `planning.js`) is 30 days, up from 14.
+- **Controls:** date range (From / To, "This week", "Next week"; moving the start keeps the range's length), "Meals each day" chips, budget slider (up to €300), Generate. The options card has five tabs: Goal, Filters, Pantry, **Fixed** (fixed meals), Settings (daily calorie target, similar recipes).
+- **Generate** (`generateRange`) fills every enabled meal of every day through one `generateSlots` call, dinners first so other meals can finish their packs. Locked meals and fixed meals go in as locked picks; every other meal in the range is replaced. Filters apply to every meal, and a meal type they empty falls back to all its recipes, with a note in the status line. When a meal type runs out of unique options, a second pass relabels earlier picks so repeats are allowed but still costed. Recipes on the "eaten" cooldown are left out. With any locked meal the button reads "Reroll unlocked".
+- **The week:** one card per date with kcal (against the target), average nutrient coverage, the day's meal chips, and a compact row per meal: meal type, recipe name (opens the popup), kcal, portions, and icon buttons **Lock**, **Swap**, **Not for a month** (marks the recipe eaten for 30 days and swaps it) and **Remove**. "+ Add meal" fills the day's first missing meal. Swap and Add use `pickReplacement`: a one-request `generateSlots` with every other meal locked and high randomness (`SWAP_RANDOMNESS`), so the pick respects cost, goal, variety and the same-day rule but varies between presses. On phones a row wraps: name on one line, kcal, portions and buttons below.
+- **Popup:** opened from a meal it knows that meal (`modalEntryId`): Variations' "Swap in" replaces just that meal, and "Pick a different …" is a searchable list of that meal type's recipes. Opened elsewhere, "Swap in" replaces every meal on screen with that recipe.
+- **Beside the week** (below it on phones): the shopping ledger. Below: the nutrition drawer (per person, portions included, against the slot-share target), totals (meals, spent, budget left, left in packs), Save menu and **Export for ItGetsBetter** (optional).
+- **Saved menus** store meals by day number (`{ day, slot, recipeId, portions }`) and load onto the current start date, resizing the range to the menu's length and replacing those days. Dinner-only menus from before meal slots still load.
+- **Export** (`itgetsbetter-meal-plan`, version 1; `buildItGetsBetterExport` in `planning.js`): `time` always `null`, entries sorted by date and meal, simple items as recipes with their (possibly empty) `steps`, `nutrition_per_portion` from NEVO, `source.nutrition_data` with the NEVO reference.
 
 Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks, €120 budget): about €113 of shopping and €13.60 left in packs per week, with 15 of 2,600 meals left empty because the budget ran out.
 
