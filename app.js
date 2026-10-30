@@ -304,7 +304,17 @@ let activeFilters = {}; // { categoryKey: Set(tagKey) }
 let openCategory = null; // which category's child drawer is expanded, or null
 let favoritesOnly = false;
 
+// "Meal type" isn't a recipe filter: it is the same choice as "Meals each
+// day" (every meal already only draws recipes labeled for it), so its chips
+// show and change state.pattern.
+const isMealCategory = (category) => category === "meal";
+const mealTypeTags = () => new Set(state.pattern.map(slot => `meal-${slot}`));
+
 function toggleFilterTag(category, tag) {
+  if (isMealCategory(category)) {
+    toggleSlot(tag.replace(/^meal-/, ""));
+    return;
+  }
   if (!activeFilters[category]) activeFilters[category] = new Set();
   const set = activeFilters[category];
   if (set.has(tag)) set.delete(tag); else set.add(tag);
@@ -575,10 +585,8 @@ kcalTargetEl.addEventListener("change", () => {
   renderSettings();
   render();
 });
-slotOptionsEl.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-slot]");
-  if (!btn) return;
-  const slot = btn.dataset.slot;
+// Meals planned each day; also shown as the "Meal type" filter chips.
+function toggleSlot(slot) {
   const next = state.pattern.includes(slot)
     ? state.pattern.filter(s => s !== slot)
     : MEAL_SLOTS.filter(s => s === slot || state.pattern.includes(s));
@@ -586,7 +594,13 @@ slotOptionsEl.addEventListener("click", (e) => {
   state.pattern = next;
   persistState();
   renderControls();
+  renderTagFilters();
+  updateTagCount();
   render();
+}
+slotOptionsEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-slot]");
+  if (btn) toggleSlot(btn.dataset.slot);
 });
 
 // ---------- Generate ----------
@@ -755,7 +769,7 @@ function renderTagFilters() {
   const favActive = favoritesOnly;
   const parentsHTML = `<button type="button" class="pl-tag-parent pl-tag-fav${favActive ? " active" : ""}" id="favoritesToggle">★ Favorites</button>` +
     TAG_CATEGORIES.map(cat => {
-      const activeCount = activeFilters[cat.key] ? activeFilters[cat.key].size : 0;
+      const activeCount = isMealCategory(cat.key) ? state.pattern.length : activeFilters[cat.key] ? activeFilters[cat.key].size : 0;
       const isOpen = openCategory === cat.key;
       return `<button type="button" class="pl-tag-parent${isOpen ? " open" : ""}${activeCount ? " has-active" : ""}" data-category="${cat.key}">
         ${cat.label}${activeCount ? `<span class="pl-tag-parent-count">${activeCount}</span>` : ""}
@@ -775,13 +789,14 @@ function renderTagFilters() {
   const childTags = Object.keys(TAG_META)
     .filter(t => TAG_META[t].category === openCategory)
     .sort((a, b) => TAG_META[a].label.localeCompare(TAG_META[b].label));
-  const activeSet = activeFilters[openCategory] || new Set();
+  const activeSet = isMealCategory(openCategory) ? mealTypeTags() : activeFilters[openCategory] || new Set();
   // Long lists (Cuisine has ~180) get a search box; short ones don't need it.
   tagChildSearchEl.hidden = childTags.length <= SEARCHABLE_TAG_LIST;
   tagChildSearchEl.placeholder = `Search ${TAG_CATEGORIES.find(c => c.key === openCategory).label.toLowerCase()}…`;
   tagChildrenEl.innerHTML = childTags.map(t => {
     const isActive = activeSet.has(t);
-    return `<button type="button" class="pl-tag${isActive ? " active" : ""}" data-category="${openCategory}" data-tag="${t}">
+    const title = isMealCategory(openCategory) ? ` title="Plan ${TAG_META[t].label.toLowerCase()} every day (same as Meals each day)"` : "";
+    return `<button type="button" class="pl-tag${isActive ? " active" : ""}" data-category="${openCategory}" data-tag="${t}"${title}>
       ${TAG_META[t].label}<span class="pl-tag-count">${tagCount(t)}</span>
     </button>`;
   }).join("");
