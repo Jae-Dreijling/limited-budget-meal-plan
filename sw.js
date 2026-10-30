@@ -1,4 +1,4 @@
-const CACHE_NAME = "tally-and-thyme-v10";
+const CACHE_NAME = "tally-and-thyme-v11";
 const ASSETS = [
   "./",
   "./index.html",
