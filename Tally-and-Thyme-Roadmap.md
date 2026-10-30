@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** agreed plan; Phases 1–4 done, Phase 5 not yet built
+**Status:** all five phases done (October 2026)
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -204,6 +204,8 @@ Each meal card gets a lock toggle. Generating again keeps locked meals and fills
 ---
 
 ## 6. Phase 5 — Nutrition and a complete-diet mode
+
+**Status: done (30 October 2026).** NEVO 2025/9.0 mapped for 248 of 261 ingredients (13 small spices without a NEVO food), `tools/build-nutrition.js` → `nutrition.js`, computed calories and nutrition per serving, a Balanced nutrition goal (average coverage 76% → 85% on full weeks, about €8 more per week), nutrition in the recipe popup and per plan on both pages, NEVO data in the export. Differences from the plan: EU reference intakes (food-label values) instead of a configurable Gezondheidsraad profile, and no per-person profile yet. The calorie check also found and fixed five recipes with flour amounts in grams entered as tablespoons, and one with 375 ml of unused frying oil. Added in the same round at the user's request: whole-day planning on the main page (meal checkboxes, days), meal-type labels and filter, an optional ItGetsBetter export on the main page, a "Not for a month" button in the planner, and a 30-day (was 14) cooldown shared by both pages. Details in the SAD, §2.4.5, §2.5.9 and §2.13.
 
 **Goal:** real nutrient data per ingredient, and a plan mode that covers daily needs.
 

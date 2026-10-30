@@ -158,7 +158,7 @@ function sharesGroup(recipe, selected) {
 
 // ---------- Plan goals ----------
 // What a plan optimizes for. Every candidate gets one score (lower is
-// better), a weighted sum of four terms, all in euros or euro-equivalents:
+// better), a weighted sum of these terms, all in euros or euro-equivalents:
 //   cost:     marginal cost, what adding the recipe adds to the shopping bill
 //   leftover: change in the value left over in opened, perishable packs
 //             (negative when the recipe uses up something already bought)
@@ -166,6 +166,8 @@ function sharesGroup(recipe, selected) {
 //   time:     prep time, at €1 per PREP_MINUTES_PER_EURO minutes
 //   pantry:   value of owned stock the recipe uses (see Pantry); subtracted,
 //             so a higher weight pulls harder toward what you already have
+//   nutrition: change in the plan's nutrient gap (see Nutrition), in
+//             NUTRITION_EURO_PER_GAP per nutrient; added in generateSlots
 // Presets are just named weight sets; the Advanced sliders edit the
 // weights directly, which turns the goal into "custom".
 const PREP_MINUTES_PER_EURO = 15;
@@ -173,27 +175,32 @@ const PLAN_GOALS = {
   packs: {
     label: "Use up packs",
     help: "Spends little and finishes what it opens, so less ends up half-used in the fridge.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0 },
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0, nutrition: 0 },
   },
   cheapest: {
     label: "Cheapest",
     help: "The lowest shopping bill, with a bit less care for variety.",
-    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0 },
+    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0, nutrition: 0 },
   },
   variety: {
     label: "Variety",
     help: "As different as possible: dish types, proteins and carbs all change. Costs a bit more.",
-    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0 },
+    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0, nutrition: 0 },
   },
   quick: {
     label: "Quick",
     help: "Favors short prep times, still keeping an eye on cost.",
-    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0 },
+    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0, nutrition: 0 },
   },
   pantry: {
     label: "Use what I have",
     help: "Builds the plan around what's in your pantry, especially things marked 'use soon'.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2 },
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2, nutrition: 0 },
+  },
+  nutrition: {
+    label: "Balanced nutrition",
+    help: "Covers as many vitamins and minerals as it can, without going far over on salt, sugar or saturated fat.",
+    weights: { cost: 1, leftover: 0.5, variety: 1.5, time: 0, pantry: 0, nutrition: 15 },
   },
 };
 const DEFAULT_GOAL = "packs";
@@ -211,6 +218,126 @@ function scoreCandidate(recipe, trial, current, selected, weights) {
     weights.variety * varietyPenalty(recipe, selected) +
     weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO -
     (weights.pantry || 0) * (trial.pantryUsed - current.pantryUsed);
+}
+
+// ---------- Nutrition ----------
+// Per-serving nutrients for recipes, from nutrition.js (generated from NEVO,
+// per 100 g) and data.js ING_NUTRITION (which NEVO food, grams per unit).
+// Ingredients without NEVO data count as zero and lower `coverage`, the
+// share of a recipe's weight that has data. Every recipe is sized for 3
+// servings. If nutrition.js isn't loaded, all of this quietly returns null.
+const RECIPE_SERVINGS = 3;
+const HAS_NUTRITION = typeof NUTRITION !== "undefined";
+
+// EU reference intakes for an average adult (Regulation (EU) 1169/2011,
+// Annex XIII), the values behind "% RI" on food labels. Fibre has no EU
+// reference intake; 25 g is EFSA's adequate intake for adults.
+const REFERENCE_INTAKE = {
+  kcal: 2000, protein: 50, carbs: 260, sugar: 90, fat: 70, satfat: 20, fiber: 25, salt: 6,
+  potassium: 2000, calcium: 800, magnesium: 375, iron: 14, zinc: 10, selenium: 55, iodine: 150,
+  vitA: 800, vitD: 5, vitE: 12, vitK: 75, vitB1: 1.1, vitB2: 1.4, niacin: 16, vitB6: 1.4, folate: 200, vitB12: 2.5, vitC: 80,
+};
+// "Get at least this much": what the Balanced nutrition goal tries to cover.
+const COVERAGE_NUTRIENTS = [
+  "protein", "fiber", "potassium", "calcium", "magnesium", "iron", "zinc", "selenium", "iodine",
+  "vitA", "vitD", "vitE", "vitK", "vitB1", "vitB2", "niacin", "vitB6", "folate", "vitB12", "vitC",
+];
+// "Stay under this": counted against a plan when exceeded.
+const LIMIT_NUTRIENTS = ["salt", "satfat", "sugar"];
+// Rough share of a day's intake each slot is expected to provide, used to
+// size targets for plans that don't cover whole days (e.g. dinners only).
+const SLOT_SHARE = { breakfast: 0.25, lunch: 0.3, dinner: 0.35, snack: 0.1 };
+// Euro-equivalent of one nutrient going from 0% to 100% covered, for scoring.
+const NUTRITION_EURO_PER_GAP = 1;
+
+const ingredientGrams = (key, amount) => amount * ((ING_NUTRITION[key] && ING_NUTRITION[key][1]) || 1);
+const recipeNutritionCache = new Map();
+
+// { values: { kcal, protein, ..., salt }, coverage, missing: [ingredient names] }
+// per serving, or null without nutrition data.
+function recipeNutrition(recipe) {
+  if (!HAS_NUTRITION) return null;
+  if (recipeNutritionCache.has(recipe)) return recipeNutritionCache.get(recipe);
+  const values = Object.fromEntries(NUTRIENTS.map(n => [n.key, 0]));
+  let grams = 0;
+  let gramsWithData = 0;
+  const missing = [];
+  recipe.use.forEach(([key, amount]) => {
+    const g = ingredientGrams(key, amount);
+    grams += g;
+    const row = NUTRITION[key];
+    if (!row) { missing.push(ING[key].name); return; }
+    gramsWithData += g;
+    NUTRIENTS.forEach((n, i) => { values[n.key] += (row[i] || 0) * g / 100; });
+  });
+  Object.keys(values).forEach(k => { values[k] /= RECIPE_SERVINGS; });
+  values.salt = values.sodium * 2.5 / 1000; // g salt from mg sodium
+  const result = { values, coverage: grams ? gramsWithData / grams : 0, missing };
+  recipeNutritionCache.set(recipe, result);
+  return result;
+}
+
+// Sum of per-serving values over a list of { recipe, portions? }.
+function sumNutrition(items) {
+  const total = {};
+  items.forEach(({ recipe, portions = 1 }) => {
+    const n = recipeNutrition(recipe);
+    if (!n) return;
+    Object.entries(n.values).forEach(([k, v]) => { total[k] = (total[k] || 0) + v * portions; });
+  });
+  return total;
+}
+
+// Reference intakes scaled to a number of days (or a share of a day).
+const scaledReference = (days) => Object.fromEntries(Object.entries(REFERENCE_INTAKE).map(([k, v]) => [k, v * days]));
+
+// How far a nutrient total is from a target: for each coverage nutrient
+// the missing share (0..1), plus how far each limit nutrient goes over.
+// 0 = everything covered and nothing over.
+function nutritionGap(total, target) {
+  let gap = 0;
+  COVERAGE_NUTRIENTS.forEach(k => { gap += Math.max(0, 1 - (total[k] || 0) / target[k]); });
+  LIMIT_NUTRIENTS.forEach(k => { gap += Math.max(0, (total[k] || 0) / target[k] - 1); });
+  return gap;
+}
+
+// Recipes keep their hand-estimated `calories` as `caloriesEstimate`; when
+// at least 90% of a recipe's weight has NEVO data, the computed figure
+// replaces it everywhere `calories` is shown or exported.
+const CALORIE_COVERAGE_MIN = 0.9;
+if (HAS_NUTRITION) {
+  RECIPES.forEach(r => {
+    const n = recipeNutrition(r);
+    r.caloriesEstimate = r.calories;
+    if (n.coverage >= CALORIE_COVERAGE_MIN) r.calories = Math.round(n.values.kcal);
+  });
+}
+
+// ---------- Nutrition display ----------
+// Shared by both pages. Bars show a total as % of a target; coverage
+// nutrients fill toward 100%, limit nutrients (salt, saturated fat, sugar)
+// turn red past 100%. With `neutral` (a single serving against a whole
+// day's needs, where 30% is fine) bars don't use warning colours.
+const nutrientLabel = (key) => (key === "salt" ? "Salt" : NUTRIENTS.find(n => n.key === key).label.replace(/^of which /, ""));
+const nutrientUnit = (key) => (key === "salt" ? "g" : NUTRIENTS.find(n => n.key === key).unit);
+const formatNutrient = (v, unit) => (unit === "kcal" ? Math.round(v) : v >= 10 ? Math.round(v) : Math.round(v * 10) / 10);
+
+function nutrientBarsHTML(total, target, keys = [...COVERAGE_NUTRIENTS, ...LIMIT_NUTRIENTS], neutral = false) {
+  return `<div class="pl-nutri-bars${neutral ? " neutral" : ""}">${keys.map(k => {
+    const pct = target[k] ? Math.round(100 * (total[k] || 0) / target[k]) : 0;
+    const limit = LIMIT_NUTRIENTS.includes(k);
+    const state = limit ? (pct > 100 ? "over" : "ok") : pct >= 100 ? "full" : pct >= 50 ? "mid" : "low";
+    return `<div class="pl-nutri-row ${state}" title="${formatNutrient(total[k] || 0, nutrientUnit(k))} ${nutrientUnit(k)} of ${formatNutrient(target[k], nutrientUnit(k))} ${nutrientUnit(k)}${limit ? " (limit)" : ""}">
+      <span class="pl-nutri-name">${nutrientLabel(k)}${limit ? " <small>max</small>" : ""}</span>
+      <span class="pl-nutri-track"><span class="pl-nutri-fill" style="width:${Math.min(100, pct)}%"></span></span>
+      <span class="pl-nutri-pct">${pct}%</span>
+    </div>`;
+  }).join("")}</div>`;
+}
+
+// Average coverage of the coverage nutrients, each capped at 100%, 0..1.
+function coverageShare(total, target) {
+  return COVERAGE_NUTRIENTS.reduce((sum, k) => sum + Math.min(1, (total[k] || 0) / target[k]), 0) / COVERAGE_NUTRIENTS.length;
 }
 
 // ---------- Meal slots ----------
@@ -244,6 +371,19 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
   const recipesSoFar = () => picks.map(p => p.recipe);
   const sameSlot = (slot) => picks.filter(p => p.slot === slot).map(p => p.recipe);
   let current = planCost(recipesSoFar());
+  // Nutrition (only with a nutrition weight): the target is the reference
+  // intake scaled by the slot shares of everything in the plan, one serving
+  // per meal, so a dinners-only plan aims for dinner-sized amounts.
+  const useNutrition = HAS_NUTRITION && (weights.nutrition || 0) > 0;
+  const nutritionTarget = useNutrition
+    ? scaledReference([...locked, ...requests].reduce((sum, p) => sum + (SLOT_SHARE[p.realSlot || p.slot] || SLOT_SHARE.dinner), 0))
+    : null;
+  let nutritionTotal = useNutrition ? sumNutrition(picks) : null;
+  const withRecipe = (total, recipe) => {
+    const next = { ...total };
+    Object.entries(recipeNutrition(recipe).values).forEach(([k, v]) => { next[k] = (next[k] || 0) + v; });
+    return next;
+  };
   const temperature = SHARING_TEMPERATURE_FLOOR +
     (SHARING_TEMPERATURE_CEILING - SHARING_TEMPERATURE_FLOOR) * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
 
@@ -259,13 +399,17 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
   const candidatesFor = (request, budgetLeft) => {
     const taken = sameSlot(request.slot);
     const elsewhere = new Set(recipesSoFar());
+    const gapBefore = useNutrition ? nutritionGap(nutritionTotal, nutritionTarget) : 0;
+    const nutritionScore = (r) => useNutrition
+      ? weights.nutrition * NUTRITION_EURO_PER_GAP * (nutritionGap(withRecipe(nutritionTotal, r), nutritionTarget) - gapBefore)
+      : 0;
     return request.pool
       .filter(r => available(r, request))
       .map(r => ({ r, trial: planCost([...recipesSoFar(), r]) }))
       .filter(c => (c.trial.total - current.total) <= budgetLeft + 0.005)
       .map(c => ({
         ...c,
-        score: scoreCandidate(c.r, c.trial, current, taken, weights) +
+        score: scoreCandidate(c.r, c.trial, current, taken, weights) + nutritionScore(c.r) +
           (elsewhere.has(c.r) ? weights.variety * VARIETY_PENALTY.group : 0),
       }));
   };
@@ -274,6 +418,7 @@ function generateSlots(budgetAmount, requests, regenerateAttempt = 0, options = 
     const { pool, ...rest } = request;
     picks.push({ ...rest, recipe: c.r });
     current = c.trial;
+    if (useNutrition) nutritionTotal = withRecipe(nutritionTotal, c.r);
   };
   // Worst-case cost of a request: its cheapest recipe bought on its own.
   // Constant during one generation, so worked out once per pool.
@@ -383,6 +528,140 @@ function takeFromPantry(recipe) {
   persistPantry();
 }
 
+// ---------- "Eaten" cooldown (localStorage) ----------
+// Marking a recipe eaten ("not for a month") hides it from generation on
+// both pages for EATEN_COOLDOWN_DAYS.
+// This is what makes repeat visits (a fresh page load resets the in-session
+// sharing-ramp back to fully-optimized, see generatePlan) actually produce
+// different plans over time: the exclusion set is what changes week to
+// week, not just a session-local random seed.
+const EATEN_LOG_KEY = "tallyAndThymeEatenLog";
+const EATEN_COOLDOWN_DAYS = 30;
+
+function loadEatenLog() {
+  let log;
+  try {
+    log = JSON.parse(localStorage.getItem(EATEN_LOG_KEY) || "{}");
+  } catch {
+    return {};
+  }
+  const cutoff = Date.now() - EATEN_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
+  let pruned = false;
+  for (const id of Object.keys(log)) {
+    if (log[id] < cutoff) { delete log[id]; pruned = true; }
+  }
+  if (pruned) persistEatenLog(log);
+  return log;
+}
+function persistEatenLog(log) {
+  try {
+    localStorage.setItem(EATEN_LOG_KEY, JSON.stringify(log));
+  } catch {}
+}
+function markEaten(id) {
+  const log = loadEatenLog();
+  log[id] = Date.now();
+  persistEatenLog(log);
+}
+function unmarkEaten(id) {
+  const log = loadEatenLog();
+  delete log[id];
+  persistEatenLog(log);
+}
+function cooldownDaysLeft(id) {
+  const log = loadEatenLog();
+  if (!log[id]) return 0;
+  const msLeft = log[id] + EATEN_COOLDOWN_DAYS * 24 * 60 * 60 * 1000 - Date.now();
+  return Math.max(1, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+}
+
+// ---------- Export mapping ----------
+// "15 min", "2 hr 15 min", "40 min (plus marinating)" -> minutes.
+function parseMinutes(time) {
+  const h = /(\d+)\s*hr/.exec(time);
+  const m = /(\d+)\s*min/.exec(time);
+  if (!h && !m) return null;
+  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+}
+
+// The importer understands g/ml/tbsp/tsp. Count-style units ("clove",
+// "can", "onion", ...) become "piece", with the original unit kept in
+// the note so nothing is lost.
+const PASSTHROUGH_UNITS = ["g", "ml", "tbsp", "tsp"];
+function exportIngredient([key, amount]) {
+  const ing = ING[key];
+  if (PASSTHROUGH_UNITS.includes(ing.unit)) {
+    return { name: ing.name, amount, unit: ing.unit, note: null };
+  }
+  let note = ing.unit;
+  if (ing.packSize === 1 && /\d/.test(ing.packLabel) && ing.packLabel.includes(ing.unit)) note = ing.packLabel; // "400 g can"
+  else if (ing.unit === "piece" || ing.name.includes(ing.unit)) note = null; // "tortilla wraps" + "wrap" says nothing new
+  return { name: ing.name, amount, unit: "piece", note };
+}
+
+// Per serving, from NEVO via recipeNutrition; one decimal is plenty.
+function exportNutrition(r) {
+  const n = recipeNutrition(r);
+  const round = (v) => Math.round(v * 10) / 10;
+  if (!n) return { kcal: typeof r.calories === "number" ? r.calories : null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, sugar_g: null, salt_g: null };
+  const v = n.values;
+  return { kcal: r.calories, protein_g: round(v.protein), carbs_g: round(v.carbs), fat_g: round(v.fat), fiber_g: round(v.fiber), sugar_g: round(v.sugar), salt_g: round(v.salt) };
+}
+
+function exportRecipe(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    servings: RECIPE_SERVINGS,
+    nutrition_per_portion: exportNutrition(r),
+    ingredients: r.use.map(exportIngredient),
+    steps: [...r.steps],
+    prep_minutes: parseMinutes(r.time),
+    tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : [])],
+  };
+}
+
+// The ItGetsBetter import file for a list of { date, slot, portions,
+// recipeId } entries. No meal times, only slots.
+const APP_NAME = "Tally and Thyme";
+function buildItGetsBetterExport(entries, from, to, kcalTarget = null) {
+  const planned = entries
+    .filter(e => RECIPES.some(r => r.id === e.recipeId))
+    .sort((a, b) => a.date.localeCompare(b.date) || MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
+  const recipeIds = [...new Set(planned.map(e => e.recipeId))];
+  const now = new Date();
+  return {
+    format: "itgetsbetter-meal-plan",
+    version: 1,
+    source: { app: APP_NAME, exported_at: now.toISOString().replace(/\.\d{3}Z$/, "Z"), nutrition_data: HAS_NUTRITION ? NUTRITION_SOURCE : null },
+    range: { from, to },
+    settings: { daily_kcal_target: kcalTarget },
+    recipes: recipeIds.map(id => exportRecipe(RECIPES.find(r => r.id === id))),
+    plan: planned.map(e => ({
+      date: e.date,
+      slot: e.slot,
+      time: null,
+      portions: e.portions,
+      recipe_id: e.recipeId,
+    })),
+  };
+}
+
+// Local dates as YYYY-MM-DD (no timezone shifts).
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function downloadJSON(data, filename) {
+  const blob = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 // ---------- Settings (localStorage) ----------
 // strictGroups: never put two variations of the same meal (same recipe
 //               `group`) in one plan, instead of the default heavy penalty
@@ -391,20 +670,24 @@ function takeFromPantry(recipe) {
 //               were moved; `weights` is only read for "custom", so preset
 //               weights tuned in code reach everyone on a preset.
 const SETTINGS_KEY = "tallyAndThymeSettings";
-const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights } };
+// mealSlots:    which meals the main page plans per day (dinner only, or
+//               any mix of breakfast / lunch / dinner / snack).
+const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"] };
 
 function loadSettings() {
   try {
     const s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
     if (s.goal !== "custom" && !PLAN_GOALS[s.goal]) s.goal = DEFAULT_GOAL;
+    s.mealSlots = Array.isArray(s.mealSlots) ? MEAL_SLOTS.filter(m => s.mealSlots.includes(m)) : ["dinner"];
+    if (!s.mealSlots.length) s.mealSlots = ["dinner"];
     return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
 }
 function goalWeights() {
-  // Custom weights saved before a term existed (e.g. pantry) default it to 0.
-  return settings.goal === "custom" ? { pantry: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
+  // Custom weights saved before a term existed (pantry, nutrition) default it to 0.
+  return settings.goal === "custom" ? { pantry: 0, nutrition: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
 }
 function persistSettings(s) {
   try {
