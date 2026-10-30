@@ -1,0 +1,256 @@
+# Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
+
+**Status:** agreed plan, not yet built
+**Last updated:** 30 October 2026
+
+## How to use this document
+
+This is the committed plan for the next round of work, in build order. It differs from `Tally-and-Thyme-Future-Ideas.md`, which is an unprioritized backlog: everything here has been decided and is meant to be built, phase by phase. When a phase ships, update `Tally-and-Thyme-SAD.md` to describe the new present state, tick the phase off here, and remove any overlapping entries from the Future Ideas doc.
+
+Each phase lists its goal, the concrete changes (data, algorithm, UI), and what "done" means.
+
+---
+
+## 0. Decisions already made
+
+These were settled while planning and should not be re-litigated during the build:
+
+| Topic | Decision |
+|---|---|
+| Similar recipes | Group near-identical recipes into **variation groups**. Exact duplicates are merged into one recipe. |
+| Group strictness | **Soft by default:** a second recipe from the same group is allowed but heavily penalized. A setting in the app switches to **strict** (never two from one group in a plan). |
+| Breakfast / lunch / snack content | Both **full recipes** and **simple items** (no cooking steps, e.g. yogurt with fruit, a cheese sandwich) are allowed. |
+| Leftovers | **Not modelled in the app at all.** Every slot that's turned on gets a real recipe or item. Eating leftovers instead of a planned meal is something the user does in real life, not something the app plans. |
+| Meal times | **No times.** Plans only say which slot (breakfast, lunch, dinner, snack). The export sends `time: null`. |
+| Pricing | Whole-pack pricing at Dutch supermarket prices stays at the center of every mode. That's what sets this app apart from other meal planners. |
+
+---
+
+## 1. Findings that motivated this plan
+
+### 1.1 Why similar meals cluster
+
+The generator (`generatePlan()` in `app.js`) scores each candidate by **marginal cost**, i.e. how much the plan's total goes up if this recipe is added. Once one tortilla recipe has bought an 8-pack of wraps and a can of black beans, every other tortilla-and-bean recipe becomes almost free to add, so it wins. The reuse logic itself creates the clusters. Fixing this needs both data (knowing which recipes are "the same kind of meal") and an algorithm change (a variety penalty that pushes back against cheap-but-repetitive picks).
+
+### 1.2 Measured similarity in the current data (264 recipes, 248 ingredients)
+
+Measured with ingredient overlap (Jaccard similarity), ignoring staples such as garlic, onion and oil:
+
+- **60 recipe pairs** share at least 50% of their ingredients.
+- **17 recipes** use tortillas or black beans.
+- Examples:
+  - Bratwurst with Sauerkraut & Mash ↔ Estonian Sausage with Mash & Sauerkraut: **100%** (a true duplicate)
+  - Butter Chicken with Rice ↔ Chicken Tikka Masala: 88%
+  - Lamb Koftas with Tahini Sauce ↔ Khorovats: 86%
+  - Chicken & Rice Bowl ↔ Chicken Stir Fry: 80%
+  - Several West/Central African peanut-and-greens stews and okra-fish stews, at 56–75%
+- **Ingredient overlap alone misses dish-type similarity.** Black Bean Tacos ↔ Bean & Cheese Quesadillas only score 60%, yet on a menu they feel like the same meal. By name there are also 26 soups and 11 curries.
+
+Conclusion: comparing ingredients is a good way to *find* candidate groups, but the groups and dish types themselves need a human review pass.
+
+### 1.3 State of the planner and export
+
+`plan.html` / `planner.js` already support `breakfast`, `lunch`, `dinner` and `snack` slots, and the ItGetsBetter export format carries them. However:
+
+- "Fill" only fills **dinners**.
+- It forces a **time** on every entry.
+- There is almost no breakfast or lunch content: no breakfast recipes, and only 7 recipes tagged `lunchbox`.
+
+---
+
+## 2. Phase 1 — Variety
+
+**Goal:** a generated plan never feels repetitive, even when repetition would be cheapest.
+
+### 2.1 Data (`data.js`)
+
+New optional fields per recipe:
+
+```js
+{
+  group:   "tortilla-beans",   // variation group id; recipes sharing it are variations of one meal
+  format:  "wrap",             // dish type: wrap | soup | curry | stew | rice-bowl | pasta | bake | salad | skillet | dumpling | grill | sandwich | ...
+  protein: "beans",            // main protein: chicken | beef | pork | fish | egg | beans | lentils | tofu | cheese | none | ...
+  carb:    "tortilla",         // carrier: rice | pasta | potato | bread | tortilla | noodles | grain | none | ...
+}
+```
+
+- `protein` can start from the existing `PROTEIN_INGREDIENT_MAP` derivation in `app.js` and then be corrected by hand.
+- **Merge exact duplicates** (first case: Bratwurst / Estonian Sausage). Remove the redundant recipe, and if it had a distinct name or cuisine worth keeping, mention it in the remaining recipe's description or tags.
+- **Review step:** before the generator changes, produce a list of the proposed groups for the user to approve.
+
+### 2.2 Algorithm (`app.js`)
+
+- Add a **variety penalty** to candidate scoring, in euros so it combines directly with marginal cost:
+  - same `group` as an already-selected recipe → large penalty (soft mode), or the candidate is excluded entirely (strict mode)
+  - same `format` → medium penalty, growing with each repeat
+  - same `protein` / same `carb` → small penalty each
+- The exact penalty sizes get tuned by generating many plans and checking (a) how often a group repeats and (b) how much the average plan cost goes up.
+
+### 2.3 UI
+
+- **Recipe popup:** a "Variations" line listing the other recipes in the same group, each clickable to swap.
+- **Settings panel** (new, saved to `localStorage`): first setting is *Variation groups: Soft / Strict*. Later phases add their defaults here too.
+
+### 2.4 Tooling
+
+- `tools/similarity.js` (Node, run manually): lists recipe pairs above an overlap threshold and points out recipes with no `group` / `format`. This is the first step toward the "checked-in validation script" item in Future Ideas.
+
+**Done when:** 50 generated plans with default settings contain no repeated group, and no format more than twice in a 5-dinner plan, unless filters leave no alternative; strict mode never repeats a group; the user has approved the groups.
+
+---
+
+## 3. Phase 2 — Plan goals
+
+**Goal:** the user picks what the plan should optimize for, instead of one hard-coded behavior.
+
+### 3.1 Algorithm
+
+Refactor candidate scoring into one function with weights:
+
+```
+score = w_cost      × marginal cost
+      + w_variety   × variety penalty        (Phase 1)
+      − w_pantry    × value of pantry items used   (Phase 3)
+      − w_nutrition × nutrient gaps filled         (Phase 5)
+      + w_time      × prep-time / effort cost
+```
+
+The existing temperature-based weighted-random pick and the two-phase budget-reserve logic stay; they just consume this score instead of raw marginal cost.
+
+### 3.2 Presets
+
+| Preset | Emphasis |
+|---|---|
+| Use up packs (default, today's behavior) | marginal cost with reuse, normal variety |
+| Cheapest | lowest total cost, weaker variety |
+| Variety | strong variety penalty, light cost weight |
+| Use what I have | pantry weight high (available after Phase 3) |
+| Balanced nutrition | nutrition weight high (available after Phase 5) |
+| Quick | low prep time and effort |
+
+An "Advanced" section exposes the raw weights as sliders. A preset that depends on a phase not yet built stays hidden until then.
+
+### 3.3 Lock and reroll
+
+Each meal card gets a lock toggle. Generating again keeps locked meals and fills the rest around them, with reuse scoring including the locked meals. (This combines "Lock a recipe" and "Partial regenerate" from Future Ideas.)
+
+**Done when:** each visible preset produces measurably different plans (cost, variety, prep time), and locked meals survive regeneration.
+
+---
+
+## 4. Phase 3 — Pantry ("what I already have")
+
+**Goal:** the app knows what's in the cupboard and can plan around it.
+
+### 4.1 Data and state
+
+- Pantry stored in `localStorage`: `{ [ingredientKey]: { state: "staple" | "full" | "partial", amount?: number, useSoon?: boolean } }`
+  - **staple**: always on hand (salt, oil, rice); always free, never on the shopping list.
+  - **full**: one unopened pack.
+  - **partial**: a specific amount left, in the ingredient's unit.
+  - **useSoon**: flag for things that should be used up first.
+
+### 4.2 Algorithm
+
+- `planCost()` subtracts pantry amounts before rounding up to packs, so owned stock is free up to what's there.
+- With **Use what I have** on (preset or toggle), recipes using pantry items, especially `useSoon` ones, get a bonus.
+
+### 4.3 UI
+
+- Pantry screen: searchable ingredient list with the three states, an amount field for partial, and a "use soon" flag.
+- Shopping list / ledger: shows "already have" for covered items and only counts what still needs buying.
+- Optional "I cooked this" action subtracts the recipe's amounts from the pantry. This is the first step toward multi-week pantry tracking.
+
+**Done when:** marking ingredients as owned lowers plan cost correctly, they drop off the shopping list, and "use what I have" visibly favors them.
+
+---
+
+## 5. Phase 4 — Plan the whole day and export it
+
+**Goal:** generate a full planning grid (breakfast, lunch, dinner, snacks) and export it to ItGetsBetter.
+
+### 5.1 Content
+
+- New recipe field `meals: ["breakfast"] | ["lunch", "dinner"] | ...`. Existing recipes get `["dinner"]`; the 7 `lunchbox` ones also get `"lunch"`.
+- New content type **simple item**: ingredients and amounts, no cooking steps (e.g. "Yogurt with banana & granola", "Cheese sandwich (2 slices)", "Apple"). Priced through the same pack logic, so a breakfast's yogurt and a dinner sauce share one tub. Stored in the same `RECIPES` array with `kind: "item"`, or in a separate `ITEMS` array; decide when building.
+- Target content: about **15–20 breakfasts**, **15–20 lunches**, and a set of simple snack items. The same sourced-price standards apply to any new ingredients.
+
+### 5.2 Planner (`plan.html` / `planner.js`)
+
+- **Plan setup:** date range plus slot checkboxes (breakfast / lunch / dinner / snack), applied as a default pattern to every day and adjustable per day.
+- **Fixed meals:** pin an item to a slot on chosen days (e.g. "oatmeal every weekday breakfast"). Fixed meals take part in pack-reuse scoring.
+- **Generate** fills every enabled slot using the Phase 1–3 scoring, with each slot drawn only from content whose `meals` includes it. Variety is checked within each slot type (no three identical lunches) and across the plan.
+- **Remove times:** drop the time inputs and the "Dinner time" field; entries carry only `date`, `slot`, `portions`, `recipeId`.
+- **No leftovers:** every enabled slot gets real content.
+
+### 5.3 Export
+
+- The format stays the same (`itgetsbetter-meal-plan`, version 1). Changes:
+  - `time` is always `null`.
+  - Simple items export as recipes with `steps: []` and `prep_minutes: null` or a small value.
+  - Plan entries sort by date, then slot order (breakfast, lunch, dinner, snack).
+
+**Done when:** one press produces a full week with every enabled slot filled, prices it as one combined shopping list, and the export imports cleanly into ItGetsBetter.
+
+---
+
+## 6. Phase 5 — Nutrition and a complete-diet mode
+
+**Goal:** real nutrient data per ingredient, and a plan mode that covers daily needs.
+
+### 6.1 Data source
+
+- **Preferred: NEVO** (RIVM, Dutch food composition database), version 2025/9.0: 2,328 foods, about 130 nutrients including vitamins and minerals, per 100 g edible part. It matches Dutch products.
+  - **Terms of use (checked 30 Oct 2026, [conditions PDF](https://www.rivm.nl/sites/default/files/2025-11/Conditions-of-use-NEVO-online-2025-dataset.pdf)):** requesting the dataset counts as agreeing to them. They allow our use, with these rules:
+    - **Values unchanged:** NEVO values may not be modified. Our own values for ingredients NEVO lacks are allowed, but must be clearly marked as additions and say which ingredients they apply to.
+    - **Reference required:** any nutrition output must state *"Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven"* (or *"… and other data sources"* once we add our own values). Put it in the app footer and recipe popup, and in the export's `source`.
+    - **No charging:** users may not be charged for the use of the data. Fine while the app is free; if it ever becomes paid or gets a subscription, ask RIVM first (nevo@rivm.nl).
+    - **Updates:** RIVM asks users to switch to new NEVO versions when released (announced in the Dutch "RIVM Nieuwsbrief Voeding").
+  - The raw dataset lives locally in `sources/nevo-2025/`, which `.gitignore` excludes; commit only the generated `nutrition.js` subset. Anyone else working on this needs to download NEVO themselves (accepting the terms) and place it there.
+- **Fallback: USDA FoodData Central** (public domain) for any ingredient NEVO doesn't cover.
+
+### 6.2 Data work
+
+- Per ingredient in `ING`: `nutrition: { source: "NEVO", code: <id> }` plus `gramsPerUnit` for count units (clove, can, onion, egg, wrap, slice, ...).
+- A small build-free script turns the source dataset into a compact `nutrition.js` holding only the nutrients in use, so the app doesn't ship the full dataset.
+- Recipe nutrition is computed from ingredients and replaces the hand-estimated `calories`. The export's `nutrition_per_portion` fields (protein, carbs, fat, fiber, sugar, salt) get filled in.
+
+### 6.3 Health mode
+
+- Daily reference values from the Dutch Health Council (Gezondheidsraad) for an adult; the per-person profile is configurable in Settings.
+- **Balanced nutrition** preset scores candidates by how much they close the plan's remaining nutrient gaps across the week.
+- Planner shows per-day and per-week coverage bars per nutrient.
+- Keep the existing disclaimer: planning aid, not medical advice.
+- This only makes sense once breakfasts and lunches exist (Phase 4); dinners alone can't cover daily needs.
+
+**Done when:** every ingredient has nutrition data or is explicitly marked as missing, recipe nutrition is computed rather than hand-entered, and the health preset measurably raises weekly nutrient coverage compared with the default.
+
+---
+
+## 7. Throughout
+
+- Update `Tally-and-Thyme-SAD.md` at the end of each phase.
+- Remove ideas from `Tally-and-Thyme-Future-Ideas.md` once covered here (Lock a recipe, Partial regenerate, Fuller nutrition data, the first step of multi-week pantry tracking, the validation script).
+- Bump the service-worker cache version in `sw.js` whenever shipped files change, so installed copies update.
+- New files (`nutrition.js`, `settings`-related code) must be added to the service-worker precache list.
+
+---
+
+## 8. Inspiration from other apps
+
+| App | Feature borrowed |
+|---|---|
+| Eat This Much | Generating per meal slot; recurring / fixed foods; swapping a single meal; nutrition targets |
+| Mealime | A small, curated recipe set and one combined shopping list; simplicity as a feature |
+| Plan to Eat / Paprika | Calendar-style planning; shopping list grouped by aisle; pantry staples left off the list |
+| Roux, Tasty Tray, FreshPlan, Menu Miser | Plan around what you have first; "missing ingredients" view; use-soon priority |
+
+Sources:
+- [Eat This Much review](https://macaron.im/blog/eat-this-much-review), [Eat This Much on the App Store](https://apps.apple.com/app/id981637806)
+- [Best meal planning apps compared](https://grate-six.vercel.app/blog/best-meal-planning-app), [Fortune: best meal planning apps](https://fortune.com/article/best-meal-planning-apps)
+- [Plan to Eat: saving money on groceries](https://www.plantoeat.com/blog/2026/06/whats-the-best-app-for-saving-money-on-groceries/)
+- [Roux Meal Planner](https://mwm.ai/apps/roux-meal-planner/6772749400), [Tasty Tray](https://apps.apple.com/app/6743952987), [FreshPlan](https://apps.apple.com/ca/app/freshplan/id6759577803), [Menu Miser](https://mwm.ai/apps/menu-miser/6758177930)
+- [RIVM: about NEVO data](https://www.rivm.nl/en/dutch-food-composition-database/about-nevo-data), [RIVM: requesting the NEVO dataset](https://www.rivm.nl/en/dutch-food-composition-database/use-of-nevo-online/request-dataset)
+
+Many of the app sources are vendor or review blogs; feature details may have changed since.
