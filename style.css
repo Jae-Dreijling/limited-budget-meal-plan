@@ -82,6 +82,37 @@ body {
 .pl-lock.active { background: var(--mustard); border-color: var(--mustard); color:#20291f; font-weight:600; }
 .pl-card.locked { border-color: rgba(216,169,59,0.55); }
 
+.pl-ledger-row.covered .pl-ledger-price { color: var(--sage); }
+.pl-ledger-row.covered .pl-ledger-name { color: var(--chalk-dim); }
+.pl-have {
+  font-size:10px; text-transform:uppercase; letter-spacing:0.06em; padding:1px 7px; border-radius:20px; margin-left:4px;
+  background: rgba(143,174,139,0.14); color: var(--sage); border:1px solid rgba(143,174,139,0.3);
+}
+
+.pl-pantry { margin:-8px 0 22px; }
+.pl-pantry summary { cursor:pointer; display:inline-block; }
+.pl-pantry-count { text-transform:none; letter-spacing:0; }
+.pl-pantry-body {
+  margin-top:10px; padding:12px; border-radius:10px; background: rgba(0,0,0,0.15); border:1px solid var(--rule);
+  display:flex; flex-direction:column; gap:10px;
+}
+.pl-pantry-body .pl-setting-help { margin:0; }
+.pl-pantry-body .pl-save-input { flex:none; }
+.pl-pantry-row {
+  display:flex; align-items:center; justify-content:space-between; gap:8px 14px; flex-wrap:wrap;
+  padding:8px 0; border-top:1px solid var(--rule);
+}
+.pl-pantry-row:first-child { border-top:none; }
+.pl-pantry-name { font-size:13px; text-transform:capitalize; flex: 1 1 180px; }
+.pl-pantry-row.owned .pl-pantry-name { color: var(--sage); }
+.pl-pantry-pack { text-transform:none; font-size:11px; color: var(--chalk-dim); margin-left:4px; }
+.pl-pantry-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.pl-pantry-amount { width:76px; }
+.pl-pantry-unit { font-size:12px; color: var(--chalk-dim); }
+.pl-pantry-soon { font-size:12px; color: var(--chalk-dim); display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
+.pl-pantry-soon input { accent-color: var(--mustard); }
+.pl-cooked-btn:hover { border-color: var(--sage); color: var(--sage); }
+
 .pl-goals { margin:-8px 0 22px; }
 .pl-goal-help { margin:8px 0 0; }
 .pl-goal-advanced { margin-top:10px; }

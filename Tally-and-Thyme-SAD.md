@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 4.2
+**Version:** 4.3
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -34,6 +34,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
 - Lets you pick what a plan aims for: **Use up packs** (default), **Cheapest**, **Variety** or **Quick**, or a custom mix via sliders. Shows "Left in packs": roughly how much of what you bought would be left over in opened packs that won't keep.
 - Lets you **lock** meals you like and reroll the rest around them.
+- Keeps a **pantry** of what you already have (always have / unopened packs / some left, optionally "use soon"). Owned items are free in plans and marked "in your pantry" on the shopping list; the **Use what I have** goal builds plans around them, and "Cooked it" in a recipe popup takes its amounts out of the pantry.
 - Shows, per ingredient, exactly how much is needed, how many retail packs that requires, and the resulting cost, rounded up to whole packs since that's what you actually pay for in a shop.
 - Shows how many meals in the plan use each ingredient, via a tally-mark visual.
 - Shows each recipe's effort tier (`quick` / `moderate` / `involved`), prep time, and an estimated calorie count.
@@ -45,7 +46,7 @@ Right now it's a personal tool, built for a household of two (three servings per
 
 ## 1.4 What It Currently Does Not Do
 
-- It doesn't know your actual pantry stock. It assumes you're starting from zero each week.
+- It only knows your pantry as far as you enter it. It doesn't add your shopping to the pantry automatically, and doesn't track expiry dates beyond a manual "use soon" flag.
 - It doesn't track partial ingredient depletion across separate weekly plans. Each "Generate" is a fresh calculation; saved menus are just a labeled snapshot you can reload, not a running pantry ledger across weeks.
 - It doesn't fetch or suggest new recipes. The pool is a fixed, hand-authored list (currently 264 recipes).
 - It doesn't adjust for allergies, and the only diet filter today is `vegetarian`. There's no verified allergen model (nut-free, gluten-free, etc. are deliberately not offered; see §2.10 for why that was a conscious decision, not an oversight).
@@ -227,6 +228,8 @@ Given a set of recipes, this function:
 
 This fixes a bug identified early in development: ingredient cost must be based on cumulative demand across the whole plan, rounded up to whole packs, not priced per-recipe in isolation. A recipe needing 300g of pasta and another needing 300g of the same pasta must jointly trigger a second 500g bag, not be treated as two independent "sub-pack" purchases.
 
+With a pantry (§2.6.6), step 2 first takes what's owned: `fromPantry = min(needed, owned)`, and only `needed − fromPantry` is rounded up to packs. The breakdown carries `fromPantry` so the ledger can say "in your pantry". `planCost` also returns `leftover` and `pantryUsed`, used for plan-goal scoring (§2.5.6).
+
 ### 2.5.2 Tag taxonomy — `TAG_CATEGORIES` / `TAG_META` (`app.js`)
 
 Filtering is built on a small, centralized taxonomy registry rather than treating `recipe.tags` as one flat, ungrouped list. The original flat tag list didn't scale as more tags got added, and scattering "which category does this tag belong to" logic across the rendering code would mean every future category needs edits in multiple places. Instead:
@@ -310,28 +313,30 @@ With it, the same measurement drops to about 3.5% and 1.8%, at roughly €1–2.
 
 **Strict mode.** With the "Similar recipes: Strict" setting (§2.6.4), `strictGroups` is true and a candidate sharing a `group` with any selected recipe is excluded outright in both phases instead of penalized.
 
-**Plan goals — `PLAN_GOALS` / `scoreCandidate`.** A candidate's score (lower is better) is a weighted sum of four terms, all in euros or euro-equivalents:
+**Plan goals — `PLAN_GOALS` / `scoreCandidate`.** A candidate's score (lower is better) is a weighted sum of five terms, all in euros or euro-equivalents:
 
 ```
 score = w.cost     × marginal cost
       + w.leftover × change in "left in packs" (negative when it uses up an opened pack)
       + w.variety  × variety penalty
       + w.time     × prep minutes / 15
+      − w.pantry   × change in pantry value used (§2.6.6)
 ```
 
 "Left in packs" (`planCost(...).leftover`) is the euro value of what's still in bought packs after the plan, counting only ingredients that spoil once opened: `LONG_KEEPING` in `data.js` (rice, pasta, flours, dried goods, frozen veg, onions, garlic, potatoes, ...) and anything measured in tbsp / tsp / cube / pinch are left out. Prep minutes are parsed from `recipe.time` by `recipeMinutes`.
 
 The user picks a preset, or moves the Advanced sliders to make a custom mix. Preset weights were tuned by simulating 300 plans per preset:
 
-| Preset | cost | leftover | variety | time | €45, 5 dinners: spent / left in packs / min per dinner |
-|---|---|---|---|---|---|
-| Use up packs (default) | 1.5 | 1 | 1.5 | 0 | €29.18 / €4.50 / 29 |
-| Cheapest | 3 | 0 | 1.5 | 0 | €27.01 / €5.32 / 27 |
-| Variety | 1 | 0 | 2.5 | 0 | €32.92 / €7.02 / 29 (max 1.05 dinners per dish type) |
-| Quick | 1 | 0.3 | 1.5 | 3 | €31.11 / €6.83 / 21 |
-| *(Phase 1 scoring, for comparison)* | 1 | 0 | 1 | 0 | €32.45 / €6.81 / 29 |
+| Preset | cost | leftover | variety | time | pantry | €45, 5 dinners, empty pantry: spent / left in packs / min per dinner |
+|---|---|---|---|---|---|---|
+| Use up packs (default) | 1.5 | 1 | 1.5 | 0 | 0 | €29.18 / €4.50 / 29 |
+| Cheapest | 3 | 0 | 1.5 | 0 | 0 | €27.01 / €5.32 / 27 |
+| Variety | 1 | 0 | 2.5 | 0 | 0 | €32.92 / €7.02 / 29 (max 1.05 dinners per dish type) |
+| Quick | 1 | 0.3 | 1.5 | 3 | 0 | €31.11 / €6.83 / 21 |
+| Use what I have | 1.5 | 1 | 1.5 | 0 | 2 | same as the default with an empty pantry; see §2.6.6 |
+| *(Phase 1 scoring, for comparison)* | 1 | 0 | 1 | 0 | 0 | €32.45 / €6.81 / 29 |
 
-Weights higher than 1 also sharpen the pick, since the temperature is fixed in euros: "Cheapest" at cost weight 3 behaves close to always taking the cheapest candidate. Variation-group repeats stay at or under ~3% for every preset.
+Weights higher than 1 also sharpen the pick, since the temperature is fixed in euros: "Cheapest" at cost weight 3 behaves close to always taking the cheapest candidate. Variation-group repeats stay at or under ~3% for every preset. Custom weights saved before the pantry term existed get `pantry: 0`.
 
 This is a local greedy heuristic, not an optimal solver. It doesn't guarantee the cheapest possible combination of N recipes for a given budget, only a reasonable one found by making locally-good choices in a randomized order, with a safeguard against under-filling the requested count. At 264 recipes this remains fine in practice, since filtering typically narrows the live pool back down to a manageable size before the algorithm runs.
 
@@ -369,6 +374,30 @@ Per-device preferences are stored as one JSON object under the `localStorage` ke
 ### 2.6.5 Locking meals
 
 Each meal card has a Lock button. Locked ids live in memory only (`lockedIds`), not in `localStorage`: they belong to the plan on screen. While any meal is locked, the Generate button reads "Reroll unlocked", and generating keeps the locked meals and refills the rest around them (§2.5.6). Swapping in a variation moves the lock to the new recipe; loading a saved menu clears all locks.
+
+### 2.6.6 Pantry (`localStorage`)
+
+A collapsible "Pantry" panel lets the user mark what they already have. It's stored under the `localStorage` key `tallyAndThymePantry`, keyed by ingredient:
+
+```js
+{
+  chicken:     { state: "partial", amount: 450, useSoon: true },  // 450 g left, use first
+  coconutmilk: { state: "full", amount: 2 },                      // 2 unopened packs
+  rice:        { state: "staple" },                                // always on hand
+}
+```
+
+- **staple**: always free and never on the shopping list (salt, oil, rice).
+- **full**: `amount` unopened packs. **partial**: `amount` in the ingredient's own unit.
+- **useSoon**: should be used first. Using it counts double toward `pantryUsed`, and any of it the plan doesn't use counts toward "left in packs", since it's about to go off.
+
+`pantryHas(key)` turns an entry into an amount (Infinity for staples). `planCost` uses it, so pantry stock is free everywhere: plan costs, the ledger, the cheapest-dinner check and the popup's "if made on its own" price. Changing the pantry re-prices the plan on screen (same meals) and is part of the Generate fingerprint.
+
+`pantryUsed` is the euro value of owned, non-staple stock the plan uses (use-soon counted double). The **Use what I have** goal adds `pantry: 2`, which subtracts the change in `pantryUsed` from a candidate's score. Owned items are already free under every goal, so plans lean on the pantry anyway; this goal pulls harder. Simulated over 250 plans with 600 g of use-soon chicken, a bag of use-soon spinach, 2 cans of coconut milk, 6 eggs and rice as a staple (€45, 5 dinners): the default goal used €15.42 of pantry stock and spent €20.37; Use what I have used €17.75 and spent €22.02, with the chicken and spinach in 100% of plans.
+
+The panel lists the pantry's contents, or with text in the search box, up to 30 matching ingredients from `ING`. Each row has a state dropdown, an amount field (packs or units) and a use-soon checkbox. Ingredients that disappear from `data.js` are dropped on load.
+
+**Cooked it.** The recipe popup marks ingredients that are in the pantry, and, when the recipe uses any non-staple pantry items, offers "Cooked it: take from pantry": `takeFromPantry(recipe)` subtracts its amounts, removes what's used up, leaves staples alone, and keeps whole unopened packs as unopened. There is no automatic "add my shopping to the pantry" yet; bought items are added by hand.
 
 ## 2.7 Saved Menus (`localStorage`)
 

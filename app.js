@@ -22,21 +22,60 @@ function escapeHtml(s) {
 const LONG_KEEPING_UNITS = ["tbsp", "tsp", "cube", "pinch"];
 const isLongKeeping = (key) => LONG_KEEPING.has(key) || LONG_KEEPING_UNITS.includes(ING[key].unit);
 
+// ---------- Pantry ----------
+// What the user already has, by ingredient key:
+//   { state: "staple" }                 always on hand, always free
+//   { state: "full", amount: packs }    unopened packs
+//   { state: "partial", amount: n }     n of the ingredient's unit left
+//   useSoon: true                       should be used up first
+// Owned stock is free in planCost up to the amount owned; only the rest is
+// rounded up to packs and bought. Loaded from localStorage further down;
+// kept here so the costing code can read it.
+let pantryStock = {};
+
+function pantryHas(key) {
+  const p = pantryStock[key];
+  if (!p) return 0;
+  if (p.state === "staple") return Infinity;
+  if (p.state === "full") return (p.amount || 1) * ING[key].packSize;
+  return p.amount || 0;
+}
+
+// Besides total and leftover (see above), planCost reports `pantryUsed`:
+// the euro value of owned stock the recipes use, counting "use soon" items
+// double. The "Use what I have" weight rewards raising it. Staples don't
+// count, since using salt you always have isn't an achievement. Unused
+// "use soon" stock counts toward `leftover`, since it's about to be waste.
+const USE_SOON_FACTOR = 2;
+
 function planCost(recipes) {
   const totals = {};
   recipes.forEach(r => r.use.forEach(([k, amt]) => { totals[k] = (totals[k] || 0) + amt; }));
   const breakdown = {};
   let total = 0;
   let leftover = 0;
+  let pantryUsed = 0;
   Object.entries(totals).forEach(([k, amt]) => {
     const ing = ING[k];
-    const packs = Math.ceil(amt / ing.packSize - 1e-9);
+    const unitPrice = ing.price / ing.packSize;
+    const have = pantryHas(k);
+    const fromPantry = Math.min(amt, have);
+    const packs = Math.max(0, Math.ceil((amt - fromPantry) / ing.packSize - 1e-9));
     const cost = packs * ing.price;
-    breakdown[k] = { amount: amt, packs, cost };
+    breakdown[k] = { amount: amt, fromPantry, packs, cost };
     total += cost;
-    if (!isLongKeeping(k)) leftover += (packs * ing.packSize - amt) / ing.packSize * ing.price;
+    if (!isLongKeeping(k)) leftover += (packs * ing.packSize - (amt - fromPantry)) * unitPrice;
+    const p = pantryStock[k];
+    if (p && p.state !== "staple") {
+      pantryUsed += fromPantry * unitPrice * (p.useSoon ? USE_SOON_FACTOR : 1);
+      if (p.useSoon) leftover += (have - fromPantry) * unitPrice;
+    }
   });
-  return { total, leftover, breakdown };
+  // Use-soon stock the plan doesn't touch at all is still about to go off.
+  Object.entries(pantryStock).forEach(([k, p]) => {
+    if (p.useSoon && p.state !== "staple" && !totals[k] && ING[k]) leftover += pantryHas(k) * ING[k].price / ING[k].packSize;
+  });
+  return { total, leftover, pantryUsed, breakdown };
 }
 
 function cheapestFullCost(pool) {
@@ -51,6 +90,7 @@ function buildPlanResult(selected, budgetAmount, requested) {
       name: ING[key].name,
       packLabel: ING[key].packLabel,
       amount: v.amount,
+      fromPantry: v.fromPantry,
       packs: v.packs,
       cost: v.cost,
       meals: selected.filter(r => r.use.some(u => u[0] === key)).length,
@@ -121,6 +161,8 @@ function sharesGroup(recipe, selected) {
 //             (negative when the recipe uses up something already bought)
 //   variety:  the variety penalty above
 //   time:     prep time, at €1 per PREP_MINUTES_PER_EURO minutes
+//   pantry:   value of owned stock the recipe uses (see Pantry); subtracted,
+//             so a higher weight pulls harder toward what you already have
 // Presets are just named weight sets; the Advanced sliders edit the
 // weights directly, which turns the goal into "custom".
 const PREP_MINUTES_PER_EURO = 15;
@@ -128,22 +170,27 @@ const PLAN_GOALS = {
   packs: {
     label: "Use up packs",
     help: "Spends little and finishes what it opens, so less ends up half-used in the fridge.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0 },
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0 },
   },
   cheapest: {
     label: "Cheapest",
     help: "The lowest shopping bill, with a bit less care for variety.",
-    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0 },
+    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0 },
   },
   variety: {
     label: "Variety",
     help: "As different as possible: dish types, proteins and carbs all change. Costs a bit more.",
-    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0 },
+    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0 },
   },
   quick: {
     label: "Quick",
     help: "Favors short prep times, still keeping an eye on cost.",
-    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3 },
+    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0 },
+  },
+  pantry: {
+    label: "Use what I have",
+    help: "Builds the plan around what's in your pantry, especially things marked 'use soon'.",
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2 },
   },
 };
 const DEFAULT_GOAL = "packs";
@@ -159,7 +206,8 @@ function scoreCandidate(recipe, trial, current, selected, weights) {
   return weights.cost * (trial.total - current.total) +
     weights.leftover * (trial.leftover - current.leftover) +
     weights.variety * varietyPenalty(recipe, selected) +
-    weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO;
+    weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO -
+    (weights.pantry || 0) * (trial.pantryUsed - current.pantryUsed);
 }
 
 // options:
@@ -668,6 +716,42 @@ function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
 }
 
+// ---------- Pantry (localStorage) ----------
+// Shape and meaning: see Pantry near planCost.
+const PANTRY_KEY = "tallyAndThymePantry";
+
+function loadPantry() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(PANTRY_KEY) || "{}");
+    // Drop ingredients that no longer exist in data.js.
+    return Object.fromEntries(Object.entries(stored).filter(([k]) => ING[k]));
+  } catch {
+    return {};
+  }
+}
+function persistPantry() {
+  try {
+    localStorage.setItem(PANTRY_KEY, JSON.stringify(pantryStock));
+  } catch {}
+}
+pantryStock = loadPantry();
+
+// After cooking a recipe: take its amounts out of the pantry. Staples stay;
+// anything used up is removed.
+function takeFromPantry(recipe) {
+  recipe.use.forEach(([k, amt]) => {
+    const p = pantryStock[k];
+    if (!p || p.state === "staple") return;
+    const left = pantryHas(k) - amt;
+    const packSize = ING[k].packSize;
+    if (left <= 0) delete pantryStock[k];
+    // Taking whole packs out of unopened ones leaves the rest unopened.
+    else if (p.state === "full" && amt % packSize === 0) pantryStock[k] = { ...p, amount: left / packSize };
+    else pantryStock[k] = { ...p, state: "partial", amount: Math.round(left * 100) / 100 };
+  });
+  persistPantry();
+}
+
 // ---------- Current plan (localStorage) ----------
 // The last generated or loaded plan's recipe ids, so the week planner page
 // (plan.html) can lay those dinners out over dates.
@@ -699,7 +783,8 @@ function loadSettings() {
   }
 }
 function goalWeights() {
-  return settings.goal === "custom" ? settings.weights : PLAN_GOALS[settings.goal].weights;
+  // Custom weights saved before a term existed (e.g. pantry) default it to 0.
+  return settings.goal === "custom" ? { pantry: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
 }
 function persistSettings(s) {
   try {
@@ -755,11 +840,11 @@ generateBtn.addEventListener("click", () => {
       // Same budget, dinner count, matching pool, settings and locks as last
       // time = a true regenerate, so ramp the sharing temperature up one
       // notch. Anything actually different (a slider moved, a filter,
-      // setting or lock changed) is a fresh request and should start back
+      // setting, lock or pantry item changed) is a fresh request and should start back
       // at fully sharing-optimized.
       const weights = goalWeights();
       const fingerprint = [budget, mealCount, settings.strictGroups, JSON.stringify(weights),
-        locked.map(r => r.id).sort().join(","), pool.map(r => r.id).sort().join(",")].join("|");
+        locked.map(r => r.id).sort().join(","), JSON.stringify(pantryStock), pool.map(r => r.id).sort().join(",")].join("|");
       regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
       lastGenerateFingerprint = fingerprint;
       plan = generatePlan(budget, mealCount, pool, regenerateAttempt, { strictGroups: settings.strictGroups, weights, locked });
@@ -862,6 +947,7 @@ const WEIGHT_LABELS = {
   leftover: "Finish opened packs",
   variety: "Variety",
   time: "Short prep time",
+  pantry: "Use what I have",
 };
 
 function renderGoalChips() {
@@ -902,6 +988,99 @@ goalSlidersEl.addEventListener("input", (e) => {
   renderGoalChips();
 });
 
+// ---------- Pantry panel ----------
+// With an empty search box the list shows what's in the pantry; typing
+// searches every ingredient so new ones can be added.
+const pantrySearchEl = document.getElementById("pantrySearch");
+const pantryListEl = document.getElementById("pantryList");
+const pantryCountEl = document.getElementById("pantryCount");
+const PANTRY_SEARCH_LIMIT = 30;
+const PANTRY_STATES = {
+  none: "Don't have",
+  staple: "Always have",
+  full: "Unopened pack(s)",
+  partial: "Some left",
+};
+
+function pantryRowHTML(key) {
+  const ing = ING[key];
+  const p = pantryStock[key];
+  const state = p ? p.state : "none";
+  let amountHTML = "";
+  if (state === "full") {
+    amountHTML = `<input type="number" class="pl-input pl-pantry-amount" data-field="amount" min="1" step="1" value="${p.amount || 1}" aria-label="Number of packs" />
+      <span class="pl-pantry-unit">× ${escapeHtml(ing.packLabel)}</span>`;
+  } else if (state === "partial") {
+    amountHTML = `<input type="number" class="pl-input pl-pantry-amount" data-field="amount" min="0" step="any" value="${p.amount}" aria-label="Amount left" />
+      <span class="pl-pantry-unit">${plural(ing.unit, p.amount)}</span>`;
+  }
+  const useSoonHTML = state === "full" || state === "partial"
+    ? `<label class="pl-pantry-soon"><input type="checkbox" data-field="useSoon"${p.useSoon ? " checked" : ""} /> use soon</label>`
+    : "";
+  return `
+    <div class="pl-pantry-row${p ? " owned" : ""}" data-key="${key}">
+      <div class="pl-pantry-name">${escapeHtml(ing.name)} <span class="pl-pantry-pack">${escapeHtml(ing.packLabel)}</span></div>
+      <div class="pl-pantry-controls">
+        <select class="pl-input" data-field="state" aria-label="Do you have ${escapeHtml(ing.name)}?">
+          ${Object.entries(PANTRY_STATES).map(([s, label]) => `<option value="${s}"${s === state ? " selected" : ""}>${label}</option>`).join("")}
+        </select>
+        ${amountHTML}
+        ${useSoonHTML}
+      </div>
+    </div>`;
+}
+
+function renderPantry() {
+  const owned = Object.keys(pantryStock);
+  pantryCountEl.textContent = owned.length ? `· ${owned.length} item${owned.length === 1 ? "" : "s"}` : "";
+  const query = pantrySearchEl.value.trim().toLowerCase();
+  const byName = (a, b) => ING[a].name.localeCompare(ING[b].name);
+  if (query) {
+    const matches = Object.keys(ING).filter(k => ING[k].name.toLowerCase().includes(query)).sort(byName);
+    pantryListEl.innerHTML = matches.length
+      ? matches.slice(0, PANTRY_SEARCH_LIMIT).map(pantryRowHTML).join("") +
+        (matches.length > PANTRY_SEARCH_LIMIT ? `<p class="pl-setting-help">${matches.length - PANTRY_SEARCH_LIMIT} more; type more of the name to narrow it down.</p>` : "")
+      : `<p class="pl-setting-help">No ingredient matches "${escapeHtml(query)}".</p>`;
+  } else {
+    pantryListEl.innerHTML = owned.length
+      ? owned.sort(byName).map(pantryRowHTML).join("")
+      : `<p class="pl-setting-help">Nothing in your pantry yet. Search above to add something.</p>`;
+  }
+}
+
+// A pantry change re-prices the plan on screen (same meals, new ledger).
+function pantryChanged() {
+  persistPantry();
+  renderPantry();
+  if (plan && typeof plan === "object") {
+    plan = buildPlanResult(plan.selected, budget, plan.requested);
+    render();
+  }
+}
+
+pantrySearchEl.addEventListener("input", renderPantry);
+pantryListEl.addEventListener("change", (e) => {
+  const row = e.target.closest(".pl-pantry-row");
+  const field = e.target.dataset.field;
+  if (!row || !field) return;
+  const key = row.dataset.key;
+  const current = pantryStock[key];
+  if (field === "state") {
+    const state = e.target.value;
+    if (state === "none") delete pantryStock[key];
+    else if (state === "staple") pantryStock[key] = { state };
+    else if (state === "full") pantryStock[key] = { state, amount: 1, useSoon: Boolean(current && current.useSoon) };
+    else pantryStock[key] = { state, amount: Math.round(ING[key].packSize / 2), useSoon: Boolean(current && current.useSoon) };
+  } else if (field === "amount") {
+    const n = Number(e.target.value);
+    if (!(n > 0)) delete pantryStock[key];
+    else pantryStock[key] = { ...current, amount: current.state === "full" ? Math.round(n) : n };
+  } else if (field === "useSoon") {
+    pantryStock[key] = { ...current, useSoon: e.target.checked };
+  }
+  pantryChanged();
+});
+
 function render() {
   const hasPlan = Boolean(plan && typeof plan === "object");
   if (!hasPlan) lockedIds.clear();
@@ -939,13 +1118,19 @@ function render() {
   `;
   }).join("");
 
+  const ledgerMeta = (row) => {
+    const needed = `${formatAmount(row.key, row.amount)} needed`;
+    if (!row.fromPantry) return `${needed} → ${row.packs} × ${row.packLabel}`;
+    if (!row.packs) return `${needed} → in your pantry`;
+    return `${needed}, ${formatAmount(row.key, row.fromPantry)} from pantry → ${row.packs} × ${row.packLabel}`;
+  };
   const ledgerHTML = result.ledger.map(row => `
-    <div class="pl-ledger-row">
+    <div class="pl-ledger-row${row.fromPantry && !row.packs ? " covered" : ""}">
       <div class="pl-ledger-line1">
         <span class="pl-ledger-name">${row.name}</span>
-        <span class="pl-ledger-price">${eur(row.cost)}</span>
+        <span class="pl-ledger-price">${row.packs ? eur(row.cost) : "have"}</span>
       </div>
-      <div class="pl-ledger-meta">${formatAmount(row.key, row.amount)} needed → ${row.packs} × ${row.packLabel}</div>
+      <div class="pl-ledger-meta">${ledgerMeta(row)}</div>
       <div class="pl-ledger-line3">
         ${tallyHTML(row.meals)}
         <span class="pl-ledger-meals">used in ${row.meals} meal${row.meals > 1 ? "s" : ""}</span>
@@ -1019,8 +1204,9 @@ function renderRecipeModal(recipe) {
   const daysLeft = cooldownDaysLeft(recipe.id);
   const isEaten = daysLeft > 0;
   const standaloneCost = planCost([recipe]).total;
+  const usesPantry = recipe.use.some(([k]) => pantryStock[k] && pantryStock[k].state !== "staple");
   const ingredientsHTML = recipe.use.map(([k, amt]) =>
-    `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}</li>`
+    `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}${pantryStock[k] ? ` <span class="pl-have">in pantry</span>` : ""}</li>`
   ).join("");
   const tagsHTML = recipe.tags.map(t => `<span class="pl-modal-tag">${t}</span>`).join("");
   const stepsHTML = recipe.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("");
@@ -1064,6 +1250,7 @@ function renderRecipeModal(recipe) {
     <ol class="pl-modal-steps">${stepsHTML}</ol>
 
     <div class="pl-modal-actions">
+      ${usesPantry ? `<button type="button" class="pl-modal-report-btn pl-cooked-btn" id="modalCookedBtn" title="Subtract this recipe's amounts from your pantry">Cooked it: take from pantry</button>` : ""}
       <button type="button" class="pl-modal-report-btn" id="modalReportBtn">Report an issue with this recipe</button>
     </div>
     <div class="pl-report-panel" id="reportPanel">
@@ -1099,6 +1286,17 @@ function renderRecipeModal(recipe) {
     render();
     renderRecipeModal(variation);
   }));
+
+  const cookedBtn = document.getElementById("modalCookedBtn");
+  if (cookedBtn) cookedBtn.addEventListener("click", () => {
+    takeFromPantry(recipe);
+    pantryChanged();
+    renderRecipeModal(recipe);
+    const note = document.createElement("span");
+    note.className = "pl-variation-note";
+    note.textContent = "Taken from your pantry.";
+    recipeModalContent.querySelector(".pl-modal-actions").prepend(note);
+  });
 
   document.getElementById("modalReportBtn").addEventListener("click", () => {
     document.getElementById("reportPanel").classList.toggle("open");
@@ -1201,6 +1399,7 @@ updateTagCount();
 renderSettings();
 renderGoalChips();
 renderGoalSliders();
+renderPantry();
 render();
 renderSavedMenus();
 renderEatenList();

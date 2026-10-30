@@ -1,6 +1,6 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** agreed plan; Phases 1–2 done, Phases 3–5 not yet built
+**Status:** agreed plan; Phases 1–3 done, Phases 4–5 not yet built
 **Last updated:** 30 October 2026
 
 ## How to use this document
@@ -144,6 +144,8 @@ Each meal card gets a lock toggle. Generating again keeps locked meals and fills
 ---
 
 ## 4. Phase 3 — Pantry ("what I already have")
+
+**Status: done (30 October 2026).** Pantry panel (always have / unopened packs / some left, plus "use soon"), pantry-aware costing and ledger, a "Use what I have" plan goal with its own slider, and "Cooked it" in the recipe popup. Simulated with a small pantry (use-soon chicken and spinach, coconut milk, eggs, rice), plans used the chicken and spinach in ~100% of cases. Not built: automatically adding a plan's shopping to the pantry after buying. Details in the SAD, §2.6.6.
 
 **Goal:** the app knows what's in the cupboard and can plan around it.
 
