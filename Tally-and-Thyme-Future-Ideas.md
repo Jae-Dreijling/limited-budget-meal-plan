@@ -43,7 +43,6 @@ This is the single biggest architectural change on this list. It affects data, g
 - **Allergen / diet filters beyond `vegetarian`.** The tag system already has a `vegetarian` tag. A proper allergen model (nuts, shellfish, gluten, dairy) as a structured field, not just another free-text tag, would let the UI exclude rather than just filter-toward, and would need to be an AND-NOT rather than the current AND-only tag logic.
 - **Exclude a specific ingredient or tag for one session** (e.g. "no seafood this week") without permanently removing it from the data. Cheap to build on top of the existing `matchingRecipes()` filter, just needs a negative-filter UI alongside the positive tag chips.
 - **Favorite / hide a recipe.** Thumbs up to bias the random scoring toward it, thumbs down to exclude it from generation entirely. Would need its own small `localStorage` entry, similar in shape to saved menus.
-- **Lock a recipe into the next generation** and let the algorithm fill the remaining slots around it. Useful when you already know you want Tuesday's leftovers to be X, and want the rest of the week to reuse its ingredients.
 
 ### Planning & organization
 
@@ -69,7 +68,6 @@ This is the single biggest architectural change on this list. It affects data, g
 
 - **"Surprise me" single-recipe button**, independent of the budget/mealCount flow, for browsing the recipe set rather than planning a week.
 - **History of generated (not just explicitly saved) plans**, so a good result isn't lost just because you forgot to hit Save before closing the tab. Would need to be capped and pruned (e.g. last 10) to avoid unbounded `localStorage` growth.
-- **Partial regenerate.** "Keep 3 of these 5, reroll the rest" instead of the current all-or-nothing Generate button. Would reuse most of the existing `generatePlan` machinery by seeding `selected` with the kept recipes before the greedy loop runs.
 - **Accessibility pass.** Keyboard navigation through tag chips and saved-menu actions, ARIA labeling, visible focus states. Nothing here is currently broken, but nothing has been deliberately checked either.
 
 ### Dev / data tooling

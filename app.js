@@ -14,19 +14,29 @@ function escapeHtml(s) {
 
 // Cost of a set of recipes: sums real quantity needed per ingredient,
 // then rounds UP to whole packs before pricing.
+//
+// `leftover` is the euro value of what's still in the bought packs after
+// the plan, counting only ingredients that spoil once opened. Long-keeping
+// ones (LONG_KEEPING in data.js, plus anything measured in spoons, cubes or
+// pinches) are left out, since a half-used bag of rice isn't waste.
+const LONG_KEEPING_UNITS = ["tbsp", "tsp", "cube", "pinch"];
+const isLongKeeping = (key) => LONG_KEEPING.has(key) || LONG_KEEPING_UNITS.includes(ING[key].unit);
+
 function planCost(recipes) {
   const totals = {};
   recipes.forEach(r => r.use.forEach(([k, amt]) => { totals[k] = (totals[k] || 0) + amt; }));
   const breakdown = {};
   let total = 0;
+  let leftover = 0;
   Object.entries(totals).forEach(([k, amt]) => {
     const ing = ING[k];
     const packs = Math.ceil(amt / ing.packSize - 1e-9);
     const cost = packs * ing.price;
     breakdown[k] = { amount: amt, packs, cost };
     total += cost;
+    if (!isLongKeeping(k)) leftover += (packs * ing.packSize - amt) / ing.packSize * ing.price;
   });
-  return { total, breakdown };
+  return { total, leftover, breakdown };
 }
 
 function cheapestFullCost(pool) {
@@ -51,6 +61,7 @@ function buildPlanResult(selected, budgetAmount, requested) {
     selected,
     spent: current.total,
     remaining: budgetAmount - current.total,
+    leftover: current.leftover,
     ledger,
     requested,
   };
@@ -102,9 +113,64 @@ function sharesGroup(recipe, selected) {
   return Boolean(recipe.group) && selected.some(s => s.group === recipe.group);
 }
 
-function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, strictGroups = false) {
-  const selected = [];
-  let current = planCost([]);
+// ---------- Plan goals ----------
+// What a plan optimizes for. Every candidate gets one score (lower is
+// better), a weighted sum of four terms, all in euros or euro-equivalents:
+//   cost:     marginal cost, what adding the recipe adds to the shopping bill
+//   leftover: change in the value left over in opened, perishable packs
+//             (negative when the recipe uses up something already bought)
+//   variety:  the variety penalty above
+//   time:     prep time, at €1 per PREP_MINUTES_PER_EURO minutes
+// Presets are just named weight sets; the Advanced sliders edit the
+// weights directly, which turns the goal into "custom".
+const PREP_MINUTES_PER_EURO = 15;
+const PLAN_GOALS = {
+  packs: {
+    label: "Use up packs",
+    help: "Spends little and finishes what it opens, so less ends up half-used in the fridge.",
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0 },
+  },
+  cheapest: {
+    label: "Cheapest",
+    help: "The lowest shopping bill, with a bit less care for variety.",
+    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0 },
+  },
+  variety: {
+    label: "Variety",
+    help: "As different as possible: dish types, proteins and carbs all change. Costs a bit more.",
+    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0 },
+  },
+  quick: {
+    label: "Quick",
+    help: "Favors short prep times, still keeping an eye on cost.",
+    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3 },
+  },
+};
+const DEFAULT_GOAL = "packs";
+
+// "15 min", "1 hr 30 min", "40 min (plus marinating)" -> minutes.
+function recipeMinutes(recipe) {
+  const h = /(\d+)\s*hr/.exec(recipe.time);
+  const m = /(\d+)\s*min/.exec(recipe.time);
+  return (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+}
+
+function scoreCandidate(recipe, trial, current, selected, weights) {
+  return weights.cost * (trial.total - current.total) +
+    weights.leftover * (trial.leftover - current.leftover) +
+    weights.variety * varietyPenalty(recipe, selected) +
+    weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO;
+}
+
+// options:
+//   strictGroups: never two recipes from the same variation group
+//   weights:      plan-goal weights (see PLAN_GOALS)
+//   locked:       recipes that must stay in the plan; the rest is filled
+//                 around them, with their packs already counted as bought
+function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, options = {}) {
+  const { strictGroups = false, weights = PLAN_GOALS[DEFAULT_GOAL].weights, locked = [] } = options;
+  const selected = [...locked];
+  let current = planCost(selected);
   const temperature = SHARING_TEMPERATURE_FLOOR +
     (SHARING_TEMPERATURE_CEILING - SHARING_TEMPERATURE_FLOOR) * (1 - Math.pow(SHARING_RAMP_DECAY, regenerateAttempt));
 
@@ -127,9 +193,12 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, stri
     const candidates = remainingPool
       .map(r => ({ r, trial: planCost([...selected, r]) }))
       .filter(c => (c.trial.total - current.total) <= remainingBudget - reserve + 0.005)
-      .map(c => ({ ...c, score: (c.trial.total - current.total) + varietyPenalty(c.r, selected) }));
+      .map(c => ({ ...c, score: scoreCandidate(c.r, c.trial, current, selected, weights) }));
 
     if (candidates.length === 0) break;
+    // Scores can be negative (a recipe that uses up opened packs), so shift
+    // them to start at 0 before weighting; only the differences matter.
+    const bestScore = Math.min(...candidates.map(c => c.score));
 
     let pick;
     if (temperature < 0.01) {
@@ -145,7 +214,7 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, stri
       // guaranteed win.
       const weighted = candidates.map(c => ({
         ...c,
-        weight: Math.exp(-c.score / temperature),
+        weight: Math.exp(-(c.score - bestScore) / temperature),
       }));
       const totalWeight = weighted.reduce((sum, c) => sum + c.weight, 0);
       let roll = Math.random() * totalWeight;
@@ -169,7 +238,7 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, stri
       .filter(available)
       .map(r => ({ r, trial: planCost([...selected, r]) }))
       .filter(c => (c.trial.total - current.total) <= remainingBudget + 0.005)
-      .map(c => ({ ...c, score: (c.trial.total - current.total) + varietyPenalty(c.r, selected) }))
+      .map(c => ({ ...c, score: scoreCandidate(c.r, c.trial, current, selected, weights) }))
       .sort((a, b) => a.score - b.score);
 
     if (affordable.length === 0) break;
@@ -179,7 +248,7 @@ function generatePlan(budgetAmount, mealCount, pool, regenerateAttempt = 0, stri
     current = pick.trial;
   }
 
-  return buildPlanResult(selected, budgetAmount, mealCount);
+  return buildPlanResult(selected, budgetAmount, Math.max(mealCount, locked.length));
 }
 
 function tallyHTML(count) {
@@ -612,16 +681,25 @@ function persistCurrentPlan(result) {
 
 // ---------- Settings (localStorage) ----------
 // strictGroups: never put two variations of the same meal (same recipe
-// `group`) in one plan, instead of the default heavy penalty (see Variety).
+//               `group`) in one plan, instead of the default heavy penalty
+//               (see Variety).
+// goal:         a PLAN_GOALS key, or "custom" when the Advanced sliders
+//               were moved; `weights` is only read for "custom", so preset
+//               weights tuned in code reach everyone on a preset.
 const SETTINGS_KEY = "tallyAndThymeSettings";
-const DEFAULT_SETTINGS = { strictGroups: false };
+const DEFAULT_SETTINGS = { strictGroups: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights } };
 
 function loadSettings() {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
+    const s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") };
+    if (s.goal !== "custom" && !PLAN_GOALS[s.goal]) s.goal = DEFAULT_GOAL;
+    return s;
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
+}
+function goalWeights() {
+  return settings.goal === "custom" ? settings.weights : PLAN_GOALS[settings.goal].weights;
 }
 function persistSettings(s) {
   try {
@@ -636,6 +714,7 @@ let mealCount = 5;
 let plan = null; // null | "too-low" | "no-recipes" | result object
 let regenerateAttempt = 0;
 let lastGenerateFingerprint = null;
+let lockedIds = new Set(); // meals in the current plan that Generate keeps
 
 const budgetInput = document.getElementById("budgetInput");
 const mealCountInput = document.getElementById("mealCountInput");
@@ -664,22 +743,26 @@ mealCountInput.addEventListener("input", (e) => {
 });
 generateBtn.addEventListener("click", () => {
   const pool = matchingRecipes();
-  if (pool.length === 0) {
+  // Locked meals stay even if they no longer match the filters.
+  const locked = [...lockedIds].map(id => RECIPES.find(r => r.id === id)).filter(Boolean);
+  if (pool.length === 0 && locked.length === 0) {
     plan = "no-recipes";
   } else {
-    const minCost = cheapestFullCost(pool);
-    if (budget < minCost) {
+    const minCost = pool.length ? cheapestFullCost(pool) : 0;
+    if (budget < minCost && locked.length === 0) {
       plan = "too-low";
     } else {
-      // Same budget, dinner count, matching pool and settings as last time =
-      // a true regenerate, so ramp the sharing temperature up one notch.
-      // Anything actually different (a slider moved, a filter or setting
-      // changed) is a fresh request and should start back at fully
-      // sharing-optimized.
-      const fingerprint = `${budget}|${mealCount}|${settings.strictGroups}|${pool.map(r => r.id).sort().join(",")}`;
+      // Same budget, dinner count, matching pool, settings and locks as last
+      // time = a true regenerate, so ramp the sharing temperature up one
+      // notch. Anything actually different (a slider moved, a filter,
+      // setting or lock changed) is a fresh request and should start back
+      // at fully sharing-optimized.
+      const weights = goalWeights();
+      const fingerprint = [budget, mealCount, settings.strictGroups, JSON.stringify(weights),
+        locked.map(r => r.id).sort().join(","), pool.map(r => r.id).sort().join(",")].join("|");
       regenerateAttempt = (fingerprint === lastGenerateFingerprint) ? regenerateAttempt + 1 : 0;
       lastGenerateFingerprint = fingerprint;
-      plan = generatePlan(budget, mealCount, pool, regenerateAttempt, settings.strictGroups);
+      plan = generatePlan(budget, mealCount, pool, regenerateAttempt, { strictGroups: settings.strictGroups, weights, locked });
       persistCurrentPlan(plan);
     }
   }
@@ -770,7 +853,59 @@ groupModeToggle.addEventListener("click", (e) => {
   renderSettings();
 });
 
+// ---------- Plan goal picker ----------
+const goalOptionsEl = document.getElementById("goalOptions");
+const goalHelpEl = document.getElementById("goalHelp");
+const goalSlidersEl = document.getElementById("goalSliders");
+const WEIGHT_LABELS = {
+  cost: "Low cost",
+  leftover: "Finish opened packs",
+  variety: "Variety",
+  time: "Short prep time",
+};
+
+function renderGoalChips() {
+  const custom = settings.goal === "custom";
+  goalOptionsEl.innerHTML = Object.entries(PLAN_GOALS).map(([key, g]) =>
+    `<button type="button" class="pl-tag${settings.goal === key ? " active" : ""}" data-goal="${key}">${g.label}</button>`
+  ).join("") + (custom ? `<button type="button" class="pl-tag active" disabled>Custom</button>` : "");
+  goalHelpEl.textContent = custom
+    ? "Your own mix, set with the sliders under Advanced."
+    : PLAN_GOALS[settings.goal].help;
+}
+function renderGoalSliders() {
+  const weights = goalWeights();
+  goalSlidersEl.innerHTML = Object.entries(WEIGHT_LABELS).map(([key, label]) => `
+    <label class="pl-goal-slider">
+      <span>${label}</span>
+      <input type="range" min="0" max="4" step="0.1" value="${weights[key]}" data-weight="${key}" />
+      <span class="pl-goal-slider-value">${weights[key].toFixed(1)}</span>
+    </label>`).join("");
+}
+goalOptionsEl.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-goal]");
+  if (!btn) return;
+  settings = { ...settings, goal: btn.dataset.goal };
+  persistSettings(settings);
+  renderGoalChips();
+  renderGoalSliders();
+});
+goalSlidersEl.addEventListener("input", (e) => {
+  const key = e.target.dataset.weight;
+  if (!key) return;
+  // Moving a slider starts from whatever was in effect, then becomes
+  // "custom". The sliders themselves aren't re-rendered, so a drag in
+  // progress isn't interrupted.
+  settings = { ...settings, goal: "custom", weights: { ...goalWeights(), [key]: Number(e.target.value) } };
+  persistSettings(settings);
+  e.target.nextElementSibling.textContent = Number(e.target.value).toFixed(1);
+  renderGoalChips();
+});
+
 function render() {
+  const hasPlan = Boolean(plan && typeof plan === "object");
+  if (!hasPlan) lockedIds.clear();
+  generateBtn.textContent = lockedIds.size ? "Reroll unlocked" : "Generate plan";
   if (!plan) {
     resultsEl.innerHTML = `<div class="pl-empty">Nothing planned yet. Pick your numbers above and generate a ledger.</div>`;
     return;
@@ -787,15 +922,22 @@ function render() {
 
   const result = plan;
 
-  const mealsHTML = result.selected.map(r => `
-    <div class="pl-card" data-recipe-id="${r.id}">
+  const mealsHTML = result.selected.map(r => {
+    const locked = lockedIds.has(r.id);
+    return `
+    <div class="pl-card${locked ? " locked" : ""}" data-recipe-id="${r.id}">
       <div class="pl-card-name">${r.name}</div>
-      <div class="pl-badges"><span class="pl-badge ${r.effort}">${r.effort} · ${r.time}</span></div>
+      <div class="pl-badges">
+        <span class="pl-badge ${r.effort}">${r.effort} · ${r.time}</span>
+        <button type="button" class="pl-lock${locked ? " active" : ""}" data-lock="${r.id}" aria-pressed="${locked}"
+          title="${locked ? "Unlock: Generate may replace this meal" : "Lock: keep this meal when you generate again"}">${locked ? "Locked" : "Lock"}</button>
+      </div>
       <div class="pl-ing">${r.use.map(([k, amt]) =>
         `<b>${ING[k].name}</b> (${formatAmount(k, amt)})`
       ).join(", ")}</div>
     </div>
-  `).join("");
+  `;
+  }).join("");
 
   const ledgerHTML = result.ledger.map(row => `
     <div class="pl-ledger-row">
@@ -824,6 +966,7 @@ function render() {
       <div><span class="label">Dinners planned</span>${result.selected.length} of ${result.requested}${result.selected.length < result.requested ? " (ran out of budget)" : ""}</div>
       <div><span class="label">Spent</span>${eur(result.spent)}</div>
       <div><span class="label">Left over</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
+      <div title="Value of what's still in opened packs that won't keep, like half a bag of spinach. Rice, spices and other long-keeping items aren't counted."><span class="label">Left in packs</span>≈ ${eur(result.leftover)}</div>
     </div>
     <p class="pl-note">Costs are the sum of every ingredient's total need across the week, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
     <div class="pl-save-row">
@@ -843,6 +986,13 @@ function render() {
 
 // ---------- Recipe detail modal ----------
 resultsEl.addEventListener("click", (e) => {
+  const lockBtn = e.target.closest("[data-lock]");
+  if (lockBtn) {
+    const id = lockBtn.dataset.lock;
+    if (lockedIds.has(id)) lockedIds.delete(id); else lockedIds.add(id);
+    render();
+    return;
+  }
   const card = e.target.closest(".pl-card");
   if (!card) return;
   const recipe = RECIPES.find(r => r.id === card.dataset.recipeId);
@@ -943,6 +1093,7 @@ function renderRecipeModal(recipe) {
   recipeModalContent.querySelectorAll("[data-swap]").forEach(btn => btn.addEventListener("click", () => {
     const variation = RECIPES.find(r => r.id === btn.dataset.swap);
     const selected = plan.selected.map(r => r.id === recipe.id ? variation : r);
+    if (lockedIds.delete(recipe.id)) lockedIds.add(variation.id);
     plan = buildPlanResult(selected, budget, plan.requested);
     persistCurrentPlan(plan);
     render();
@@ -1009,6 +1160,7 @@ savedMenusEl.addEventListener("click", (e) => {
     mealCountInput.value = mealCount;
     mealCountValue.textContent = mealCount;
 
+    lockedIds.clear();
     plan = buildPlanResult(recipes, budget, mealCount);
     persistCurrentPlan(plan);
     render();
@@ -1047,6 +1199,8 @@ eatenListEl.addEventListener("click", (e) => {
 renderTagFilters();
 updateTagCount();
 renderSettings();
+renderGoalChips();
+renderGoalSliders();
 render();
 renderSavedMenus();
 renderEatenList();

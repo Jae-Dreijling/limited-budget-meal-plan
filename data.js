@@ -318,6 +318,23 @@ const ING = {
   fenugreek:           { name: "fenugreek seeds",                   unit: "tsp",      packSize: 20,  packLabel: "35 g jar (~20 tsp)",     price: 1.99 },
 };
 
+// ---------- Ingredients that keep for months ----------
+// Dry goods, frozen items, sauces and long-keeping produce. A half-used pack
+// of these isn't waste just because the week's plan doesn't finish it, so the
+// "left in packs" figure ignores them. Anything measured in tbsp / tsp /
+// cube / pinch (oils, spices, stock cubes) counts as long-keeping too,
+// without being listed here.
+const LONG_KEEPING = new Set([
+  "pasta", "rice", "soy", "bamikruiden", "woknoodles", "cassavecrackers", "vermicelli", "wholewheatflour",
+  "almondflour", "sunfloweroil", "allspice", "mihoen", "ketjapmanis", "ketjapasin", "friedonions", "eggnoodles",
+  "ricenoodles", "wholewheatmacaroni", "quinoa", "hazelnuts", "pistachios", "wholewheatpenne", "driedthyme",
+  "penne", "spaghetti", "redlentils", "peanuts", "staranise", "cinnamonstick", "ricepaper", "cashews", "panko",
+  "nori", "tacoseasoning", "breadcrumbs", "couscous", "driedapricots", "driedramen", "rockcandysugar", "cornmeal",
+  "raisins", "walnuts", "driedlime", "milletflour", "chickpeaflour", "pumpkinseeds", "bulgur", "pinenuts",
+  "barleyflour", "desiccatedcoconut", "egusiseeds", "attieke", "capers", "lingonberryjam",
+  "garlic", "onion", "potatoes", "frozenveg", "edamame", "greenbeans", "peas",
+]);
+
 // ---------- Recipes (3 servings), amounts in the ingredient's base unit ----------
 // calories on the first 17 recipes are estimates (no source page — same
 // basis as the calculations below, not measured), backfilled to match the

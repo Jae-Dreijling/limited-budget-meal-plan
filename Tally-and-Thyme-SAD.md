@@ -1,6 +1,6 @@
 # Tally and Thyme — Software Architecture Document (SAD)
 
-**Version:** 4.1
+**Version:** 4.2
 **Status:** Reflects current implementation
 **Last updated:** 30 October 2026
 
@@ -32,6 +32,8 @@ Right now it's a personal tool, built for a household of two (three servings per
 - Lets you narrow the recipe pool through a **two-level filter hierarchy**: nine parent categories (Cuisine, Diet, Health, Price, Occasion, Main Protein, Calories, Effort, Practical) plus a pinned ★ Favorites toggle. Clicking a parent expands a drawer of its child options, each showing how many recipes currently carry it. Selections within one category combine with OR logic (Thai *or* Chinese); selections across different categories combine with AND (Thai-or-Chinese *and* Healthy). A live counter shows how many recipes match before you generate.
 - Generates a plan of dinners drawn from that (possibly filtered) recipe pool, favoring combinations that share ingredients to avoid waste and stretch the budget, while prioritizing hitting the exact number of dinners requested.
 - Keeps plans varied: recipes that are variations of the same meal (like different tacos and quesadillas) are grouped, and a plan avoids repeating a group, dish type, main protein or carb unless that saves real money. A setting switches groups from "rarely together" (Soft, default) to "never together" (Strict). The recipe popup lists a recipe's variations and can swap one into the plan.
+- Lets you pick what a plan aims for: **Use up packs** (default), **Cheapest**, **Variety** or **Quick**, or a custom mix via sliders. Shows "Left in packs": roughly how much of what you bought would be left over in opened packs that won't keep.
+- Lets you **lock** meals you like and reroll the rest around them.
 - Shows, per ingredient, exactly how much is needed, how many retail packs that requires, and the resulting cost, rounded up to whole packs since that's what you actually pay for in a shop.
 - Shows how many meals in the plan use each ingredient, via a tally-mark visual.
 - Shows each recipe's effort tier (`quick` / `moderate` / `involved`), prep time, and an estimated calorie count.
@@ -284,14 +286,14 @@ Only one category's child drawer is open at a time (`openCategory: string | null
 
 Each child chip shows a count (`tagCount(tag)`): how many recipes (respecting only the ★ Favorites toggle, not other active category selections) carry that tag. This is a static count, not a live faceted preview of what selecting it would do combined with current selections. That's a deliberate simplicity choice, keeping the number stable and easy to reason about while browsing rather than recalculating on every hover. A future pass could make it contextual; see the Future Ideas doc.
 
-### 2.5.6 Plan generation — `generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, strictGroups)`
+### 2.5.6 Plan generation — `generatePlan(budgetAmount, mealCount, pool, regenerateAttempt, options)`
 
-A two-phase greedy, randomized selection algorithm. Reaching the requested number of dinners is treated as more important than any single pick being cost-optimal:
+A two-phase greedy, randomized selection algorithm. Reaching the requested number of dinners is treated as more important than any single pick being cost-optimal. `options` carries `strictGroups` (§2.6.4), the plan-goal `weights` (below) and `locked`, the recipes the user locked on the current plan: `selected` starts as the locked recipes (whether or not they still match the filters), so their packs already count as bought and the rest is filled around them.
 
 **Phase 1.** Repeat until `mealCount` recipes are selected or no candidate remains:
 1. For every not-yet-selected recipe in the pool, compute the marginal cost of adding it: `planCost(selected + candidate) − planCost(selected)`. Because `planCost` is pack-aware, this is naturally near-zero when the candidate only uses ingredients already covered by unused capacity in packs already being bought.
 2. Reserve enough of the remaining budget to still afford every dinner slot still needed after this pick, costed at the cheapest still-available recipe's own standalone price (a worst case that ignores any pack-sharing discount). Discard any candidate whose marginal cost would eat into that reserve.
-3. Score each remaining candidate as **marginal cost + variety penalty** (below), and pick by weighted random: weight `exp(−score / temperature)`. The temperature starts low and ramps up each time Generate is pressed again with unchanged settings (`regenerateAttempt`), so the first plan is close to the best-scoring one and repeated presses loosen toward variety.
+3. Score each remaining candidate with `scoreCandidate` (plan goals, below), and pick by weighted random: weight `exp(−(score − bestScore) / temperature)`. The temperature starts low and ramps up each time Generate is pressed again with unchanged budget, dinner count, filters, settings, goal and locks (`regenerateAttempt`), so the first plan is close to the best-scoring one and repeated presses loosen toward variety.
 
 **Phase 2.** The reserve in phase 1 is conservative and can occasionally stop the plan short of the requested count, even when real (pack-sharing-aware) costs would still fit. If phase 1 didn't reach `mealCount`, keep filling remaining slots best-score-first, still only from candidates whose real marginal cost fits the budget, to maximize the chance of still hitting the requested number.
 
@@ -307,6 +309,29 @@ A two-phase greedy, randomized selection algorithm. Reaching the requested numbe
 With it, the same measurement drops to about 3.5% and 1.8%, at roughly €1–2.50 more per weekly plan. The penalty only affects *which* affordable recipe gets picked; budget checks always use real marginal cost.
 
 **Strict mode.** With the "Similar recipes: Strict" setting (§2.6.4), `strictGroups` is true and a candidate sharing a `group` with any selected recipe is excluded outright in both phases instead of penalized.
+
+**Plan goals — `PLAN_GOALS` / `scoreCandidate`.** A candidate's score (lower is better) is a weighted sum of four terms, all in euros or euro-equivalents:
+
+```
+score = w.cost     × marginal cost
+      + w.leftover × change in "left in packs" (negative when it uses up an opened pack)
+      + w.variety  × variety penalty
+      + w.time     × prep minutes / 15
+```
+
+"Left in packs" (`planCost(...).leftover`) is the euro value of what's still in bought packs after the plan, counting only ingredients that spoil once opened: `LONG_KEEPING` in `data.js` (rice, pasta, flours, dried goods, frozen veg, onions, garlic, potatoes, ...) and anything measured in tbsp / tsp / cube / pinch are left out. Prep minutes are parsed from `recipe.time` by `recipeMinutes`.
+
+The user picks a preset, or moves the Advanced sliders to make a custom mix. Preset weights were tuned by simulating 300 plans per preset:
+
+| Preset | cost | leftover | variety | time | €45, 5 dinners: spent / left in packs / min per dinner |
+|---|---|---|---|---|---|
+| Use up packs (default) | 1.5 | 1 | 1.5 | 0 | €29.18 / €4.50 / 29 |
+| Cheapest | 3 | 0 | 1.5 | 0 | €27.01 / €5.32 / 27 |
+| Variety | 1 | 0 | 2.5 | 0 | €32.92 / €7.02 / 29 (max 1.05 dinners per dish type) |
+| Quick | 1 | 0.3 | 1.5 | 3 | €31.11 / €6.83 / 21 |
+| *(Phase 1 scoring, for comparison)* | 1 | 0 | 1 | 0 | €32.45 / €6.81 / 29 |
+
+Weights higher than 1 also sharpen the pick, since the temperature is fixed in euros: "Cheapest" at cost weight 3 behaves close to always taking the cheapest candidate. Variation-group repeats stay at or under ~3% for every preset.
 
 This is a local greedy heuristic, not an optimal solver. It doesn't guarantee the cheapest possible combination of N recipes for a given budget, only a reasonable one found by making locally-good choices in a randomized order, with a safeguard against under-filling the requested count. At 264 recipes this remains fine in practice, since filtering typically narrows the live pool back down to a manageable size before the algorithm runs.
 
@@ -336,9 +361,14 @@ The modal's "Report an issue" button reveals a small panel with a textarea and a
 
 ### 2.6.4 Settings (`localStorage`)
 
-A collapsible "Settings" panel below the filters holds per-device preferences, stored as one JSON object under the `localStorage` key `tallyAndThymeSettings` and merged over `DEFAULT_SETTINGS` on load, so new settings can be added without migrating old saved objects. The one setting so far:
+Per-device preferences are stored as one JSON object under the `localStorage` key `tallyAndThymeSettings` and merged over `DEFAULT_SETTINGS` on load, so new settings can be added without migrating old saved objects. Changing any of them resets the regenerate ramp, since they're all part of the Generate fingerprint.
 
-- **Similar recipes: Soft / Strict** (`strictGroups`, default `false` = Soft). Soft keeps the heavy variety penalty for a second recipe from the same variation group; Strict excludes it entirely (§2.5.6). Changing it also resets the regenerate ramp, since it's part of the Generate fingerprint.
+- **Plan goal** (`goal`, `weights`), shown as chips under the budget controls with an "Advanced" drawer of four weight sliders. `goal` is a `PLAN_GOALS` key, or `"custom"` once a slider is moved; `weights` is only read for `"custom"`, so tuning a preset's weights in code reaches everyone using that preset.
+- **Similar recipes: Soft / Strict** (`strictGroups`, default `false` = Soft), in the collapsible "Settings" panel below the filters. Soft keeps the heavy variety penalty for a second recipe from the same variation group; Strict excludes it entirely (§2.5.6).
+
+### 2.6.5 Locking meals
+
+Each meal card has a Lock button. Locked ids live in memory only (`lockedIds`), not in `localStorage`: they belong to the plan on screen. While any meal is locked, the Generate button reads "Reroll unlocked", and generating keeps the locked meals and refills the rest around them (§2.5.6). Swapping in a variation moves the lock to the new recipe; loading a saved menu clears all locks.
 
 ## 2.7 Saved Menus (`localStorage`)
 
