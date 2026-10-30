@@ -438,7 +438,7 @@ const menuDays = (menu) => datesInRange(menu.range.from, menu.range.to).length;
 // The menu as an ItGetsBetter file, on the dates it was saved for.
 function menuExport(menu) {
   const entries = menu.plan.map(p => ({ date: p.date, slot: p.slot, portions: p.portions || 1, recipeId: p.recipe_id }));
-  return buildItGetsBetterExport(entries, menu.range.from, menu.range.to, state.kcalTarget);
+  return buildItGetsBetterExport(entries, menu.range.from, menu.range.to, state.kcalTarget, { budget: menu.budget ?? null });
 }
 function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
@@ -1372,7 +1372,7 @@ function render() {
 
   resultsEl.querySelector(".pl-plan-nutrition")?.addEventListener("toggle", (e) => { nutritionOpen = e.target.open; });
   document.getElementById("exportPlanBtn").addEventListener("click", () => {
-    const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget);
+    const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget });
     downloadJSON(data, `itgetsbetter-meal-plan-${isoDate(new Date())}.json`);
     document.getElementById("exportStatus").textContent = `Exported ${data.plan.length} meal${data.plan.length === 1 ? "" : "s"} for ${state.range.from} to ${state.range.to}.`;
   });
@@ -1772,7 +1772,7 @@ const IMPORT_NOTICE_KEY = "tallyAndThymeImportNotice";
 const knownRecipeIds = (ids) => (Array.isArray(ids) ? ids : []).filter(id => typeof id === "string" && recipeById(id));
 
 function buildBackup() {
-  const file = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget);
+  const file = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget });
   file.tally_and_thyme = {
     version: BACKUP_VERSION,
     plan: state,

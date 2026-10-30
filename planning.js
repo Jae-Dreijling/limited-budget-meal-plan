@@ -755,53 +755,175 @@ function exportIngredient([key, amount]) {
   return { name: ing.name, amount, unit: "piece", note };
 }
 
-// Per serving, from NEVO via recipeNutrition; one decimal is plenty.
+// Nutrients in the export: snake_case with the unit, as ItGetsBetter names
+// them (protein_g, salt_g); µg becomes ug. kcal stays "kcal".
+const EXPORT_NUTRIENT_NAMES = {
+  kcal: "kcal", protein: "protein", carbs: "carbs", sugar: "sugar", fat: "fat", satfat: "saturated_fat", fiber: "fiber",
+  sodium: "sodium", potassium: "potassium", calcium: "calcium", magnesium: "magnesium", iron: "iron", zinc: "zinc",
+  selenium: "selenium", iodine: "iodine", vitA: "vitamin_a", vitD: "vitamin_d", vitE: "vitamin_e", vitK: "vitamin_k",
+  vitB1: "vitamin_b1", vitB2: "vitamin_b2", niacin: "niacin", vitB6: "vitamin_b6", folate: "folate", vitB12: "vitamin_b12", vitC: "vitamin_c",
+};
+const exportNutrientField = (key) => {
+  if (key === "kcal") return "kcal";
+  if (key === "salt") return "salt_g";
+  const unit = NUTRIENTS.find(n => n.key === key).unit.replace("µ", "u");
+  return `${EXPORT_NUTRIENT_NAMES[key]}_${unit}`;
+};
+// Three significant digits: 452, 12.3, 0.123. Whole kcal.
+const exportNumber = (v, key) => (key === "kcal" ? Math.round(v) : Number(Number(v).toPrecision(3)));
+const roundEuro = (v) => Math.round(v * 100) / 100;
+
+// Values keyed { protein: 12.3, ... } (planning keys) -> export fields, the
+// ItGetsBetter v1 ones first (kcal, protein_g, carbs_g, fat_g, fiber_g,
+// sugar_g, salt_g), then every other NEVO nutrient.
+const EXPORT_NUTRIENT_ORDER = ["kcal", "protein", "carbs", "fat", "fiber", "sugar", "salt",
+  ...(HAS_NUTRITION ? NUTRIENTS.map(n => n.key).filter(k => !["kcal", "protein", "carbs", "fat", "fiber", "sugar"].includes(k)) : [])];
+function exportNutrientValues(values) {
+  return Object.fromEntries(EXPORT_NUTRIENT_ORDER.map(k => [exportNutrientField(k), values && values[k] != null ? exportNumber(values[k], k) : null]));
+}
+
+// Per serving, from NEVO via recipeNutrition. Without nutrition data
+// everything but the hand-estimated kcal is null (unknown, not zero).
 function exportNutrition(r) {
   const n = recipeNutrition(r);
-  const round = (v) => Math.round(v * 10) / 10;
-  if (!n) return { kcal: typeof r.calories === "number" ? r.calories : null, protein_g: null, carbs_g: null, fat_g: null, fiber_g: null, sugar_g: null, salt_g: null };
-  const v = n.values;
-  return { kcal: r.calories, protein_g: round(v.protein), carbs_g: round(v.carbs), fat_g: round(v.fat), fiber_g: round(v.fiber), sugar_g: round(v.sugar), salt_g: round(v.salt) };
+  if (!n) return { ...exportNutrientValues(null), kcal: typeof r.calories === "number" ? r.calories : null };
+  return { ...exportNutrientValues(n.values), kcal: r.calories };
+}
+
+// Ingredients: ItGetsBetter's fields (name, amount, unit, note) as before,
+// plus the app's own detail: its key, the unit as written, grams, the pack
+// it's bought in, its NEVO food and the months it's in season.
+function exportIngredientFull([key, amount]) {
+  const ing = ING[key];
+  const map = HAS_NUTRITION ? ING_NUTRITION[key] : null;
+  return {
+    ...exportIngredient([key, amount]),
+    ingredient_id: key,
+    original_unit: ing.unit,
+    grams: map ? Math.round(ingredientGrams(key, amount)) : null,
+    pack: { label: ing.packLabel, size: ing.packSize, unit: ing.unit, price_eur: ing.price },
+    nevo_code: map ? map[0] : null,
+    season_months: HAS_SEASONS && SEASON[key] ? [...SEASON[key]] : null,
+  };
 }
 
 function exportRecipe(r) {
+  const n = recipeNutrition(r);
   return {
     id: r.id,
     name: r.name,
     servings: settings.servings,
     nutrition_per_portion: exportNutrition(r),
-    ingredients: scaledUse(r).map(([k, amt]) => exportIngredient([k, Math.round(amt * 100) / 100])),
+    ingredients: scaledUse(r).map(([k, amt]) => exportIngredientFull([k, Math.round(amt * 100) / 100])),
     steps: [...r.steps],
     prep_minutes: parseMinutes(r.time),
     tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : [])],
+    // Beyond the ItGetsBetter v1 fields (its importer ignores these):
+    kind: r.kind === "item" ? "simple item" : "recipe",
+    meal_types: [...mealsOf(r)],
+    effort: r.effort,
+    time: r.time,
+    meal_prep: Boolean(r.mealPrep),
+    dish_type: r.format,
+    main_protein: r.protein,
+    main_carb: r.carb,
+    variation_group: r.group || null,
+    servings_as_written: RECIPE_SERVINGS,
+    cost_on_its_own_eur: roundEuro(planCost([r]).total),
+    nutrition_percent_of_daily_target: n
+      ? Object.fromEntries(EXPORT_NUTRIENT_ORDER.filter(k => activeReference[k]).map(k => [exportNutrientField(k), Math.round(100 * (n.values[k] || 0) / activeReference[k])]))
+      : null,
+    nutrition_coverage: n ? Math.round(n.coverage * 100) / 100 : null,
+    nutrition_missing_ingredients: n ? [...n.missing] : null,
   };
 }
 
 // The ItGetsBetter import file for a list of { date, slot, portions,
-// recipeId } entries. No meal times, only slots.
+// recipeId, locked? } entries. No meal times, only slots. Everything the
+// app knows about the plan rides along in fields ItGetsBetter's v1
+// importer ignores: per-meal kcal and season, a summary (budget, cost,
+// leftovers), daily nutrient totals, the targets used and the shopping list.
+// `budget` is the plan's budget, when there is one.
 const APP_NAME = "Tally and Thyme";
-function buildItGetsBetterExport(entries, from, to, kcalTarget = null) {
+function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget = null } = {}) {
   const planned = entries
     .filter(e => RECIPES.some(r => r.id === e.recipeId))
     .sort((a, b) => a.date.localeCompare(b.date) || MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
+  const recipeOf = (e) => RECIPES.find(r => r.id === e.recipeId);
   const recipeIds = [...new Set(planned.map(e => e.recipeId))];
   const now = new Date();
+  const result = buildPlanResult(planned.map(recipeOf), budget ?? Infinity, planned.length);
+  const items = planned.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 }));
+  const total = HAS_NUTRITION ? sumNutrition(items) : null;
+  const target = HAS_NUTRITION && planned.length
+    ? scaledReference(planned.reduce((sum, e) => sum + (SLOT_SHARE[e.slot] || SLOT_SHARE.dinner), 0))
+    : null;
+  const dates = [...new Set(planned.map(e => e.date))];
   return {
     format: "itgetsbetter-meal-plan",
     version: 1,
     source: { app: APP_NAME, exported_at: now.toISOString().replace(/\.\d{3}Z$/, "Z"), nutrition_data: HAS_NUTRITION ? NUTRITION_SOURCE : null },
     range: { from, to },
-    settings: { daily_kcal_target: kcalTarget },
+    settings: {
+      daily_kcal_target: kcalTarget,
+      servings_per_meal: settings.servings,
+      plan_goal: settings.goal,
+      repeat_meals: Boolean(settings.repeats),
+      similar_recipes: settings.strictGroups ? "strict" : "soft",
+      nutrition_profile: settings.profile ? { ...settings.profile } : null,
+    },
     recipes: recipeIds.map(id => exportRecipe(RECIPES.find(r => r.id === id))),
-    plan: planned.map(e => ({
-      date: e.date,
-      slot: e.slot,
-      time: null,
-      portions: e.portions,
-      recipe_id: e.recipeId,
+    plan: planned.map(e => {
+      const r = recipeOf(e);
+      return {
+        date: e.date,
+        slot: e.slot,
+        time: null,
+        portions: e.portions || 1,
+        recipe_id: e.recipeId,
+        recipe_name: r.name,
+        kcal: typeof r.calories === "number" ? Math.round(r.calories * (e.portions || 1)) : null,
+        locked: Boolean(e.locked),
+        in_season: isSeasonal(r, monthOf(e.date)),
+      };
+    }),
+    summary: {
+      days: datesBetween(from, to),
+      meals: planned.length,
+      servings_per_meal: settings.servings,
+      budget_eur: budget,
+      spent_eur: roundEuro(result.spent),
+      budget_left_eur: budget == null ? null : roundEuro(budget - result.spent),
+      left_in_packs_eur: roundEuro(result.leftover),
+      in_season_meals: planned.filter(e => isSeasonal(recipeOf(e), monthOf(e.date))).length,
+      average_nutrient_coverage_percent: total && target ? Math.round(100 * coverageShare(total, target)) : null,
+    },
+    nutrition_targets: HAS_NUTRITION ? {
+      basis: settings.profile
+        ? "Personal targets from the Dutch Health Council's reference values (2018)"
+        : "EU reference intakes for an average adult (food-label values)",
+      per_day: exportNutrientValues(activeReference),
+    } : null,
+    nutrition_total_per_person: total ? exportNutrientValues(total) : null,
+    daily_totals: total ? dates.map(date => {
+      const day = planned.filter(e => e.date === date);
+      return { date, meals: day.length, ...exportNutrientValues(sumNutrition(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))) };
+    }) : null,
+    shopping_list: result.ledger.map(row => ({
+      ingredient_id: row.key,
+      name: row.name,
+      needed_amount: Math.round(row.amount * 100) / 100,
+      unit: ING[row.key].unit,
+      from_pantry: row.fromPantry ? Math.round(row.fromPantry * 100) / 100 : 0,
+      packs_to_buy: row.packs,
+      pack_label: row.packLabel,
+      cost_eur: roundEuro(row.cost),
+      used_in_meals: row.meals,
     })),
   };
 }
+// Days from `from` to `to`, both included (YYYY-MM-DD).
+const datesBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
 
 // Local dates as YYYY-MM-DD (no timezone shifts).
 const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
