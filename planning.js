@@ -845,6 +845,38 @@ function exportRecipe(r) {
 // leftovers), daily nutrient totals, the targets used and the shopping list.
 // `budget` is the plan's budget, when there is one.
 const APP_NAME = "Tally and Thyme";
+
+// Money in the export. Each ingredient's shopping cost is shared out over
+// the meals that use it, by the amount each uses, so meal costs add up to
+// what's spent; pantry stock is free and lowers every share alike.
+// Prices per kg (g), per litre (ml) or per the ingredient's own unit.
+function unitPrices(key) {
+  const ing = ING[key];
+  const perUnit = ing.price / ing.packSize;
+  return {
+    price_per_unit_eur: Math.round(perUnit * 10000) / 10000,
+    price_per_kg_eur: ing.unit === "g" ? roundEuro(perUnit * 1000) : null,
+    price_per_litre_eur: ing.unit === "ml" ? roundEuro(perUnit * 1000) : null,
+  };
+}
+function mealCostShares(recipes, breakdown) {
+  return recipes.map(r => scaledUse(r).reduce((sum, [k, amt]) => {
+    const b = breakdown[k];
+    return sum + (b && b.amount ? b.cost * amt / b.amount : 0);
+  }, 0));
+}
+const EXPORT_PANTRY_STATES = { staple: "always have", full: "unopened packs", partial: "some left" };
+function exportPantry() {
+  return Object.entries(pantryStock).filter(([k]) => ING[k]).map(([k, p]) => ({
+    ingredient_id: k,
+    name: ING[k].name,
+    state: EXPORT_PANTRY_STATES[p.state] || p.state,
+    amount: p.state === "staple" ? null : p.state === "full" ? (p.amount || 1) * ING[k].packSize : p.amount || 0,
+    unit: ING[k].unit,
+    use_soon: Boolean(p.useSoon),
+    value_eur: p.state === "staple" ? null : roundEuro(pantryHas(k) * ING[k].price / ING[k].packSize),
+  }));
+}
 function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget = null } = {}) {
   const planned = entries
     .filter(e => RECIPES.some(r => r.id === e.recipeId))
@@ -853,6 +885,11 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
   const recipeIds = [...new Set(planned.map(e => e.recipeId))];
   const now = new Date();
   const result = buildPlanResult(planned.map(recipeOf), budget ?? Infinity, planned.length);
+  const breakdown = planCost(planned.map(recipeOf)).breakdown;
+  const shares = mealCostShares(planned.map(recipeOf), breakdown);
+  const bought = (row) => row.packs * ING[row.key].packSize;
+  const used = (row) => row.amount - row.fromPantry;
+  const unitPrice = (key) => ING[key].price / ING[key].packSize;
   const items = planned.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 }));
   const total = HAS_NUTRITION ? sumNutrition(items) : null;
   const target = HAS_NUTRITION && planned.length
@@ -883,6 +920,7 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
         recipe_id: e.recipeId,
         recipe_name: r.name,
         kcal: typeof r.calories === "number" ? Math.round(r.calories * (e.portions || 1)) : null,
+        cost_eur: roundEuro(shares[planned.indexOf(e)]),
         locked: Boolean(e.locked),
         in_season: isSeasonal(r, monthOf(e.date)),
       };
@@ -895,6 +933,8 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
       spent_eur: roundEuro(result.spent),
       budget_left_eur: budget == null ? null : roundEuro(budget - result.spent),
       left_in_packs_eur: roundEuro(result.leftover),
+      cost_per_meal_eur: planned.length ? roundEuro(result.spent / planned.length) : null,
+      cost_per_day_eur: roundEuro(result.spent / datesBetween(from, to)),
       in_season_meals: planned.filter(e => isSeasonal(recipeOf(e), monthOf(e.date))).length,
       average_nutrient_coverage_percent: total && target ? Math.round(100 * coverageShare(total, target)) : null,
     },
@@ -907,19 +947,46 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
     nutrition_total_per_person: total ? exportNutrientValues(total) : null,
     daily_totals: total ? dates.map(date => {
       const day = planned.filter(e => e.date === date);
-      return { date, meals: day.length, ...exportNutrientValues(sumNutrition(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))) };
+      return { date, meals: day.length, cost_eur: roundEuro(day.reduce((sum, e) => sum + shares[planned.indexOf(e)], 0)), ...exportNutrientValues(sumNutrition(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))) };
     }) : null,
-    shopping_list: result.ledger.map(row => ({
-      ingredient_id: row.key,
-      name: row.name,
-      needed_amount: Math.round(row.amount * 100) / 100,
-      unit: ING[row.key].unit,
-      from_pantry: row.fromPantry ? Math.round(row.fromPantry * 100) / 100 : 0,
-      packs_to_buy: row.packs,
-      pack_label: row.packLabel,
-      cost_eur: roundEuro(row.cost),
-      used_in_meals: row.meals,
-    })),
+    shopping_list: result.ledger.map(row => {
+      const leftAmount = bought(row) - used(row);
+      const usedBy = planned.filter(e => recipeOf(e).use.some(([k]) => k === row.key));
+      return {
+        ingredient_id: row.key,
+        name: row.name,
+        needed_amount: Math.round(row.amount * 100) / 100,
+        unit: ING[row.key].unit,
+        from_pantry: row.fromPantry ? Math.round(row.fromPantry * 100) / 100 : 0,
+        to_buy_amount: Math.round(used(row) * 100) / 100,
+        packs_to_buy: row.packs,
+        pack_label: row.packLabel,
+        pack_size: ING[row.key].packSize,
+        pack_price_eur: ING[row.key].price,
+        ...unitPrices(row.key),
+        cost_eur: roundEuro(row.cost),
+        value_used_eur: roundEuro(Math.min(used(row), bought(row)) * unitPrice(row.key)),
+        left_over_amount: Math.round(Math.max(0, leftAmount) * 100) / 100,
+        left_over_value_eur: roundEuro(Math.max(0, leftAmount) * unitPrice(row.key)),
+        keeps_long: isLongKeeping(row.key),
+        in_pantry: pantryStock[row.key] ? EXPORT_PANTRY_STATES[pantryStock[row.key].state] || pantryStock[row.key].state : null,
+        used_in_meals: row.meals,
+        used_by: usedBy.map(e => ({ date: e.date, slot: e.slot, recipe_id: e.recipeId })),
+      };
+    }),
+    shopping_summary: {
+      items: result.ledger.filter(row => row.packs > 0).length,
+      packs: result.ledger.reduce((n, row) => n + row.packs, 0),
+      total_eur: roundEuro(result.spent),
+      value_used_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.min(used(row), bought(row)) * unitPrice(row.key), 0)),
+      value_left_over_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.max(0, bought(row) - used(row)) * unitPrice(row.key), 0)),
+      value_left_over_perishable_eur: roundEuro(result.leftover),
+      from_pantry_value_eur: roundEuro(result.ledger.reduce((sum, row) => sum + (Number.isFinite(row.fromPantry) ? row.fromPantry : 0) * unitPrice(row.key), 0)),
+      budget_eur: budget,
+      budget_left_eur: budget == null ? null : roundEuro(budget - result.spent),
+      prices: "Ballpark Albert Heijn (NL) prices from when each ingredient was added; packs rounded up to whole packs",
+    },
+    pantry: exportPantry(),
   };
 }
 // Days from `from` to `to`, both included (YYYY-MM-DD).

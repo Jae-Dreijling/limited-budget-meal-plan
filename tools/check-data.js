@@ -19,6 +19,19 @@ const { ING, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS
 )();
 
 const inCI = Boolean(process.env.GITHUB_ACTIONS);
+
+// The page loads these as classic scripts that share one global scope, so a
+// top-level const or let declared in two of them (say, in planning.js and
+// again in app.js) stops the page at load. Each file passes a syntax check
+// on its own; parsing them as one script (without running it) catches it.
+const PAGE_SCRIPTS = ["data.js", "nutrition.js", "planning.js", "app.js"];
+try {
+  new Function(PAGE_SCRIPTS.map(read).join("\n;\n"));
+} catch (e) {
+  console.log(`error page scripts: ${e.message} (${PAGE_SCRIPTS.join(", ")} share one global scope)`);
+  if (inCI) console.log(`::error::page scripts: ${e.message}`);
+  process.exit(1);
+}
 const errors = [];
 const warnings = [];
 const error = (msg) => errors.push(msg);
