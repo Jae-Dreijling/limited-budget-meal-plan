@@ -356,7 +356,7 @@ Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (
 
 ## 6e. Phase 9 — Ingredients and products, a health score, spices
 
-**Status:** in progress (15 November 2026); decisions in 6e.5. Done: 6e.1 (ingredient/product split: plans, costs and exports identical over 288 test scenarios), 6e.2 (health score). Next: 6e.3, spices. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
+**Status:** in progress (15 November 2026); decisions in 6e.5. Done: 6e.1 (ingredient/product split: plans, costs and exports identical over 288 test scenarios), 6e.2 (health score), 6e.3 (spices). Next: 6d.5, the regional recipe batches from batch 2. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
 
 Measured in the current data (364 recipes, 280 ingredients):
 - Every ingredient is also its one product: `ING.chicken` is both "chicken thighs" and "~600 g pack, €5.99". Two pack sizes of the same thing can't exist.
@@ -396,7 +396,10 @@ A score from 1 to 5 for every **ingredient**, and from it for every **recipe**, 
 
 **Where it shows:** a 1–5 badge on every meal row and in the recipe popup (with the "why": its best and worst ingredients), the average for each day and the whole plan, a "Health score" filter, optionally a plan-goal weight, and in the export: per ingredient, per recipe, per plan row, per day and for the plan (rule in §7).
 
-### 6e.3 Spices: salt, pepper and the rest
+### 6e.3 Spices: salt, pepper and the rest — done 15 November 2026
+
+As built: 13 new ingredients (salt, ground black pepper, paprika, cayenne, ground turmeric, ground ginger, garlic powder, cumin seeds, mustard seeds, fennel seeds, caraway, bay leaves, dried rosemary) with AH or Verstegen-at-AH jars (3 prices estimated from a per-kg price or ah.be), NEVO where it exists (6 of 13) and health scores. All 321 cooked recipes went through in 10 batches: 212 now list salt and 199 black pepper, plus the dish's own spices (cumin, bay leaves, paprika, nutmeg, caraway in goulash and Liptauer, mustard and fennel seeds in Sri Lankan curry), with the amounts in the steps. Salt was kept modest and left out where the dish is already salty (feta, ham, soy sauce), so recipes over the 2.5 g salt limit went from 42 to 43 and the health distribution barely moved. `check-data.js` now fails a cooked recipe without salt or 0.5 g salt per serving from its ingredients, unless `noSalt: true` (7: sweet oats, crêpes, boiled eggs). The pass also fixed two old data bugs: soy sauce and ketjap amounts entered as tablespoons in an ml unit (17 recipes, e.g. 2 ml soy in kung pao), and sour cream as 1 g in 8 Eastern European recipes (now a 125 g tub). Spice rack: 16 chips at the top of the Pantry tab (`SPICE_RACK`); 7 dinners cost about €49 with an empty pantry and €42 with the rack ticked. `similarity.js` now ignores salt and pepper. Spoon amounts show as fractions ("¾ tsp"), small tbsp amounts as tsp.
+
 
 1. New ingredients and products: salt, ground black pepper, and the common dried spices still missing (for example ground ginger, chili powder, mustard seed, fennel seed, bay leaves, dried rosemary, caraway), each with a real AH jar, NEVO mapping where it exists, and a health score.
 2. **Spice pass over all 321 cooked recipes**, in batches: add the salt, pepper, spices and herbs the authentic dish uses, in tsp or pinches, starting with the 84 whose steps already mention them and the 130 with none. Steps get the amounts too ("1 tsp cumin"). Simple items (fruit, yogurt) are left alone.

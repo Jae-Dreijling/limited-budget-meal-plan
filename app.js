@@ -1239,7 +1239,38 @@ function pantryRowHTML(key) {
     </div>`;
 }
 
+// Spice rack: a chip per common spice, lit when it's "always have".
+const spiceRackEl = document.getElementById("spiceRack");
+const onRack = (key) => pantryStock[key] && pantryStock[key].state === "staple";
+function renderSpiceRack() {
+  const have = SPICE_RACK.filter(onRack).length;
+  spiceRackEl.innerHTML = `
+    <div class="pl-spice-rack-head">
+      <span class="pl-tags-label">Spice rack</span>
+      <span class="pl-tags-count">${have} of ${SPICE_RACK.length}</span>
+      <button type="button" class="pl-link-btn" data-rack="${have === SPICE_RACK.length ? "none" : "all"}">${have === SPICE_RACK.length ? "Clear all" : "I have all of these"}</button>
+    </div>
+    <p class="pl-setting-help">A spice you don't have costs its whole jar in a plan. Tick the ones you keep at home and they're free.</p>
+    <div class="pl-spice-rack-chips">${SPICE_RACK.map(k => `<button type="button" class="pl-tag${onRack(k) ? " active" : ""}" data-spice="${k}" aria-pressed="${onRack(k)}">${escapeHtml(ING[k].name)}</button>`).join("")}</div>`;
+}
+spiceRackEl.addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-spice]");
+  const all = e.target.closest("[data-rack]");
+  if (chip) {
+    const k = chip.dataset.spice;
+    if (onRack(k)) delete pantryStock[k];
+    else pantryStock[k] = { state: "staple" };
+  } else if (all) {
+    SPICE_RACK.forEach(k => {
+      if (all.dataset.rack === "all") pantryStock[k] = { state: "staple" };
+      else if (onRack(k)) delete pantryStock[k];
+    });
+  } else return;
+  pantryChanged();
+});
+
 function renderPantry() {
+  renderSpiceRack();
   const owned = Object.keys(pantryStock);
   pantryCountEl.textContent = owned.length ? `${owned.length} item${owned.length === 1 ? "" : "s"}` : "empty";
   const query = pantrySearchEl.value.trim().toLowerCase();
@@ -1251,9 +1282,11 @@ function renderPantry() {
         (matches.length > PANTRY_SEARCH_LIMIT ? `<p class="pl-setting-help">${matches.length - PANTRY_SEARCH_LIMIT} more; type more of the name to narrow it down.</p>` : "")
       : `<p class="pl-setting-help">No ingredient matches "${escapeHtml(query)}".</p>`;
   } else {
-    pantryListEl.innerHTML = owned.length
-      ? owned.sort(byName).map(pantryRowHTML).join("")
-      : `<p class="pl-setting-help">Nothing in your pantry yet. Search above to add something.</p>`;
+    // Spice-rack spices you always have show as chips above, not again here.
+    const listed = owned.filter(k => !(SPICE_RACK.includes(k) && onRack(k)));
+    pantryListEl.innerHTML = listed.length
+      ? listed.sort(byName).map(pantryRowHTML).join("")
+      : `<p class="pl-setting-help">${owned.length ? "Nothing else in your pantry." : "Nothing in your pantry yet."} Search above to add something.</p>`;
   }
 }
 
@@ -1415,7 +1448,7 @@ function render() {
       <div><span class="label">Budget left</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
       <div title="Value of what's still in opened packs that won't keep, like half a bag of spinach. Rice, spices and other long-keeping items aren't counted."><span class="label">Left in packs</span>≈ ${eur(result.leftover)}</div>
     </div>
-    <p class="pl-note">Costs are the sum of every ingredient's total need across these days, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Pantry basics (salt, spices) are assumed on hand. Prices are ballpark NL estimates and will vary by store and season.</p>
+    <p class="pl-note">Costs are the sum of every ingredient's total need across these days, rounded up to full packs. Needing 600 g of pasta means paying for two 500 g bags, not a fraction of one. Salt and spices are bought as a whole jar unless your pantry has them (tick yours in Pantry → Spice rack). Prices are ballpark NL estimates and will vary by store and season.</p>
     <div class="pl-save-row">
       <input type="text" id="menuNameInput" class="pl-save-input" placeholder="Name this menu…" maxlength="40" />
       <button type="button" class="pl-save-btn" id="saveMenuBtn">Save menu</button>

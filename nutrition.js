@@ -300,4 +300,10 @@ const NUTRITION = {
   bakedbeans: [101, 5.7, 15.2, 3.6, 0.6, 0.1, 6.1, 246, 341, 56, 37, 1.6, 0.64, 3, 0.6, 7, 0, 0.5, 1.7, 0.14, 0.04, 1.6, 0.03, 20.8, 0, 0], // Beans white baked in tomato sauce canned
   cheddar: [415, 25.5, 0.1, 0.1, 34.4, 22.4, 0, 670, 77, 720, 25, 0.3, 2.3, 12, 39, 344, 0.3, 0.5, 25.7, 0.03, 0.4, 6.1, 0.1, 38, 1.1, 0], // Cheese Cheddar
   smokedsalmon: [188, 21.8, 0.8, 0, 10.8, 2.5, 0, 1000, 489, 9, 32, 0.2, 0.42, 16, 13, 6, 4, 2.5, null, 0.27, 0.17, 15.1, 0.563, 1.2, 5.02, 0], // Salmon smoked
+  salt: [0, 0, 0, 0, 0, 0, 0, 39000, 7, 2, 0, 0.1, 0.1, 1, 2100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // Salt fortified w iodine
+  blackpepper: [332, 11, 52, 0, 3, 0.7, 26.4, 44, 1259, 437, null, 21.6, null, null, null, 51, 0, null, 163.7, 0.11, 0.24, 1.1, null, 0, 0, null], // Pepper black/white
+  paprika: [359, 15, 35, 0, 13, 1.7, 20.9, 34, 2344, 177, null, 23.6, null, null, null, null, 0, null, 80.3, 0.64, 1.74, 15.3, null, null, 0, 71], // Paprika powder
+  cayenne: [379, 12, 32, 0, 17, 3.5, 24.9, 30, 2014, 148, null, 7.8, null, null, null, 0, 0, null, 80.3, 0.33, 0.92, 8.7, null, null, 0, 76], // Pepper red cayenne
+  cuminseeds: [427, 18, 34, 0, 22, 1.9, 10.5, 168, 1788, 931, 370, 66.4, 4.2, null, null, 64, 0, null, 5.4, 0.63, 0.33, 4.6, null, 0, 0, 8], // Cumin seed dried
+  driedrosemary: [374, 5, 46, 0, 15, 0.7, 17.6, 50, 955, 1280, null, 29.2, null, null, null, 157, 0, null, null, 0.51, null, 1, null, null, 0, 61], // Rosemary dried
 };

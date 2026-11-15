@@ -7,7 +7,8 @@
 // least `threshold` (default 0.5) of their ingredients but are NOT in the
 // same variation group. Those pairs are candidates for a shared `group`, a
 // rewrite, or a conscious "these are different enough". Pantry staples are
-// ignored when comparing, since nearly everything shares garlic and oil.
+// ignored when comparing, since nearly everything shares garlic, oil, salt
+// and pepper.
 // Exits with code 1 when there are missing fields or lone groups.
 
 const fs = require("fs");
@@ -17,7 +18,7 @@ const threshold = Number(process.argv[2] || 0.5);
 const src = fs.readFileSync(path.join(__dirname, "..", "data.js"), "utf8");
 const { RECIPES } = new Function(src + "\nreturn { ING, RECIPES };")();
 
-const STAPLES = new Set(["garlic", "onion", "oliveoil", "butter", "wokoil", "sunfloweroil"]);
+const STAPLES = new Set(["garlic", "onion", "oliveoil", "butter", "wokoil", "sunfloweroil", "salt", "blackpepper"]);
 const keySet = (r) => new Set(r.use.map(([k]) => k).filter(k => !STAPLES.has(k)));
 
 let problems = 0;

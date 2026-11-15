@@ -7,7 +7,8 @@
 const eur = (x) => "€" + x.toFixed(2).replace(".", ",");
 
 function plural(unit, amt) {
-  if (["g", "ml", "tbsp"].includes(unit)) return unit;
+  if (["g", "ml", "tbsp", "tsp"].includes(unit)) return unit;
+  if (unit === "leaf") return amt === 1 ? "leaf" : "leaves";
   return amt === 1 ? unit : unit + "s";
 }
 // Amounts scaled for a household size (see Servings) can come out
@@ -21,10 +22,22 @@ function niceAmount(key, amt) {
     : Math.round(amt * 4) / 4;
   return rounded > 0 ? rounded : Math.round(amt * 100) / 100;
 }
+// Quarters as fractions ("1½ tsp"); a small tbsp amount that isn't a whole
+// or half spoon reads better in tsp (1/3 tbsp is "1 tsp").
+const FRACTIONS = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+function fractionText(n) {
+  const whole = Math.floor(n), part = Math.round((n - whole) * 100) / 100;
+  if (!FRACTIONS[part]) return String(n);
+  return `${whole || ""}${FRACTIONS[part]}`;
+}
 function formatAmount(key, amt) {
-  const u = ING[key].unit;
-  const n = niceAmount(key, amt);
-  return `${n} ${plural(u, n)}`;
+  let u = ING[key].unit;
+  let n = niceAmount(key, amt);
+  if (u === "tbsp" && amt < 2 && Math.abs(amt * 2 - Math.round(amt * 2)) > 0.02) {
+    u = "tsp";
+    n = Math.round(amt * 3 * 4) / 4 || Math.round(amt * 300) / 100;
+  }
+  return `${fractionText(n)} ${plural(u, n)}`;
 }
 
 // ---------- Products ----------
@@ -128,6 +141,15 @@ function pantryHas(key) {
 // count, since using salt you always have isn't an achievement. Unused
 // "use soon" stock counts toward `leftover`, since it's about to be waste.
 const USE_SOON_FACTOR = 2;
+
+// The Pantry's Spice rack: salt, pepper and the dried spices recipes use
+// most (each in 7 to 212 recipes, November 2026). A spice costs its whole
+// jar unless the pantry has it, so marking these "always have" (one click,
+// each can be unticked) makes them free.
+const SPICE_RACK = [
+  "salt", "blackpepper", "groundcumin", "bayleaves", "paprika", "smokedpaprika", "chiliflakes", "currypowder",
+  "oregano", "allspice", "groundcinnamon", "nutmeg", "groundturmeric", "groundcoriander", "groundcardamom", "driedthyme",
+];
 
 // ---------- Servings ----------
 // Every recipe's amounts are written for RECIPE_SERVINGS (3). The household

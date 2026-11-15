@@ -154,6 +154,12 @@ body {
 .pl-drawer-inline > summary { padding:12px 0 2px; font-size:13px; color: var(--chalk-dim); }
 .pl-drawer-inline > summary:hover { color: var(--chalk); }
 
+.pl-spice-rack { margin:10px 0 14px; padding-bottom:12px; border-bottom:1px solid var(--rule); }
+.pl-spice-rack-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.pl-spice-rack-head .pl-link-btn { margin-left:auto; }
+.pl-spice-rack .pl-setting-help { display:block; margin:4px 0 8px; }
+.pl-spice-rack-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.pl-spice-rack-chips .pl-tag { text-transform:capitalize; }
 .pl-pantry-row {
   display:flex; align-items:center; justify-content:space-between; gap:8px 14px; flex-wrap:wrap;
   padding:9px 0; border-top:1px solid var(--rule);

@@ -112,6 +112,9 @@ for (const key of Object.keys(ING_HEALTH)) if (!ING[key]) error(`ING_HEALTH.${ke
 
 // ---------- Recipes ----------
 const EFFORTS = ["quick", "moderate", "involved"];
+// A cooked recipe gets at least this much salt per serving (g) from its
+// ingredients (stock, soy sauce, cheese, bacon) if it doesn't list salt.
+const SALTY_ENOUGH = 0.5;
 const ids = new Set();
 const groupSizes = {};
 for (const r of RECIPES) {
@@ -143,7 +146,13 @@ for (const r of RECIPES) {
     const gramsPerServing = ingredientGrams(key, amount) / 3;
     if (gramsPerServing > 450) warn(`${where}: about ${Math.round(gramsPerServing)} g of ${key} per serving`);
   }
+  // Seasoning (6e.3): a cooked recipe lists salt, or is salty enough from
+  // its other ingredients, unless it's marked noSalt: true (sweet oats, say).
   const n = recipeNutrition(r);
+  if (r.noSalt !== undefined && r.noSalt !== true) error(`${where}: noSalt must be true or left out`);
+  if (r.kind !== "item" && !r.noSalt && !r.use.some(([k]) => k === "salt") && !(n && n.values.salt >= SALTY_ENOUGH))
+    error(`${where}: no salt, and under ${SALTY_ENOUGH} g salt per serving from its ingredients; add salt, or noSalt: true if it doesn't need any`);
+  if (r.noSalt && r.use.some(([k]) => k === "salt")) error(`${where}: noSalt but lists salt`);
   if (n && n.coverage >= 0.9) {
     const kcal = n.values.kcal;
     if (kcal > 1300 || kcal < 40) warn(`${where}: ${Math.round(kcal)} kcal per serving from NEVO data; amounts or units off?`);

@@ -198,7 +198,7 @@ PRODUCTS = [
 
 The first product listed for an ingredient is its **usual pack**: the pantry counts "unopened packs" in it, and pantry stock and leftovers not tied to a bought pack are valued at its price per unit (`usualProduct`, `unitPriceOf` in `planning.js`).
 
-Currently: **280 ingredients** and **280 products** (one each, from the migration), drawn from Dutch cooking plus dozens of national cuisines added in country-by-country batches (see Appendix B for the current count of distinct cuisine tags).
+Currently: **293 ingredients** and **293 products** (one each so far; the 13 spices and seasonings of Phase 9 included), drawn from Dutch cooking plus dozens of national cuisines added in country-by-country batches (see Appendix B for the current count of distinct cuisine tags).
 
 ### 2.4.2 `RECIPES` — Recipe list
 
@@ -214,6 +214,7 @@ RECIPES = [
     calories: number,                       // estimated kcal per serving
     tags: string[],                         // cuisine / health / price / diet / occasion tags, flat namespace
     mealPrep: boolean,                      // does it keep/reheat well for a few days?
+    noSalt?: true,                          // a cooked recipe that needs no salt (sweet oats, plain eggs)
     steps: string[],                        // numbered cooking instructions, shown in the recipe modal
     use: [ [ingredientKey, amount], ... ],
     group?: string,                         // variation group: recipes that are versions of one meal
@@ -234,6 +235,7 @@ Exact duplicates are not kept: when two recipes for different countries turned o
 Two more optional fields say where a recipe can go in a day:
 
 - **`meals`**: the slots it can fill, any of `"breakfast" | "lunch" | "dinner" | "snack"`. Missing means `["dinner"]` (`mealsOf()` in `planning.js`), which is what every recipe was before slots existed. Some dinners also have `"lunch"` (salads, soups, wraps, sandwiches, quiches) or `"breakfast"` (shakshuka, ful medames).
+- **Seasoning** (since November 2026, Roadmap 6e.3): salt, black pepper and spices are ingredients like any other, with the amounts written into the steps too ("Season with ¾ tsp salt and ¼ tsp black pepper"). Every cooked recipe lists `salt`, or gets at least 0.5 g salt per serving from its other ingredients (stock, soy sauce, cheese, bacon), or is marked `noSalt: true` (7 are: sweet oats, crêpes, plain boiled eggs); `check-data.js` enforces it. Amounts stay modest, mostly ¼–1 tsp salt for 3 servings, and where the other ingredients are already salty (feta, ham, soy sauce) only pepper or spices were added, so few recipes cross the 2.5 g health-score salt limit (43 do, mostly ones salty by nature: snert, kapsalon, adobo). Spoon amounts display as fractions, and a small tbsp amount as tsp (`formatAmount`: 0.33 tbsp ground cumin reads "1 tsp").
 - **`kind: "item"`**: a *simple item*, assembled rather than cooked (yogurt with granola, a cheese sandwich, an apple). Same shape as a recipe, priced the same way and still sized for 3 servings, but its `steps` are a line or two, or empty for things like fruit. The recipe popup hides the Method section when `steps` is empty, and the export sends `steps: []`.
 
 Currently: **364 entries**: the 264 dinner recipes, plus 100 breakfast, lunch and snack recipes and simple items added in October 2026 (from the first regional batch on, national breakfasts, lunches and snacks per country; Roadmap §6d.5). Per slot: 272 can be dinner, 67 lunch, 44 breakfast, 35 snack. The original 264 have `calories`, `tags`, `mealPrep`, and `steps` populated. **186 distinct authored tags** are in use, the large majority of them cuisine tags added as the recipe set grew to cover home dishes from most of the world's countries. 31 recipes currently use the `involved` effort tier (see §2.5.5).
@@ -245,7 +247,7 @@ Most recipes were researched against real published recipes for their dish and c
 - Every `use` key in a recipe must exist in `ING`. Every ingredient has at least one product, every product a real ingredient, a unique id, a positive size and price, a valid `checked` date and only known fields; an ingredient carries only `name` and `unit` (a price or pack on it is an error).
 - The `amount` in a recipe's `use` entry must be expressed in the *same unit* as that ingredient's `unit` field (e.g. garlic is always counted in cloves, never bulbs).
 - These constraints are **not validated at runtime**. A typo or unit mismatch will silently produce wrong costs rather than an error. This is a known gap (see §2.10). In practice, every batch of new content added so far has been validated ad hoc with a one-off Node script that checks for dangling ingredient references and duplicate recipe IDs before shipping; that script isn't checked into the repo.
-- Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap so new recipes can be grouped or reconsidered before shipping. It runs in CI next to `tools/check-data.js`, which fails the build on broken data (unknown ingredient keys, duplicate ids, missing variety fields or meal types, invalid effort tiers, ingredients without a NEVO mapping or grams per unit, `nutrition.js` out of date, groups with one recipe) and warns about suspicious amounts (over 40 spoons, over 450 g of one ingredient per serving) and calories far from the old estimate. Warnings show as annotations in GitHub; they don't fail the build.
+- Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap (ignoring staples everything shares: garlic, onion, oils, butter, salt and pepper) so new recipes can be grouped or reconsidered before shipping. It runs in CI next to `tools/check-data.js`, which fails the build on broken data (unknown ingredient keys, duplicate ids, missing variety fields or meal types, invalid effort tiers, ingredients without a NEVO mapping or grams per unit, `nutrition.js` out of date, groups with one recipe, a cooked recipe without salt or anything salty unless it's `noSalt`) and warns about suspicious amounts (over 40 spoons, over 450 g of one ingredient per serving) and calories far from the old estimate. Warnings show as annotations in GitHub; they don't fail the build.
 
 ### 2.4.4 Price sourcing status
 
@@ -268,9 +270,9 @@ Source: **NEVO online 2025/9.0** (RIVM), the Dutch food composition database: 2,
 
 Every ingredient has a score from 1 to 5 in `ING_HEALTH` (`data.js`): **5** superfood (leafy greens, broccoli, legumes, oily fish, berries, unsalted nuts and seeds), **4** very healthy (most vegetables and fruit, whole grains, eggs, white fish, tofu, plain yogurt, olive oil), **3** fine (white rice, pasta, white bread, potatoes, lean red meat, milk), **2** in moderation (cheese, butter, cream, sausages, stock cubes, salty and sugary sauces, sugar), **1** treat (croquettes, crisps, sweets, sweet spreads, mayonnaise). A score is a number, or `[score, "why"]` when it differs from the draft.
 
-The draft comes from `tools/health-draft.js`: the Nutri-Score (2023 version) of the food's NEVO values per 100 g, with the categories for fats/oils/nuts, cheese and red meat and a hand-set fruit/vegetable/legume share; A with a strong score (−6 or lower) is 5, other A and B 4, C 3, D 2, E 1. Ultra-processed foods lose a point, and refined starch (≥ 50 g carbohydrate, < 4 g fibre, hardly any vitamins or minerals) is at most 3. All 280 drafts were reviewed by hand against the scale; 103 differ, each with its reason (white fish 4 not 5, butter 2 not 1, sausages 2, liquid stock 3 because it's mostly water and its salt already counts). Drinks and ingredients without NEVO data have no draft and are scored by hand. `tools/check-data.js` fails on a missing or non-whole score, and on a score that differs from the draft without a reason.
+The draft comes from `tools/health-draft.js`: the Nutri-Score (2023 version) of the food's NEVO values per 100 g, with the categories for fats/oils/nuts, cheese and red meat and a hand-set fruit/vegetable/legume share; A with a strong score (−6 or lower) is 5, other A and B 4, C 3, D 2, E 1. Ultra-processed foods lose a point, and refined starch (≥ 50 g carbohydrate, < 4 g fibre, hardly any vitamins or minerals) is at most 3. All drafts were reviewed by hand against the scale; 111 of 293 differ, each with its reason (white fish 4 not 5, butter 2 not 1, sausages 2, liquid stock 3 because it's mostly water and its salt already counts). Drinks and ingredients without NEVO data have no draft and are scored by hand. `tools/check-data.js` fails on a missing or non-whole score, and on a score that differs from the draft without a reason.
 
-**Recipes** (`recipeHealth` in `planning.js`): the average of the ingredients' scores, each weighted half by its share of the recipe's grams and half by its share of its calories, so neither a salad's oil nor its vegetables disappear. More than 2.5 g salt per serving costs half a point. The exact value is kept (sorting, export); the badge rounds it. `best`/`worst` are the two ingredients pulling it up and down most (weight × distance from the average). Day and plan averages (`averageHealth`) weight meals by calories, so a snack counts less than a dinner. Over the 364 recipes: 1 treat, 23 in moderation, 224 fine, 110 very healthy, 6 superfood; kapsalon (fries, shoarma, cheese, garlic sauce) 2.3, dal tadka 4.1, three-bean salad 4.7. The score replaced the hand-set Healthy/Indulgent tags (November 2026); the export still adds `healthy` (4–5) and `indulgent` (1–2) to a recipe's tags.
+**Recipes** (`recipeHealth` in `planning.js`): the average of the ingredients' scores, each weighted half by its share of the recipe's grams and half by its share of its calories, so neither a salad's oil nor its vegetables disappear. More than 2.5 g salt per serving costs half a point. The exact value is kept (sorting, export); the badge rounds it. `best`/`worst` are the two ingredients pulling it up and down most (weight × distance from the average). Day and plan averages (`averageHealth`) weight meals by calories, so a snack counts less than a dinner. Over the 364 recipes: 1 treat, 23 in moderation, 226 fine, 108 very healthy, 6 superfood (after the spice pass); kapsalon (fries, shoarma, cheese, garlic sauce) 2.3, dal tadka 4.1, three-bean salad 4.7. The score replaced the hand-set Healthy/Indulgent tags (November 2026); the export still adds `healthy` (4–5) and `indulgent` (1–2) to a recipe's tags.
 
 ## 2.5 Core Algorithm (`app.js`)
 
@@ -458,6 +460,8 @@ A collapsible "Pantry" panel lets the user mark what they already have. It's sto
 ```
 
 - **staple**: always free and never on the shopping list (salt, oil, rice).
+
+**Spice rack.** Spices are priced like any product: a recipe needing ½ tsp of cumin buys the whole jar unless the pantry has it (jars keep, so their leftover never counts as waste). At the top of the Pantry panel, the **Spice rack** shows `SPICE_RACK` (`planning.js`): salt, black pepper and the 14 dried spices recipes use most (cumin, bay leaves, paprika, smoked paprika, chili flakes, curry powder, oregano, allspice, cinnamon, nutmeg, turmeric, coriander, cardamom, thyme), as chips. A lit chip is `{ state: "staple" }`; "I have all of these" lights them all, and each can be unticked. Lit rack spices aren't listed again in the pantry list below, but count in the Pantry badge and are exported with the pantry like any staple. Measured (7 dinners, €60, default goal, 10 plans): €49.34 with an empty pantry, €41.72 with the whole rack ticked; before the spice pass about €42.
 - **full**: `amount` unopened packs. **partial**: `amount` in the ingredient's own unit.
 - **useSoon**: should be used first. Using it counts double toward `pantryUsed`, and any of it the plan doesn't use counts toward "left in packs", since it's about to go off.
 
@@ -644,12 +648,13 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 
 ## Appendix B — Current Content Inventory
 
-- Ingredients defined: 280 (248 + 32 breakfast/lunch/snack ingredients added October 2026), with 280 products (one per ingredient so far)
+- Ingredients defined: 293 (248 + 32 breakfast/lunch/snack ingredients added October 2026 + 13 spices and seasonings November 2026), with 293 products (one per ingredient so far)
+- Seasoning: 212 cooked recipes list salt, 199 black pepper; 7 are marked `noSalt`; the Spice rack lists 16
 - Recipes and simple items defined: 364 (272 can be dinner, 44 breakfast, 67 lunch, 35 snack)
 - Distinct authored tags in use: 187, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 179 of them, spanning national dishes from most of the world's countries
 - Derived facet categories (zero authoring cost): Main Protein (6 buckets), Calories (3 buckets), Effort (3 buckets), Practical → Meal-Preppable
 - Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
 - Serving size: recipes written for 3, scalable to 1–50 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v24` (network-first, see §2.10)
-- Nutrition: NEVO online 2025/9.0, 267 of 280 ingredients mapped, 26 nutrients
+- Service worker cache version: `tally-and-thyme-v25` (network-first, see §2.10)
+- Nutrition: NEVO online 2025/9.0, 273 of 293 ingredients mapped, 26 nutrients
