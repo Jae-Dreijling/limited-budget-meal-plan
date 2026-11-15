@@ -15,11 +15,11 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const browserStubs = "const localStorage = { getItem: () => null, setItem() {} };\n";
 // Products are checked before planning.js runs, since it indexes them at load.
 const { PRODUCTS: RAW_PRODUCTS, ING: RAW_ING } = new Function(read("data.js") + "\nreturn { PRODUCTS, ING };")();
-const { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = (() => {
+const { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, ING_HEALTH, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = (() => {
   if (!RAW_ING || !Object.keys(RAW_ING).every(k => RAW_PRODUCTS.some(p => p.ingredient === k))) return { ING: RAW_ING, PRODUCTS: RAW_PRODUCTS, broken: true };
   return new Function(
     read("data.js") + "\n" + read("nutrition.js") + "\n" + browserStubs + read("planning.js") +
-    "\nreturn { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
+    "\nreturn { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, ING_HEALTH, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
   )();
 })();
 
@@ -92,6 +92,23 @@ for (const [key, months] of Object.entries(SEASON)) {
     error(`SEASON ${key}: months must be distinct numbers 1-12`);
   else if (months.length === 12) warn(`SEASON ${key}: in season all year, so it changes nothing; leave it out`);
 }
+
+// ---------- Health scores ----------
+// Every ingredient has a whole score 1-5, or [score, "why"] when it differs
+// from the NEVO draft (tools/health-draft.js); a differing score needs that reason.
+const { draft: healthDraft } = require("./health-draft.js");
+for (const key of Object.keys(ING)) {
+  const h = ING_HEALTH[key];
+  if (h === undefined) { error(`ingredient ${key}: no health score in ING_HEALTH`); continue; }
+  const [score, why] = Array.isArray(h) ? h : [h, null];
+  if (!Number.isInteger(score) || score < 1 || score > 5) { error(`ING_HEALTH.${key}: score must be a whole number 1-5`); continue; }
+  if (Array.isArray(h) && !(typeof why === "string" && why.trim())) error(`ING_HEALTH.${key}: [score, why] needs a reason`);
+  const d = healthDraft(key);
+  if (!Array.isArray(h) && (!d || d.value !== score))
+    error(`ING_HEALTH.${key}: ${d ? `differs from the NEVO draft (${d.value})` : "has no NEVO draft"}; write it as [${score}, "why"]`);
+  if (Array.isArray(h) && d && d.value === score) warn(`ING_HEALTH.${key}: same as the draft, so the reason isn't needed`);
+}
+for (const key of Object.keys(ING_HEALTH)) if (!ING[key]) error(`ING_HEALTH.${key}: no such ingredient`);
 
 // ---------- Recipes ----------
 const EFFORTS = ["quick", "moderate", "involved"];

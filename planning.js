@@ -287,39 +287,47 @@ function isSeasonal(recipe, month) {
 //             so a higher weight pulls harder toward what you already have
 //   nutrition: change in the plan's nutrient gap (see Nutrition), in
 //             NUTRITION_EURO_PER_GAP per nutrient; added in generateSlots
+//   health:   how far the recipe's health score is below 5 (see Health
+//             score), at HEALTH_EURO_PER_POINT per point
 // Presets are just named weight sets; the Advanced sliders edit the
 // weights directly, which turns the goal into "custom".
 const PREP_MINUTES_PER_EURO = 15;
+const HEALTH_EURO_PER_POINT = 1;
 const PLAN_GOALS = {
   packs: {
     label: "Use up packs",
     help: "Spends little and finishes what it opens, so less ends up half-used in the fridge.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0, nutrition: 0 },
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 0, nutrition: 0, health: 0 },
   },
   cheapest: {
     label: "Cheapest",
     help: "The lowest shopping bill, with a bit less care for variety.",
-    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0, nutrition: 0 },
+    weights: { cost: 3, leftover: 0, variety: 1.5, time: 0, pantry: 0, nutrition: 0, health: 0 },
   },
   variety: {
     label: "Variety",
     help: "As different as possible: dish types, proteins and carbs all change. Costs a bit more.",
-    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0, nutrition: 0 },
+    weights: { cost: 1, leftover: 0, variety: 2.5, time: 0, pantry: 0, nutrition: 0, health: 0 },
   },
   quick: {
     label: "Quick",
     help: "Favors short prep times, still keeping an eye on cost.",
-    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0, nutrition: 0 },
+    weights: { cost: 1, leftover: 0.3, variety: 1.5, time: 3, pantry: 0, nutrition: 0, health: 0 },
   },
   pantry: {
     label: "Use what I have",
     help: "Builds the plan around what's in your pantry, especially things marked 'use soon'.",
-    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2, nutrition: 0 },
+    weights: { cost: 1.5, leftover: 1, variety: 1.5, time: 0, pantry: 2, nutrition: 0, health: 0 },
   },
   nutrition: {
     label: "Balanced nutrition",
     help: "Covers as many vitamins and minerals as it can, without going far over on salt, sugar or saturated fat.",
-    weights: { cost: 1, leftover: 0.5, variety: 1.5, time: 0, pantry: 0, nutrition: 15 },
+    weights: { cost: 1, leftover: 0.5, variety: 1.5, time: 0, pantry: 0, nutrition: 15, health: 0 },
+  },
+  healthier: {
+    label: "Healthier",
+    help: "Leans toward recipes with a higher health score: more vegetables, legumes and whole foods, less fried, fatty and sugary. Costs a bit more.",
+    weights: { cost: 1, leftover: 0.5, variety: 1.5, time: 0, pantry: 0, nutrition: 0, health: 4 },
   },
 };
 const DEFAULT_GOAL = "packs";
@@ -336,7 +344,8 @@ function scoreCandidate(recipe, trial, current, selected, weights) {
     weights.leftover * (trial.leftover - current.leftover) +
     weights.variety * varietyPenalty(recipe, selected) +
     weights.time * recipeMinutes(recipe) / PREP_MINUTES_PER_EURO -
-    (weights.pantry || 0) * (trial.pantryUsed - current.pantryUsed);
+    (weights.pantry || 0) * (trial.pantryUsed - current.pantryUsed) +
+    (weights.health || 0) * HEALTH_EURO_PER_POINT * (5 - recipeHealth(recipe).score);
 }
 
 // ---------- Nutrition ----------
@@ -484,6 +493,60 @@ function sumNutrition(items) {
 
 // Reference intakes scaled to a number of days (or a share of a day).
 const scaledReference = (days) => Object.fromEntries(Object.entries(activeReference).map(([k, v]) => [k, v * days]));
+
+// ---------- Health score ----------
+// 1-5 for a recipe from its ingredients' scores (data.js ING_HEALTH): the
+// average, each ingredient weighted half by its share of the recipe's grams
+// and half by its share of the calories. Grams alone would let a salad's oil
+// disappear; calories alone would let the oil drown out the vegetables. More
+// than HEALTH_SALT_LIMIT g salt per serving costs half a point.
+const HEALTH_LABELS = { 5: "Superfood", 4: "Very healthy", 3: "Fine", 2: "In moderation", 1: "Treat" };
+const HEALTH_SALT_LIMIT = 2.5; // g per serving
+const HEALTH_SALT_PENALTY = 0.5;
+const ingredientHealth = (key) => (Array.isArray(ING_HEALTH[key]) ? ING_HEALTH[key][0] : ING_HEALTH[key]);
+const ingredientHealthWhy = (key) => (Array.isArray(ING_HEALTH[key]) ? ING_HEALTH[key][1] : null);
+const healthLabel = (score) => HEALTH_LABELS[Math.min(5, Math.max(1, Math.round(score)))];
+const recipeHealthCache = new Map();
+
+// { score (exact, 1-5), rounded, label, weights: [{ key, score, weight }]
+// heaviest first, salty (lost the salt half point), best and worst: the
+// ingredients that lift it and pull it down most }.
+function recipeHealth(recipe) {
+  if (recipeHealthCache.has(recipe)) return recipeHealthCache.get(recipe);
+  const parts = recipe.use.map(([key, amount]) => {
+    const grams = ingredientGrams(key, amount);
+    const row = HAS_NUTRITION ? NUTRITION[key] : null;
+    return { key, score: ingredientHealth(key), grams, kcal: row ? (row[0] || 0) * grams / 100 : 0 };
+  });
+  const grams = parts.reduce((s, p) => s + p.grams, 0) || 1;
+  const kcal = parts.reduce((s, p) => s + p.kcal, 0);
+  parts.forEach(p => { p.weight = kcal > 0 ? 0.5 * p.grams / grams + 0.5 * p.kcal / kcal : p.grams / grams; });
+  const n = recipeNutrition(recipe);
+  const salty = Boolean(n && n.values.salt > HEALTH_SALT_LIMIT);
+  const average = parts.reduce((s, p) => s + p.weight * p.score, 0);
+  const score = Math.min(5, Math.max(1, average - (salty ? HEALTH_SALT_PENALTY : 0)));
+  // What moves it: each ingredient's pull away from the average, by weight;
+  // only fine-or-better ones "lift" and fine-or-worse ones "pull down".
+  const pull = (p) => p.weight * (p.score - average);
+  const weights = parts.map(({ key, score: s, weight }) => ({ key, score: s, weight })).sort((a, b) => b.weight - a.weight);
+  const best = parts.filter(p => p.score >= 3 && pull(p) > 0.05).sort((a, b) => pull(b) - pull(a)).slice(0, 2).map(p => p.key);
+  const worst = parts.filter(p => p.score <= 3 && pull(p) < -0.05).sort((a, b) => pull(a) - pull(b)).slice(0, 2).map(p => p.key);
+  const result = { score, rounded: Math.round(score), label: healthLabel(score), weights, salty, best, worst };
+  recipeHealthCache.set(recipe, result);
+  return result;
+}
+
+// Average over a list of { recipe, portions? }, weighted by calories (a
+// snack counts less than a dinner); null for an empty list.
+function averageHealth(items) {
+  let sum = 0, weight = 0;
+  items.forEach(({ recipe, portions = 1 }) => {
+    const w = Math.max(recipe.calories || 0, 1) * portions;
+    sum += recipeHealth(recipe).score * w;
+    weight += w;
+  });
+  return weight ? sum / weight : null;
+}
 
 // How far a nutrient total is from a target: for each coverage nutrient
 // the missing share (0..1), plus how far each limit nutrient goes over.
@@ -875,9 +938,29 @@ function exportIngredientFull([key, amount]) {
     pack: { label: usualProduct(key).label, size: usualProduct(key).size, unit: ing.unit, price_eur: usualProduct(key).price },
     products: PRODUCTS_OF[key].map(exportProduct),
     nevo_code: map ? map[0] : null,
+    health_score: ingredientHealth(key),
+    health_label: HEALTH_LABELS[ingredientHealth(key)],
+    health_note: ingredientHealthWhy(key),
     season_months: HAS_SEASONS && SEASON[key] ? [...SEASON[key]] : null,
   };
 }
+
+// The health score as the export gives it (see recipeHealth).
+function exportHealth(r) {
+  const h = recipeHealth(r);
+  return {
+    score: h.rounded,
+    exact: Math.round(h.score * 100) / 100,
+    label: h.label,
+    scale: "1 treat, 2 in moderation, 3 fine, 4 very healthy, 5 superfood",
+    lifted_by: h.best.map(k => ING[k].name),
+    pulled_down_by: h.worst.map(k => ING[k].name),
+    over_salt_limit: h.salty,
+  };
+}
+// The old hand-set tags, now from the score: 4-5 healthy, 1-2 indulgent.
+const healthTags = (r) => (recipeHealth(r).rounded >= 4 ? ["healthy"] : recipeHealth(r).rounded <= 2 ? ["indulgent"] : []);
+const roundHealth = (x) => (x == null ? null : Math.round(x * 100) / 100);
 
 function exportRecipe(r) {
   const n = recipeNutrition(r);
@@ -889,7 +972,7 @@ function exportRecipe(r) {
     ingredients: scaledUse(r).map(([k, amt]) => exportIngredientFull([k, Math.round(amt * 100) / 100])),
     steps: [...r.steps],
     prep_minutes: parseMinutes(r.time),
-    tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : [])],
+    tags: [...(r.tags || []), ...(r.mealPrep ? ["meal prep"] : []), ...healthTags(r)],
     // Beyond the ItGetsBetter v1 fields (its importer ignores these):
     kind: r.kind === "item" ? "simple item" : "recipe",
     meal_types: [...mealsOf(r)],
@@ -902,6 +985,7 @@ function exportRecipe(r) {
     variation_group: r.group || null,
     servings_as_written: RECIPE_SERVINGS,
     cost_on_its_own_eur: roundEuro(planCost([r]).total),
+    health: exportHealth(r),
     nutrition_percent_of_daily_target: n
       ? Object.fromEntries(EXPORT_NUTRIENT_ORDER.filter(k => activeReference[k]).map(k => [exportNutrientField(k), Math.round(100 * (n.values[k] || 0) / activeReference[k])]))
       : null,
@@ -1020,6 +1104,8 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
         cost_eur: roundEuro(shares[planned.indexOf(e)]),
         locked: Boolean(e.locked),
         in_season: isSeasonal(r, monthOf(e.date)),
+        health_score: recipeHealth(r).rounded,
+        health_score_exact: roundHealth(recipeHealth(r).score),
       };
     }),
     summary: {
@@ -1034,6 +1120,8 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
       cost_per_day_eur: roundEuro(result.spent / datesBetween(from, to)),
       in_season_meals: planned.filter(e => isSeasonal(recipeOf(e), monthOf(e.date))).length,
       average_nutrient_coverage_percent: total && target ? Math.round(100 * coverageShare(total, target)) : null,
+      // Average of the meals' health scores, weighted by their calories.
+      average_health_score: roundHealth(averageHealth(planned.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))),
     },
     nutrition_targets: HAS_NUTRITION ? {
       basis: settings.profile
@@ -1044,7 +1132,8 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
     nutrition_total_per_person: total ? exportNutrientValues(total) : null,
     daily_totals: total ? dates.map(date => {
       const day = planned.filter(e => e.date === date);
-      return { date, meals: day.length, cost_eur: roundEuro(day.reduce((sum, e) => sum + shares[planned.indexOf(e)], 0)), ...exportNutrientValues(sumNutrition(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))) };
+      return { date, meals: day.length, cost_eur: roundEuro(day.reduce((sum, e) => sum + shares[planned.indexOf(e)], 0)),
+        health_score: roundHealth(averageHealth(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))), ...exportNutrientValues(sumNutrition(day.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 })))) };
     }) : null,
     shopping_list: result.ledger.map(row => {
       const leftAmount = bought(row) - used(row);
@@ -1145,8 +1234,8 @@ function loadSettings() {
   }
 }
 function goalWeights() {
-  // Custom weights saved before a term existed (pantry, nutrition) default it to 0.
-  return settings.goal === "custom" ? { pantry: 0, nutrition: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
+  // Custom weights saved before a term existed (pantry, nutrition, health) default it to 0.
+  return settings.goal === "custom" ? { pantry: 0, nutrition: 0, health: 0, ...settings.weights } : PLAN_GOALS[settings.goal].weights;
 }
 function persistSettings(s) {
   try {

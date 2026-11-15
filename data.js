@@ -863,6 +863,144 @@ const ING_NUTRITION = {
 // from real AH.nl (Allerhande) recipe pages carry steps adapted from those
 // published recipes. Every other recipe's steps are authored to match its
 // fixed `use` list, not sourced from a specific page.
+// ---------- Health scores ----------
+// 1-5 per ingredient (Tally-and-Thyme-Roadmap.md, 6e.2): 5 superfood, 4 very
+// healthy, 3 fine, 2 in moderation, 1 treat. Drafted from NEVO with
+// tools/health-draft.js (Nutri-Score 2023 points, adjusted for ultra-processed
+// foods and refined starch), then reviewed by hand; a score that differs from
+// the draft says why. Recipe, meal and day scores are worked out from these
+// (recipeHealth in planning.js).
+const ING_HEALTH = {
+  pasta: 3, rice: 3, garlic: 5, spinach: 5, broccoli: 5, blackbeans: 5, cheese: 2, onion: 4, lime: 4, salsa: 3,
+  eggs: 4, frozenveg: 4, tomatoes: 4, chickpeas: 5, coconutmilk: 2, beef: 3, bread: 4, pepper: 4, bamiveg: 4,
+  wokoil: 3, vegchicken: 3, cassavecrackers: 1, tomatopuree: 4, passata: 4, beefmeatballs: 2, vermicelli: 3,
+  wholewheatflour: 4, almondflour: 5, quark: 4, leek: 4, courgette: 4, italianherbs: 5, smokedpaprika: 5,
+  goatcheese: 2, cherrytomatoes: 4, sunfloweroil: 3, ginger: 4, shallot: 4, celery: 4, mihoen: 3,
+  adjumapepper: 4, friedonions: 1, freshturmeric: 4, groundcumin: 4, chiliflakes: 4, eggnoodles: 3,
+  freshcilantro: 5, edamame: 5, pointedcabbage: 4, ricenoodles: 3, sesameoil: 3, tofu: 4, fivespice: 4,
+  veganmince: 3, pastaveg: 4, freshbasil: 5, wholewheatmacaroni: 4, mozzarella: 2, freshthyme: 5, gruyere: 2,
+  shoarmastrips: 2, goudacheese: 2, cucumber: 4, freshtomato: 4, iceberglettuce: 4, garlicsauce: 1, lemon: 4,
+  tahini: 4, pistachiopaste: 5, puffpastry: 1, pistachios: 5, balsamicglaze: 2, quinoa: 4, hazelnuts: 5,
+  freshparsley: 5, rucola: 5, wholewheatpenne: 4, peas: 5, whitebeans: 5, driedthyme: 5, penne: 3, spaghetti: 3,
+  mushroommix: 4, chestnutmushrooms: 4, paneer: 2, garammasala: 4, currypowder: 4, redlentils: 5,
+  plainyogurt: 4, cookingcream: 2, cauliflower: 4, beansprouts: 4, cinnamonstick: 4, freshmint: 5, ricepaper: 3,
+  cornstarch: 3, springonion: 4, dumplingwrappers: 3, misopaste: 2, gochugaru: 4, sesameseeds: 5, kimchi: 4,
+  tempeh: 5, enchiladasauce: 2, jalapenos: 4, sourcream: 2, avocado: 4, bacon: 2, burgerbuns: 2, couscous: 3,
+  raselhanout: 4, driedapricots: 3, sauerkraut: 4, lambmince: 3, olives: 3, pita: 3, oregano: 4, prawns: 4,
+  baconlardons: 2, ham: 2, corncob: 4, driedramen: 1, peanutoil: 3, carrot: 4, eggplant: 4, sweetpotato: 4,
+  mustard: 2, capers: 2, peanutbutter: 4, kidneybeans: 5, pumpkin: 4, palmoil: 2, lambleg: 3, walnuts: 5,
+  pigeonpeas: 5, baharat: 4, milletflour: 4, sweetcorn: 4, groundcinnamon: 4, turnip: 4, chilipepper: 4,
+  yeast: 4, favabeans: 5, freshdill: 5, cloves: 4, tuna: 4, chickpeaflour: 5, berbere: 4, pumpkinseeds: 5,
+  barleyflour: 4, desiccatedcoconut: 2, rabbit: 4, kale: 5, lingonberryjam: 2, beetroot: 4, banana: 4, apple: 4,
+  jam: 2, hagelslag: 1, cheeseslices: 2, mayonnaise: 1, ricecakes: 3, ontbijtkoek: 1, muesli: 4, oranges: 4,
+  pears: 4, kiwis: 4, mandarins: 4, grapes: 4, crispbread: 4, popcorn: 4, splitpeas: 5, kroketten: 1,
+  speculoospasta: 1, ricotta: 3, bakedbeans: 3, cheddar: 2,
+  // Differ from the draft:
+  butter: [2, "natural fat with vitamin A, not processed (scale: butter 2)"],
+  parmesan: [2, "cheese: salt and saturated fat, but protein and calcium (scale: cheese 2)"],
+  chicken: [3, "thighs with skin: more saturated fat than breast (4)"],
+  soy: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  tortillas: [3, "scale: tortillas 3"],
+  potatoes: [3, "scale: potatoes 3"],
+  oliveoil: [4, "healthy fats despite the calories (scale: olive oil 4)"],
+  bamikruiden: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  woknoodles: [3, "refined wheat noodles, like pasta (3)"],
+  peanutsauce: [2, "peanuts in it, but sugary and salty"],
+  soepgroente: [4, "everyday vegetable (scale: most vegetables 4)"],
+  chickenstock: [2, "scale: stock cubes 2"],
+  lemongrass: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  allspice: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  ketjapmanis: [2, "sugary and salty sauce (scale: sugar and soy sauce 2)"],
+  ketjapasin: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  minifries: [2, "pre-fried in oil (scale: in moderation)"],
+  groundcoriander: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  groundcardamom: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  boksoy: [5, "a leafy green, like spinach and kale"],
+  fishsauce: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  sugar: [2, "scale: white sugar 2 (sweets are 1)"],
+  creamcheesespread: [2, "fresh cheese, high in saturated fat (scale: cheese and cream 2)"],
+  parbakedbaguette: [3, "white bread (scale: 3)"],
+  wheatflour: [3, "white flour, refined like white bread (3)"],
+  beefstockcube: [2, "scale: stock cubes 2"],
+  cognac: [1, "spirits: alcohol and no nutrients"],
+  frenchfries: [2, "pre-fried in oil (scale: in moderation)"],
+  salmon: [5, "oily fish: omega-3 fats (scale: salmon 5)"],
+  greenbeans: [4, "everyday vegetable (scale: most vegetables 4)"],
+  beeftartare: [3, "red meat (scale: lean mince 3)"],
+  cottagecheese: [4, "low-fat, high-protein fresh cheese, like quark (4)"],
+  pesto: [2, "basil, oil, nuts and cheese: fatty and salty, but not empty (scale: in moderation)"],
+  plantcookingcream: [2, "a cream substitute of oil and additives (scale: cream 2)"],
+  veganstockcube: [2, "scale: stock cubes 2"],
+  nutritionalyeast: [4, "no NEVO data: protein and B vitamins, scored by hand"],
+  beefstockliquid: [3, "stock: mostly water, its salt counts through the recipe's salt"],
+  chickenstockliquid: [3, "stock: mostly water, its salt counts through the recipe's salt"],
+  naan: [3, "white bread (scale: 3)"],
+  thairedcurrypaste: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  thaigreencurrypaste: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  peanuts: [4, "protein, fibre and unsaturated fats; roasted, so not 5"],
+  tamarindpaste: [4, "fruit pulp, not a refined starch"],
+  staranise: [4, "a spice, scored like the others"],
+  pork: [3, "fatty cut (shoulder or belly); red meat (scale: lean mince 3)"],
+  hoisinsauce: [2, "sugary and salty sauce (scale: sugar and soy sauce 2)"],
+  oystersauce: [2, "sugary and salty sauce (scale: sugar and soy sauce 2)"],
+  cashews: [5, "unsalted nuts and seeds (scale: 5)"],
+  mirin: [2, "sweet rice wine: sugar and alcohol, no NEVO data"],
+  ricevinegar: [3, "a condiment with hardly any nutrients"],
+  panko: [3, "white breadcrumbs, like white bread (3)"],
+  dashigranules: [2, "scale: stock cubes 2"],
+  teriyakisauce: [2, "sugary and salty sauce (scale: sugar and soy sauce 2)"],
+  nori: [4, "seaweed: iodine, vitamins and protein, eaten a few grams at a time"],
+  gochujang: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  sambaloelek: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  tacoseasoning: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  refriedbeans: [4, "beans mashed with fat and salt: a step below whole beans (5)"],
+  bbqsauce: [2, "sugary and salty sauce (scale: sugar and soy sauce 2)"],
+  breadcrumbs: [3, "white breadcrumbs, like white bread (3)"],
+  harissa: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  bratwurst: [2, "scale: sausages 2"],
+  codfillet: [4, "white fish (scale: 4)"],
+  feta: [2, "cheese: salt and saturated fat, but protein and calcium (scale: cheese 2)"],
+  chorizo: [2, "scale: sausages 2"],
+  saffron: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  mussels: [5, "very nutrient dense: B12, iron, selenium and omega-3"],
+  redwine: [3, "a cooking liquid: mostly water, the alcohol cooks off"],
+  milk: [3, "scale: milk 3 (drinks have no Nutri-Score draft here)"],
+  stewingbeef: [3, "red meat (scale: lean mince 3)"],
+  darksoysauce: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  rockcandysugar: [2, "scale: white sugar 2 (sweets are 1)"],
+  worcestershiresauce: [2, "salty seasoning (scale: soy sauce and stock cubes 2)"],
+  cornmeal: [3, "refined maize flour, like white flour (3)"],
+  okra: [4, "everyday vegetable (scale: most vegetables 4)"],
+  attieke: [3, "a plain starchy staple (scale: potatoes 3)"],
+  beefsteak: [3, "red meat (scale: lean mince 3)"],
+  veal: [3, "red meat (scale: lean mince 3)"],
+  raisins: [3, "dried fruit: concentrated sugar, but fibre and minerals"],
+  driedlime: [4, "dried fruit used as a spice, no NEVO data; scored by hand"],
+  vineleaves: [4, "leaves in brine, no NEVO data: a vegetable, a little salty"],
+  nigellaseeds: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  driedanchovies: [3, "dried and salted: far saltier than the raw fish NEVO lists"],
+  darkbeer: [3, "a cooking liquid: mostly water, the alcohol cooks off"],
+  plantain: [3, "a plain starchy staple (scale: potatoes 3)"],
+  cassava: [3, "a plain starchy staple (scale: potatoes 3)"],
+  bulgur: [4, "whole grain (scale: oats and brown rice 4)"],
+  pinenuts: [5, "unsalted nuts and seeds (scale: 5)"],
+  rookworst: [2, "scale: sausages 2"],
+  egusiseeds: [5, "no NEVO data; unsalted nuts and seeds (scale: 5)"],
+  sumac: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  nutmeg: [4, "a spice: fatty per 100 g, but used by the pinch"],
+  fenugreek: [4, "spice or herb, no NEVO data; scored by hand like the other spices"],
+  oats: [4, "whole grain (scale: oats and brown rice 4)"],
+  granola: [2, "sweetened and baked in oil"],
+  honey: [2, "scale: white sugar 2 (sweets are 1)"],
+  frozenberries: [5, "berries (scale: 5)"],
+  hummus: [4, "chickpeas, tahini and olive oil"],
+  darkchocolate: [2, "70% cocoa: fibre, iron and magnesium, less sugar than milk chocolate"],
+  bakerolls: [3, "white bread (scale: 3)"],
+  krentenbollen: [2, "white bun with currants: some sugar, not a treat"],
+  augurken: [3, "pickled in sugar and vinegar"],
+  smokedsalmon: [3, "oily fish, but very salty"],
+};
+
 const RECIPES = [
   { id: "pasta-spinach", name: "Garlic Butter Pasta with Spinach", effort: "quick", time: "15 min",
     format: "pasta", protein: "none", carb: "pasta",
@@ -877,7 +1015,7 @@ const RECIPES = [
     use: [["pasta",300],["garlic",3],["butter",30],["spinach",150],["parmesan",30]] },
   { id: "chicken-rice", name: "Chicken & Rice Bowl", effort: "moderate", time: "35 min",
     group: "chicken-stir-fry-rice", format: "stir-fry", protein: "chicken", carb: "rice",
-    calories: 650, tags: ["asian", "healthy"], mealPrep: true,
+    calories: 650, tags: ["asian"], mealPrep: true,
     steps: [
       "Cook the rice according to the package instructions.",
       "Season the chicken thighs with pepper and pan-fry in a splash of oil over medium-high heat, about 6-7 minutes per side, until cooked through.",
@@ -932,7 +1070,7 @@ const RECIPES = [
     use: [["pasta",300],["tomatoes",1],["garlic",2],["onion",1],["parmesan",30]] },
   { id: "chickpea-curry", name: "Chickpea Curry", effort: "moderate", time: "35 min",
     group: "chickpea-curry", format: "curry", protein: "chickpeas", carb: "rice",
-    calories: 690, tags: ["healthy", "vegetarian", "cheap"], mealPrep: true,
+    calories: 690, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Heat a little oil in a pan and soften the onion and garlic for 3-4 minutes.",
       "Add the canned tomatoes and simmer for 5 minutes.",
@@ -943,7 +1081,7 @@ const RECIPES = [
     use: [["chickpeas",1],["tomatoes",1],["onion",1],["garlic",2],["coconutmilk",1],["rice",250]] },
   { id: "beef-tacos", name: "Beef Tacos", effort: "quick", time: "20 min",
     group: "filled-tortillas", format: "wrap", protein: "beef", carb: "tortilla",
-    calories: 685, tags: ["mexican", "unhealthy"], mealPrep: false,
+    calories: 685, tags: ["mexican"], mealPrep: false,
     steps: [
       "Warm the tortillas in a dry pan or microwave.",
       "Brown the ground beef in a hot pan, breaking it up as it cooks, about 6-8 minutes.",
@@ -965,7 +1103,7 @@ const RECIPES = [
     use: [["potatoes",500],["eggs",4],["onion",1],["cheese",80]] },
   { id: "chicken-stir-fry", name: "Chicken Stir Fry", effort: "moderate", time: "30 min",
     group: "chicken-stir-fry-rice", format: "stir-fry", protein: "chicken", carb: "rice",
-    calories: 670, tags: ["asian", "healthy"], mealPrep: true,
+    calories: 670, tags: ["asian"], mealPrep: true,
     steps: [
       "Cook the rice according to the package instructions.",
       "Cut the chicken into strips and stir-fry in a hot, oiled pan for 5-6 minutes until cooked through; set aside.",
@@ -1009,7 +1147,7 @@ const RECIPES = [
     use: [["beef",400],["potatoes",600],["onion",1],["pepper",1],["garlic",2]] },
   { id: "chickpea-salad", name: "Chickpea Salad Bowls", effort: "quick", time: "15 min",
     meals: ["lunch", "dinner"], format: "salad", protein: "chickpeas", carb: "none",
-    calories: 320, tags: ["healthy", "vegetarian", "cheap", "lunchbox", "high-volume-low-cal"], mealPrep: true,
+    calories: 320, tags: ["vegetarian", "cheap", "lunchbox", "high-volume-low-cal"], mealPrep: true,
     steps: [
       "Drain and rinse the chickpeas.",
       "Dice the pepper and roughly chop the spinach.",
@@ -1042,7 +1180,7 @@ const RECIPES = [
     use: [["chicken",450],["tortillas",6],["cheese",100],["onion",1]] },
   { id: "coconut-chickpea-spinach", name: "Coconut Curry Chickpea & Spinach", effort: "moderate", time: "30 min",
     group: "chickpea-curry", format: "curry", protein: "chickpeas", carb: "rice",
-    calories: 700, tags: ["healthy", "vegetarian", "asian"], mealPrep: true,
+    calories: 700, tags: ["vegetarian", "asian"], mealPrep: true,
     steps: [
       "Heat a little oil and soften the onion and garlic for 3-4 minutes.",
       "Stir in the chickpeas and coconut milk; simmer for 10 minutes.",
@@ -1054,7 +1192,7 @@ const RECIPES = [
 
   { id: "bami-pindasaus-noedels", name: "Noodles with Peanut Sauce & Vegetarian Chicken",
     format: "noodles", protein: "meat-sub", carb: "noodles",
-    effort: "quick", time: "15 min", calories: 785, tags: ["asian", "unhealthy"], mealPrep: false,
+    effort: "quick", time: "15 min", calories: 785, tags: ["asian"], mealPrep: false,
     steps: [
       "Prepare the wok noodles according to the package instructions and drain.",
       "Heat the wok oil in a wok over high heat and stir-fry the vegetarian chicken pieces with the bami vegetable mix for 4-5 minutes.",
@@ -1066,7 +1204,7 @@ const RECIPES = [
 
   { id: "tomatensoep", name: "Tomato Soup with Meatballs & Vermicelli",
     group: "tomato-soup", format: "soup", protein: "beef", carb: "pasta",
-    effort: "moderate", time: "35 min", calories: 680, tags: ["dutch", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "35 min", calories: 680, tags: ["dutch"], mealPrep: true,
     steps: [
       "Heat the olive oil in a soup pot and fry the soup vegetable mix on high heat for 3 minutes; add the tomato puree and fry another 3 minutes.",
       "Crumble in the stock cube and add the passata and boiling water; bring to the boil and simmer for 15 minutes, covered, stirring occasionally.",
@@ -1078,7 +1216,7 @@ const RECIPES = [
 
   { id: "gezonde-quiche", name: "Healthy Mediterranean Quiche",
     meals: ["lunch", "dinner"], group: "quiche", format: "pie", protein: "egg", carb: "pastry",
-    effort: "moderate", time: "80 min", calories: 690, tags: ["healthy", "mediterranean", "lunchbox"], mealPrep: true,
+    effort: "moderate", time: "80 min", calories: 690, tags: ["mediterranean", "lunchbox"], mealPrep: true,
     steps: [
       "Preheat the oven to 180°C and line a springform tin with baking paper.",
       "Mix the wholewheat flour, almond flour, half the olive oil, and 120g of the quark into a smooth dough; press into the tin and up the sides, prick the base with a fork, and pre-bake for 15 minutes.",
@@ -1127,7 +1265,7 @@ const RECIPES = [
 
   { id: "mealprep-tofu-noedels", name: "Mealprep Noodles with 5-Spice Tofu & Edamame",
     meals: ["lunch", "dinner"], format: "noodles", protein: "tofu", carb: "noodles",
-    effort: "moderate", time: "50 min", calories: 630, tags: ["asian", "healthy", "lunchbox"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 630, tags: ["asian", "lunchbox"], mealPrep: true,
     steps: [
       "Preheat the oven to 190°C. Cut the pointed cabbage into quarters, remove the core, and slice into strips; slice the onion into half rings. Toss both with a quarter of the sunflower oil and pepper, spread on a lined baking tray, and roast for 35 minutes, stirring halfway.",
       "Meanwhile, prepare the rice noodles according to the package instructions, rinse under cold water, and toss with the sesame oil.",
@@ -1139,7 +1277,7 @@ const RECIPES = [
 
   { id: "macaronischotel-mozzarella", name: "Macaroni Bake with Mozzarella & Vegetables",
     format: "bake", protein: "meat-sub", carb: "pasta",
-    effort: "moderate", time: "55 min", calories: 670, tags: ["healthy", "cheap"], mealPrep: true,
+    effort: "moderate", time: "55 min", calories: 670, tags: ["cheap"], mealPrep: true,
     steps: [
       "Preheat the oven to 180°C. Slice the onion into thin half rings; heat the olive oil in a pan and fry the onion for 5-7 minutes.",
       "Add the plant-based mince and diced mixed vegetables and fry for 5 minutes.",
@@ -1163,7 +1301,7 @@ const RECIPES = [
 
   { id: "patatje-kapsalon", name: "Kapsalon (Fries, Shoarma & Cheese)",
     format: "fried", protein: "pork", carb: "potato",
-    effort: "moderate", time: "45 min", calories: 675, tags: ["dutch", "unhealthy"], mealPrep: false,
+    effort: "moderate", time: "45 min", calories: 675, tags: ["dutch"], mealPrep: false,
     steps: [
       "Bake the fries according to the package instructions until golden and crisp.",
       "Meanwhile, fry the shoarma strips in a hot, dry pan for 6-8 minutes until crisp at the edges.",
@@ -1187,7 +1325,7 @@ const RECIPES = [
 
   { id: "quinoabowl-zalm", name: "Quinoa Bowl with Grilled Courgette & Salmon",
     format: "bowl", protein: "fish", carb: "grain",
-    effort: "moderate", time: "30 min", calories: 660, tags: ["healthy", "fancy"], mealPrep: false,
+    effort: "moderate", time: "30 min", calories: 660, tags: ["fancy"], mealPrep: false,
     steps: [
       "Cook the quinoa according to the package instructions.",
       "Toast the hazelnuts in a dry pan for 2-3 minutes until fragrant; roughly chop.",
@@ -1199,7 +1337,7 @@ const RECIPES = [
 
   { id: "green-goddess-pasta", name: "Green Goddess Pasta",
     format: "pasta", protein: "beans", carb: "pasta",
-    effort: "quick", time: "25 min", calories: 520, tags: ["healthy", "cheap", "high-volume-low-cal"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 520, tags: ["cheap", "high-volume-low-cal"], mealPrep: false,
     steps: [
       "Cook the pasta according to the package instructions; drain, reserving a cup of the cooking water.",
       "Cook the peas and green beans for 4-5 minutes until tender; drain.",
@@ -1211,7 +1349,7 @@ const RECIPES = [
 
   { id: "penne-gehaktballetjes-broccoli", name: "Penne with Meatballs & Broccoli Sauce",
     format: "pasta", protein: "beef", carb: "pasta",
-    effort: "quick", time: "25 min", calories: 615, tags: ["healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 615, tags: ["cheap"], mealPrep: true,
     steps: [
       "Zest and juice the lemon; mix the beef tartare with the lemon zest, half the cottage cheese, thyme, and pepper, and roll into small meatballs.",
       "Heat a little olive oil and fry the meatballs for about 10 minutes until browned and cooked through.",
@@ -1235,7 +1373,7 @@ const RECIPES = [
 
   { id: "vegan-pasta-al-funghi", name: "Vegan Pasta al Funghi",
     format: "pasta", protein: "none", carb: "pasta",
-    effort: "quick", time: "20 min", calories: 450, tags: ["italian", "healthy"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 450, tags: ["italian"], mealPrep: false,
     steps: [
       "Cook the spaghetti according to the package instructions.",
       "Meanwhile, slice the mushrooms and chestnut mushrooms, and finely chop the garlic and shallot.",
@@ -1248,7 +1386,7 @@ const RECIPES = [
   // ---- Indian ----
   { id: "butter-chicken", name: "Butter Chicken with Rice",
     group: "creamy-tomato-chicken-curry", format: "curry", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 830, tags: ["indian", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 830, tags: ["indian"], mealPrep: true,
     steps: [
       "Season the chicken and pan-fry in a little of the butter until browned, about 8 minutes; set aside.",
       "In the same pan, soften the onion and garlic with the ginger for 4-5 minutes.",
@@ -1260,7 +1398,7 @@ const RECIPES = [
 
   { id: "chana-masala", name: "Chana Masala",
     group: "chickpea-curry", format: "curry", protein: "chickpeas", carb: "bread",
-    effort: "quick", time: "30 min", calories: 590, tags: ["indian", "vegetarian", "healthy"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 590, tags: ["indian", "vegetarian"], mealPrep: true,
     steps: [
       "Heat the olive oil and soften the onion and garlic with the ginger for 4-5 minutes.",
       "Stir in the garam masala and curry powder and cook for 1 minute.",
@@ -1272,7 +1410,7 @@ const RECIPES = [
 
   { id: "palak-paneer", name: "Palak Paneer",
     format: "curry", protein: "cheese", carb: "rice",
-    effort: "moderate", time: "35 min", calories: 750, tags: ["indian", "vegetarian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "35 min", calories: 750, tags: ["indian", "vegetarian"], mealPrep: true,
     steps: [
       "Cube the paneer and pan-fry in a little olive oil until golden on all sides; set aside.",
       "In the same pan, soften the onion and garlic with the ginger for 4-5 minutes.",
@@ -1284,7 +1422,7 @@ const RECIPES = [
 
   { id: "dal-tadka", name: "Dal Tadka",
     group: "dal", format: "curry", protein: "lentils", carb: "rice",
-    effort: "quick", time: "30 min", calories: 650, tags: ["indian", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 650, tags: ["indian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Rinse the red lentils. Heat the olive oil and soften the onion and garlic with the ginger for 4-5 minutes.",
       "Stir in the cumin and add the lentils, canned tomatoes, and enough water to cover.",
@@ -1296,7 +1434,7 @@ const RECIPES = [
 
   { id: "chicken-tikka-masala", name: "Chicken Tikka Masala",
     group: "creamy-tomato-chicken-curry", format: "curry", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 750, tags: ["indian", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 750, tags: ["indian"], mealPrep: true,
     steps: [
       "Marinate the chicken in the yogurt with half the garam masala for 15 minutes if time allows, then pan-fry until browned, about 8 minutes.",
       "In the same pan, soften the onion and garlic with the ginger for 4-5 minutes; stir in the remaining garam masala and curry powder.",
@@ -1308,7 +1446,7 @@ const RECIPES = [
 
   { id: "aloo-gobi", name: "Aloo Gobi",
     format: "curry", protein: "none", carb: "potato",
-    effort: "quick", time: "30 min", calories: 480, tags: ["indian", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 480, tags: ["indian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Cut the potatoes and cauliflower into bite-sized pieces.",
       "Heat the olive oil and soften the onion and garlic with the ginger for 3-4 minutes.",
@@ -1333,7 +1471,7 @@ const RECIPES = [
   // ---- Thai / Vietnamese ----
   { id: "green-curry-chicken", name: "Thai Green Curry with Chicken",
     format: "curry", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "30 min", calories: 850, tags: ["thai", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "30 min", calories: 850, tags: ["thai"], mealPrep: true,
     steps: [
       "Cut the chicken into bite-sized pieces.",
       "Heat a little oil and fry the curry paste for 1 minute until fragrant.",
@@ -1345,7 +1483,7 @@ const RECIPES = [
 
   { id: "massaman-curry", name: "Massaman Beef Curry",
     format: "curry", protein: "beef", carb: "rice",
-    effort: "involved", time: "100 min", calories: 900, tags: ["thai", "unhealthy", "fancy"], mealPrep: true,
+    effort: "involved", time: "100 min", calories: 900, tags: ["thai", "fancy"], mealPrep: true,
     steps: [
       "Brown the ground beef in a hot pan, breaking it up, about 5 minutes.",
       "Stir in the curry paste and cook for 1 minute, then add the coconut milk and potatoes.",
@@ -1369,7 +1507,7 @@ const RECIPES = [
 
   { id: "tom-yum-soup", name: "Tom Yum Soup with Prawns",
     format: "soup", protein: "seafood", carb: "noodles",
-    effort: "quick", time: "25 min", calories: 340, tags: ["thai", "healthy", "high-volume-low-cal"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 340, tags: ["thai", "high-volume-low-cal"], mealPrep: false,
     steps: [
       "Bring the chicken stock to the boil with the bruised lemongrass and curry paste.",
       "Add the mushrooms and simmer for 5 minutes.",
@@ -1381,7 +1519,7 @@ const RECIPES = [
 
   { id: "thai-basil-beef", name: "Thai Basil Beef",
     format: "stir-fry", protein: "beef", carb: "rice",
-    effort: "quick", time: "20 min", calories: 700, tags: ["thai", "unhealthy"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 700, tags: ["thai"], mealPrep: false,
     steps: [
       "Heat a little oil in a wok over high heat and stir-fry the beef in batches until browned, a few minutes each.",
       "Add the garlic and chili flakes and stir-fry for 30 seconds.",
@@ -1393,7 +1531,7 @@ const RECIPES = [
 
   { id: "pho-bo", name: "Pho Bo (Vietnamese Beef Noodle Soup)",
     format: "soup", protein: "beef", carb: "noodles",
-    effort: "involved", time: "90 min", calories: 650, tags: ["vietnamese", "healthy"], mealPrep: true,
+    effort: "involved", time: "90 min", calories: 650, tags: ["vietnamese"], mealPrep: true,
     steps: [
       "Char the onion halves in a dry pot for a few minutes, then add the beef stock, star anise, cinnamon, and ginger.",
       "Simmer for 30 minutes to infuse, then strain if you like a clear broth.",
@@ -1417,7 +1555,7 @@ const RECIPES = [
 
   { id: "bun-cha", name: "Bun Cha (Vietnamese Pork with Noodles)",
     format: "noodles", protein: "pork", carb: "noodles",
-    effort: "moderate", time: "40 min", calories: 690, tags: ["vietnamese", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 690, tags: ["vietnamese"], mealPrep: false,
     steps: [
       "Pan-fry the pork until browned and cooked through, about 8-10 minutes; stir in the fish sauce and sugar.",
       "Cook the rice noodles according to the package instructions.",
@@ -1430,7 +1568,7 @@ const RECIPES = [
   // ---- Chinese ----
   { id: "kung-pao-chicken", name: "Kung Pao Chicken",
     format: "stir-fry", protein: "chicken", carb: "rice",
-    effort: "quick", time: "25 min", calories: 720, tags: ["chinese", "unhealthy"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 720, tags: ["chinese"], mealPrep: true,
     steps: [
       "Cut the chicken into bite-sized pieces and toss with the cornstarch.",
       "Heat a little oil in a wok and stir-fry the chicken until browned and cooked through, about 6 minutes; set aside.",
@@ -1442,7 +1580,7 @@ const RECIPES = [
 
   { id: "sweet-sour-pork", name: "Sweet & Sour Pork",
     format: "stir-fry", protein: "pork", carb: "rice",
-    effort: "moderate", time: "35 min", calories: 720, tags: ["chinese", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "35 min", calories: 720, tags: ["chinese"], mealPrep: true,
     steps: [
       "Cut the pork into bite-sized pieces and toss with half the cornstarch.",
       "Heat the olive oil in a wok and stir-fry the pork until browned and cooked through, about 6-8 minutes; set aside.",
@@ -1478,7 +1616,7 @@ const RECIPES = [
 
   { id: "dumpling-soup", name: "Chinese Dumpling Soup",
     format: "soup", protein: "pork", carb: "dumpling",
-    effort: "moderate", time: "40 min", calories: 480, tags: ["chinese", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 480, tags: ["chinese"], mealPrep: true,
     steps: [
       "Brown the pork in a pan, breaking it up, about 5 minutes; stir in the ginger, spring onion, and soy sauce.",
       "Spoon small portions of the filling into the dumpling wrappers, wet the edges, and fold to seal.",
@@ -1491,7 +1629,7 @@ const RECIPES = [
   // ---- Japanese ----
   { id: "teriyaki-salmon", name: "Teriyaki Salmon with Rice",
     format: "bowl", protein: "fish", carb: "rice",
-    effort: "quick", time: "25 min", calories: 570, tags: ["japanese", "healthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 570, tags: ["japanese"], mealPrep: false,
     steps: [
       "Cook the rice according to the package instructions.",
       "Pan-fry or grill the salmon skin-side down for 4-5 minutes, then flip and cook for another 2-3 minutes.",
@@ -1503,7 +1641,7 @@ const RECIPES = [
 
   { id: "chicken-katsu-curry", name: "Chicken Katsu Curry",
     format: "curry", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 800, tags: ["japanese", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 800, tags: ["japanese"], mealPrep: true,
     steps: [
       "Season the chicken, coat in flour, beaten egg, then panko breadcrumbs.",
       "Shallow-fry in the sunflower oil for 3-4 minutes per side until golden and cooked through; drain and slice.",
@@ -1527,7 +1665,7 @@ const RECIPES = [
 
   { id: "miso-ramen", name: "Miso Ramen with Egg",
     group: "ramen", format: "soup", protein: "chicken", carb: "noodles",
-    effort: "moderate", time: "35 min", calories: 540, tags: ["japanese", "healthy"], mealPrep: false,
+    effort: "moderate", time: "35 min", calories: 540, tags: ["japanese"], mealPrep: false,
     steps: [
       "Cook the egg noodles according to the package instructions.",
       "Bring the chicken stock to a simmer and whisk in the miso paste.",
@@ -1540,7 +1678,7 @@ const RECIPES = [
   // ---- Korean ----
   { id: "bibimbap", name: "Bibimbap (Korean Rice Bowl)",
     format: "bowl", protein: "beef", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 660, tags: ["korean", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 660, tags: ["korean"], mealPrep: true,
     steps: [
       "Cook the rice according to the package instructions.",
       "Brown the ground beef in a hot pan, breaking it up, about 6 minutes; season and set aside.",
@@ -1552,7 +1690,7 @@ const RECIPES = [
 
   { id: "korean-fried-chicken-bowl", name: "Korean Fried Chicken Rice Bowl",
     format: "bowl", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 800, tags: ["korean", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 800, tags: ["korean"], mealPrep: true,
     steps: [
       "Cut the chicken into bite-sized pieces and toss with the cornstarch.",
       "Shallow-fry in the sunflower oil until golden and cooked through, about 6-8 minutes; drain.",
@@ -1564,7 +1702,7 @@ const RECIPES = [
 
   { id: "kimchi-jjigae", name: "Kimchi Jjigae (Kimchi Stew)",
     format: "stew", protein: "pork", carb: "rice",
-    effort: "quick", time: "30 min", calories: 700, tags: ["korean", "healthy"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 700, tags: ["korean"], mealPrep: true,
     steps: [
       "Pan-fry the pork until browned, about 5 minutes.",
       "Add the kimchi and gochugaru and fry for 2-3 minutes.",
@@ -1589,7 +1727,7 @@ const RECIPES = [
 
   { id: "rendang", name: "Beef Rendang",
     format: "curry", protein: "beef", carb: "rice",
-    effort: "involved", time: "120 min", calories: 880, tags: ["indonesian", "fancy", "unhealthy"], mealPrep: true,
+    effort: "involved", time: "120 min", calories: 880, tags: ["indonesian", "fancy"], mealPrep: true,
     steps: [
       "Brown the ground beef in a dry pan, breaking it up, about 5 minutes.",
       "Soften the onion, garlic, and ginger in the same pan for 3-4 minutes.",
@@ -1601,7 +1739,7 @@ const RECIPES = [
 
   { id: "gado-gado", name: "Gado-Gado (Indonesian Vegetable Salad with Peanut Sauce)",
     format: "salad", protein: "tofu", carb: "potato",
-    effort: "quick", time: "25 min", calories: 480, tags: ["indonesian", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 480, tags: ["indonesian", "vegetarian"], mealPrep: false,
     steps: [
       "Boil or steam the potatoes until tender, about 12-15 minutes; slice.",
       "Blanch the cabbage and green beans for 2-3 minutes; drain.",
@@ -1614,7 +1752,7 @@ const RECIPES = [
   // ---- Mexican ----
   { id: "chicken-enchiladas", name: "Chicken Enchiladas",
     format: "bake", protein: "chicken", carb: "tortilla",
-    effort: "moderate", time: "45 min", calories: 720, tags: ["mexican", "unhealthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 720, tags: ["mexican"], mealPrep: true,
     steps: [
       "Preheat the oven to 190°C.",
       "Cook the chicken (poach or pan-fry) until cooked through, then shred; mix with a little of the enchilada sauce, cheese, and diced onion.",
@@ -1626,7 +1764,7 @@ const RECIPES = [
 
   { id: "beef-chili-con-carne", name: "Chili Con Carne",
     group: "chili", format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "50 min", calories: 760, tags: ["mexican", "healthy", "cheap"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 760, tags: ["mexican", "cheap"], mealPrep: true,
     steps: [
       "Brown the ground beef in a large pot, breaking it up, about 6-8 minutes.",
       "Add the onion, garlic, and pepper, and cook for 4-5 minutes.",
@@ -1638,7 +1776,7 @@ const RECIPES = [
 
   { id: "burrito-bowl", name: "Chicken Burrito Bowl",
     format: "bowl", protein: "chicken", carb: "rice",
-    effort: "quick", time: "25 min", calories: 800, tags: ["mexican", "healthy"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 800, tags: ["mexican"], mealPrep: true,
     steps: [
       "Cook the rice according to the package instructions.",
       "Cut the chicken into strips and pan-fry until cooked through, about 6-7 minutes.",
@@ -1663,7 +1801,7 @@ const RECIPES = [
   // ---- American ----
   { id: "bbq-pulled-pork-sandwich", name: "BBQ Pulled Pork Sandwich",
     format: "sandwich", protein: "pork", carb: "bread",
-    effort: "involved", time: "150 min", calories: 700, tags: ["american", "unhealthy"], mealPrep: true,
+    effort: "involved", time: "150 min", calories: 700, tags: ["american"], mealPrep: true,
     steps: [
       "Preheat the oven to 150°C.",
       "Rub the pork with pepper, place in a covered ovenproof dish with a splash of water, and slow-roast for about 2-2½ hours until it shreds easily with a fork.",
@@ -1675,7 +1813,7 @@ const RECIPES = [
 
   { id: "mac-and-cheese", name: "Classic Mac and Cheese",
     format: "pasta", protein: "cheese", carb: "pasta",
-    effort: "quick", time: "25 min", calories: 800, tags: ["american", "vegetarian", "unhealthy"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 800, tags: ["american", "vegetarian"], mealPrep: true,
     steps: [
       "Cook the macaroni according to the package instructions; drain.",
       "Melt the butter in a pan, whisk in the flour, and cook for 1 minute.",
@@ -1699,7 +1837,7 @@ const RECIPES = [
 
   { id: "classic-burger", name: "Classic Cheeseburger with Fries",
     format: "sandwich", protein: "beef", carb: "potato",
-    effort: "quick", time: "25 min", calories: 1050, tags: ["american", "unhealthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 1050, tags: ["american"], mealPrep: false,
     steps: [
       "Shape the ground beef into patties and season with pepper.",
       "Bake the fries according to the package instructions.",
@@ -1723,7 +1861,7 @@ const RECIPES = [
 
   { id: "currywurst", name: "Currywurst with Fries",
     format: "fried", protein: "pork", carb: "potato",
-    effort: "quick", time: "25 min", calories: 640, tags: ["german", "unhealthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 640, tags: ["german"], mealPrep: false,
     steps: [
       "Bake the fries according to the package instructions.",
       "Pan-fry the bratwurst for 10-12 minutes until browned and cooked through; slice into bite-sized pieces.",
@@ -1748,7 +1886,7 @@ const RECIPES = [
 
   { id: "veggie-couscous", name: "Moroccan Vegetable Couscous",
     format: "grain-dish", protein: "chickpeas", carb: "couscous",
-    effort: "quick", time: "30 min", calories: 580, tags: ["moroccan", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 580, tags: ["moroccan", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Cook the couscous according to the package instructions.",
       "Heat the olive oil and soften the onion for 3-4 minutes.",
@@ -1761,7 +1899,7 @@ const RECIPES = [
   // ---- British ----
   { id: "fish-and-chips", name: "Fish and Chips",
     format: "fried", protein: "fish", carb: "potato",
-    effort: "moderate", time: "40 min", calories: 790, tags: ["british", "unhealthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 790, tags: ["british"], mealPrep: false,
     steps: [
       "Bake the fries according to the package instructions.",
       "Make a simple batter with the flour and a splash of cold water; coat the cod fillets.",
@@ -1798,7 +1936,7 @@ const RECIPES = [
 
   { id: "greek-souvlaki", name: "Chicken Souvlaki with Pita",
     group: "chicken-pita", format: "wrap", protein: "chicken", carb: "bread",
-    effort: "quick", time: "30 min", calories: 520, tags: ["greek", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 520, tags: ["greek"], mealPrep: false,
     steps: [
       "Cut the chicken into cubes and toss with the garlic, oregano, olive oil, and a squeeze of lemon; skewer if you like.",
       "Pan-fry or grill the chicken for 8-10 minutes, turning, until cooked through.",
@@ -1810,7 +1948,7 @@ const RECIPES = [
 
   { id: "greek-salad-chicken", name: "Greek Salad with Grilled Chicken",
     meals: ["lunch", "dinner"], format: "salad", protein: "chicken", carb: "bread",
-    effort: "quick", time: "20 min", calories: 645, tags: ["greek", "healthy"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 645, tags: ["greek"], mealPrep: false,
     steps: [
       "Season the chicken and pan-fry or grill until cooked through, about 8-10 minutes; slice.",
       "Dice the cucumber and tomatoes.",
@@ -1871,7 +2009,7 @@ const RECIPES = [
 
   { id: "gazpacho-with-bread", name: "Gazpacho with Crusty Bread",
     meals: ["lunch", "dinner"], format: "soup", protein: "cheese", carb: "bread",
-    effort: "quick", time: "20 min", calories: 560, tags: ["spanish", "healthy", "high-volume-low-cal"], mealPrep: true,
+    effort: "quick", time: "20 min", calories: 560, tags: ["spanish", "high-volume-low-cal"], mealPrep: true,
     steps: [
       "Roughly chop the tomatoes, cucumber, pepper, onion, and garlic.",
       "Blend everything with the olive oil until smooth (add a splash of water if too thick).",
@@ -1896,7 +2034,7 @@ const RECIPES = [
 
   { id: "ratatouille", name: "Ratatouille with Crusty Bread",
     format: "stew", protein: "none", carb: "bread",
-    effort: "moderate", time: "50 min", calories: 510, tags: ["french", "vegetarian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 510, tags: ["french", "vegetarian"], mealPrep: true,
     steps: [
       "Dice the courgette, pepper, and onion.",
       "Heat the olive oil in a pot and soften the onion and garlic for 4-5 minutes.",
@@ -1920,7 +2058,7 @@ const RECIPES = [
 
   { id: "croque-monsieur", name: "Croque Monsieur",
     meals: ["lunch", "dinner"], group: "toasted-ham-cheese", format: "sandwich", protein: "pork", carb: "bread",
-    effort: "quick", time: "20 min", calories: 710, tags: ["french", "unhealthy"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 710, tags: ["french"], mealPrep: false,
     steps: [
       "Make a quick white sauce: melt the butter, whisk in the flour, cook 1 minute, then gradually whisk in the milk until thickened.",
       "Stir most of the gruyère into the sauce until melted.",
@@ -1933,7 +2071,7 @@ const RECIPES = [
   // ---- Mediterranean / Middle Eastern ----
   { id: "shakshuka", name: "Shakshuka (Eggs in Tomato Sauce)",
     meals: ["breakfast", "dinner"], group: "eggs-in-tomato", format: "egg-dish", protein: "egg", carb: "bread",
-    effort: "quick", time: "25 min", calories: 610, tags: ["mediterranean", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 610, tags: ["mediterranean", "vegetarian"], mealPrep: false,
     steps: [
       "Heat a little oil in a pan and soften the onion, pepper, and garlic for 5 minutes.",
       "Add the canned tomatoes, smoked paprika, and cumin, and simmer for 10 minutes until thickened.",
@@ -1945,7 +2083,7 @@ const RECIPES = [
 
   { id: "falafel-wrap", name: "Falafel Wrap with Tahini", effort: "moderate", time: "40 min",
     meals: ["lunch", "dinner"], format: "wrap", protein: "chickpeas", carb: "tortilla",
-    calories: 680, tags: ["mediterranean", "vegetarian", "healthy"], mealPrep: false,
+    calories: 680, tags: ["mediterranean", "vegetarian"], mealPrep: false,
     steps: [
       "Roughly blend the chickpeas, garlic, cilantro, cumin, and flour into a coarse paste; shape into small balls or patties.",
       "Shallow-fry in the sunflower oil for 2-3 minutes per side until golden and crisp.",
@@ -1969,7 +2107,7 @@ const RECIPES = [
 
   { id: "hummus-bowl-chicken", name: "Hummus Bowl with Grilled Chicken",
     format: "bowl", protein: "chicken", carb: "bread",
-    effort: "quick", time: "25 min", calories: 760, tags: ["mediterranean", "healthy"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 760, tags: ["mediterranean"], mealPrep: false,
     steps: [
       "Blend the chickpeas, tahini, garlic, lemon juice, and a splash of olive oil into a smooth hummus.",
       "Season the chicken and pan-fry or grill for 8-10 minutes until cooked through; slice.",
@@ -1994,7 +2132,7 @@ const RECIPES = [
   // ---- Vegetarian / vegan ----
   { id: "lentil-soup", name: "Hearty Red Lentil Soup",
     meals: ["lunch", "dinner"], format: "soup", protein: "lentils", carb: "bread",
-    effort: "quick", time: "35 min", calories: 600, tags: ["vegetarian", "healthy", "cheap", "high-volume-low-cal"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 600, tags: ["vegetarian", "cheap", "high-volume-low-cal"], mealPrep: true,
     steps: [
       "Rinse the red lentils. Heat a little oil and soften the onion and garlic for 3-4 minutes.",
       "Stir in the cumin, then add the lentils, canned tomatoes, crumbled stock cube, and enough water to cover generously.",
@@ -2006,7 +2144,7 @@ const RECIPES = [
 
   { id: "veggie-chili", name: "Vegetarian Chili",
     group: "chili", format: "stew", protein: "meat-sub", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 720, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 720, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Heat a little oil and soften the onion, pepper, and garlic for 5 minutes.",
       "Add the plant-based mince and cook for 3-4 minutes, breaking it up.",
@@ -2018,7 +2156,7 @@ const RECIPES = [
 
   { id: "buddha-bowl", name: "Quinoa Buddha Bowl",
     meals: ["lunch", "dinner"], format: "bowl", protein: "chickpeas", carb: "grain",
-    effort: "quick", time: "25 min", calories: 560, tags: ["vegetarian", "healthy", "high-volume-low-cal"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 560, tags: ["vegetarian", "high-volume-low-cal"], mealPrep: true,
     steps: [
       "Cook the quinoa according to the package instructions and let it cool slightly.",
       "Drain and rinse the chickpeas.",
@@ -2030,7 +2168,7 @@ const RECIPES = [
 
   { id: "veggie-jalfrezi", name: "Vegetable Jalfrezi",
     format: "curry", protein: "chickpeas", carb: "rice",
-    effort: "quick", time: "30 min", calories: 480, tags: ["indian", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 480, tags: ["indian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Cut the cauliflower into small florets.",
       "Heat a little oil and soften the onion, garlic, and pepper for 4-5 minutes.",
@@ -2080,7 +2218,7 @@ const RECIPES = [
   // ---- User-submitted ----
   { id: "ramen-en-somen", name: "Ramen en Somen (Chashu Pork Ramen)",
     group: "ramen", format: "soup", protein: "pork", carb: "noodles",
-    effort: "moderate", time: "30 min", calories: 520, tags: ["japanese", "unhealthy"], mealPrep: false,
+    effort: "moderate", time: "30 min", calories: 520, tags: ["japanese"], mealPrep: false,
     steps: [
       "Thinly slice the roasted pork (chashu) and cut the corn kernels off the cobs with a sharp knife.",
       "Cook the ramen in plenty of boiling water for about 4 minutes; drain and rinse under cold water.",
@@ -2092,7 +2230,7 @@ const RECIPES = [
 
   { id: "five-spice-beef", name: "Five-Spice Braised Beef (Chinese Cold Cut)",
     format: "stew", protein: "beef", carb: "none",
-    effort: "involved", time: "300 min", calories: 370, tags: ["chinese", "healthy", "fancy"], mealPrep: true,
+    effort: "involved", time: "300 min", calories: 370, tags: ["chinese", "fancy"], mealPrep: true,
     steps: [
       "Cut the beef into 2-3 long strips and place in a pot with the spring onion, ginger, and cognac; add the beef stock, bring to the boil, and skim off any foam.",
       "Cover and simmer gently for 15-20 minutes.",
@@ -2133,7 +2271,7 @@ const RECIPES = [
 
   { id: "algerian-couscous", name: "Algerian Couscous with Lamb & Vegetable Stew",
     format: "grain-dish", protein: "lamb", carb: "couscous",
-    effort: "moderate", time: "55 min", calories: 620, tags: ["algerian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "55 min", calories: 620, tags: ["algerian"], mealPrep: true,
     steps: [
       "Brown the lamb in the olive oil with the onion for 5-6 minutes.",
       "Add the carrot, potatoes, tomato puree, cumin, smoked paprika, and cinnamon stick, and enough water to cover; simmer for 25-30 minutes.",
@@ -2169,7 +2307,7 @@ const RECIPES = [
 
   { id: "antiguan-fungee-pepperpot", name: "Fungee and Pepperpot (Antigua & Barbuda)",
     format: "porridge", protein: "pork", carb: "maize",
-    effort: "moderate", time: "50 min", calories: 560, tags: ["antiguan", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 560, tags: ["antiguan"], mealPrep: true,
     steps: [
       "Brown the pork and bacon in a pot for 5 minutes; add the onion, garlic, thyme, and chili and cook for 3-4 minutes.",
       "Add the spinach and half the okra with enough water to cover; simmer for 25-30 minutes until the meat is tender.",
@@ -2193,7 +2331,7 @@ const RECIPES = [
 
   { id: "armenian-khorovats", name: "Khorovats (Armenian Grilled Meat Skewers)",
     group: "grilled-mince-skewers", format: "grill", protein: "lamb", carb: "bread",
-    effort: "moderate", time: "40 min", calories: 620, tags: ["armenian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 620, tags: ["armenian"], mealPrep: false,
     steps: [
       "Mix the lamb with half the onion (grated), garlic, smoked paprika, cumin, and a little olive oil; shape onto skewers or into patties and marinate for at least 30 minutes.",
       "Grill or pan-fry the skewers for 8-10 minutes, turning, until browned and cooked through.",
@@ -2313,7 +2451,7 @@ const RECIPES = [
 
   { id: "belizean-stew-chicken", name: "Belizean Stew Chicken with Coconut Rice & Beans",
     format: "stew", protein: "chicken", carb: "rice",
-    effort: "moderate", time: "50 min", calories: 700, tags: ["belizean", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 700, tags: ["belizean"], mealPrep: true,
     steps: [
       "Marinate the chicken in lime juice, cumin, thyme, and smoked paprika for 15 minutes if time allows.",
       "Heat the sugar in a pot until it just starts to caramelize, then add the chicken and brown for 5-6 minutes.",
@@ -2349,7 +2487,7 @@ const RECIPES = [
 
   { id: "bolivian-sopa-de-mani", name: "Sopa de Maní (Bolivian Peanut Soup)",
     format: "soup", protein: "beef", carb: "potato",
-    effort: "moderate", time: "40 min", calories: 560, tags: ["bolivian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 560, tags: ["bolivian"], mealPrep: true,
     steps: [
       "Brown the beef in a pot for 5-6 minutes; add the onion, carrot, celery, pepper, and garlic and cook for 5 minutes.",
       "Stir in the cumin, then add the chicken stock and potatoes; simmer for 15 minutes.",
@@ -2433,7 +2571,7 @@ const RECIPES = [
 
   { id: "burundian-ugali-beans", name: "Ugali with Bean Stew (Burundian Ibiharage)",
     group: "maize-porridge-beans", format: "porridge", protein: "beans", carb: "maize",
-    effort: "quick", time: "35 min", calories: 480, tags: ["burundian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 480, tags: ["burundian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Heat a little oil and soften the onion and garlic for 3-4 minutes.",
       "Add the canned tomatoes and kidney beans with their liquid; simmer for 15-20 minutes until thickened.",
@@ -2457,7 +2595,7 @@ const RECIPES = [
 
   { id: "cambodian-samlor-korko", name: "Samlor Korko (Cambodian Mixed Vegetable & Pork Soup)",
     format: "soup", protein: "pork", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 560, tags: ["cambodian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 560, tags: ["cambodian"], mealPrep: true,
     steps: [
       "Bruise the lemongrass and blend or finely chop with the turmeric, garlic, and shallot into a rough paste.",
       "Brown the pork in a pot with the paste for 5-6 minutes.",
@@ -2469,7 +2607,7 @@ const RECIPES = [
 
   { id: "cameroonian-ndole", name: "Ndolé (Cameroonian Peanut & Spinach Stew)",
     group: "peanut-stew", format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 620, tags: ["cameroonian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 620, tags: ["cameroonian"], mealPrep: true,
     steps: [
       "Brown the beef in a pot for 5-6 minutes; add the onion, garlic, ginger, and chili and cook for 4-5 minutes.",
       "Stir in the peanut butter with enough water to make a thick sauce; simmer for 15 minutes.",
@@ -2530,7 +2668,7 @@ const RECIPES = [
 
   { id: "chinese-tomato-egg-rice", name: "Stir-Fried Tomato and Egg with Rice",
     format: "stir-fry", protein: "egg", carb: "rice",
-    effort: "quick", time: "15 min", calories: 480, tags: ["chinese", "vegetarian", "cheap", "healthy"], mealPrep: false,
+    effort: "quick", time: "15 min", calories: 480, tags: ["chinese", "vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Cook the rice according to the package instructions.",
       "Whisk the eggs with a pinch of pepper; scramble in a hot, oiled wok until just set, then remove.",
@@ -2542,7 +2680,7 @@ const RECIPES = [
 
   { id: "colombian-ajiaco", name: "Ajiaco (Colombian Chicken & Potato Soup)",
     format: "soup", protein: "chicken", carb: "potato",
-    effort: "moderate", time: "50 min", calories: 560, tags: ["colombian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 560, tags: ["colombian"], mealPrep: true,
     steps: [
       "Simmer the chicken with the onion, garlic, oregano, and chicken stock for 20 minutes until cooked through; shred the chicken and return to the pot.",
       "Add the potatoes and simmer for 15-18 minutes, mashing some of the potato against the side of the pot to thicken the soup.",
@@ -2554,7 +2692,7 @@ const RECIPES = [
 
   { id: "comorian-fish-coconut-curry", name: "Comorian Coconut Fish Curry",
     group: "coconut-fish-curry", format: "curry", protein: "fish", carb: "rice",
-    effort: "quick", time: "30 min", calories: 540, tags: ["comorian", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 540, tags: ["comorian"], mealPrep: false,
     steps: [
       "Heat a little oil and soften the onion, garlic, and ginger for 3-4 minutes.",
       "Add the tomato and turmeric and cook for 3-4 minutes, then add the coconut milk and diced potatoes; simmer for 12-15 minutes until the potatoes are tender.",
@@ -2566,7 +2704,7 @@ const RECIPES = [
 
   { id: "congolese-pondu", name: "Pondu (Congolese Spinach & Peanut Stew)",
     group: "peanut-stew", format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 560, tags: ["congolese", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 560, tags: ["congolese"], mealPrep: true,
     steps: [
       "Heat the palm oil and brown the beef for 5 minutes; add the onion, garlic, and chili and cook for 4-5 minutes.",
       "Add the spinach in batches with a splash of water and let it wilt down, about 8-10 minutes.",
@@ -2602,7 +2740,7 @@ const RECIPES = [
 
   { id: "ivorian-attieke-poisson", name: "Attiéké with Grilled Fish (Ivorian Cassava Couscous)",
     format: "grain-dish", protein: "fish", carb: "couscous",
-    effort: "quick", time: "30 min", calories: 480, tags: ["ivorian", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 480, tags: ["ivorian"], mealPrep: false,
     steps: [
       "Season the fish with garlic, pepper, and a squeeze of lime juice; let marinate for 10 minutes.",
       "Grill or pan-fry the fish for 4-5 minutes per side until cooked through and lightly charred.",
@@ -2675,7 +2813,7 @@ const RECIPES = [
 
   { id: "djiboutian-lahoh-fahfah", name: "Lahoh with Fah-fah (Djiboutian Spongy Bread & Lamb Stew)",
     format: "flatbread", protein: "lamb", carb: "bread",
-    effort: "moderate", time: "70 min", calories: 620, tags: ["djiboutian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "70 min", calories: 620, tags: ["djiboutian"], mealPrep: true,
     steps: [
       "Whisk the millet flour, wheat flour, and yeast with enough warm water to make a smooth, pourable batter; let stand for 30 minutes until bubbly.",
       "Meanwhile, brown the lamb in a pot for 5-6 minutes; add the onion, garlic, chili, and spices and cook for 3-4 minutes.",
@@ -2687,7 +2825,7 @@ const RECIPES = [
 
   { id: "dominica-callaloo", name: "Callaloo Soup with Dumplings & Prawns",
     format: "soup", protein: "seafood", carb: "none",
-    effort: "moderate", time: "40 min", calories: 480, tags: ["dominica", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 480, tags: ["dominica"], mealPrep: true,
     steps: [
       "Heat a little oil and soften the onion and celery for 4-5 minutes.",
       "Add the spinach in batches and let it wilt, then add the coconut milk, thyme, and chili with enough water to make a soup; simmer for 15 minutes.",
@@ -2711,7 +2849,7 @@ const RECIPES = [
 
   { id: "ecuadorian-encebollado", name: "Encebollado (Ecuadorian Tuna & Cassava Stew)",
     format: "soup", protein: "fish", carb: "root",
-    effort: "moderate", time: "40 min", calories: 460, tags: ["ecuadorian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 460, tags: ["ecuadorian"], mealPrep: false,
     steps: [
       "Peel and cube the cassava; boil in salted water for 20-25 minutes until tender.",
       "Meanwhile, thinly slice one onion and toss with lime juice and a little salt; set aside to pickle.",
@@ -2723,7 +2861,7 @@ const RECIPES = [
 
   { id: "egyptian-ful-medames", name: "Ful Medames (Egyptian Stewed Fava Beans)",
     meals: ["breakfast", "dinner"], format: "stew", protein: "beans", carb: "bread",
-    effort: "quick", time: "25 min", calories: 480, tags: ["egyptian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 480, tags: ["egyptian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Warm the fava beans in a pan with a splash of their liquid; lightly mash some of them with a fork, leaving others whole.",
       "Stir in the garlic, cumin, and a squeeze of lemon juice.",
@@ -2747,7 +2885,7 @@ const RECIPES = [
 
   { id: "equatoguinean-pepesup", name: "Pepesup (Equatoguinean Spicy Fish Soup)",
     format: "soup", protein: "fish", carb: "rice",
-    effort: "quick", time: "30 min", calories: 420, tags: ["equatoguinean", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 420, tags: ["equatoguinean"], mealPrep: false,
     steps: [
       "Heat a little oil and soften the onion, pepper, garlic, and ginger for 4-5 minutes.",
       "Add the tomato and chili and cook for 3-4 minutes, then add enough water to make a broth; simmer for 10 minutes.",
@@ -2809,7 +2947,7 @@ const RECIPES = [
 
   { id: "fijian-palusami", name: "Palusami (Fijian Beef & Coconut Baked Greens)",
     format: "bake", protein: "beef", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 520, tags: ["fijian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 520, tags: ["fijian"], mealPrep: false,
     steps: [
       "Preheat the oven to 180°C.",
       "Brown the beef in a pan for 5 minutes with the onion and garlic.",
@@ -2821,7 +2959,7 @@ const RECIPES = [
 
   { id: "finnish-lohikeitto", name: "Lohikeitto (Finnish Creamy Salmon Soup)",
     format: "soup", protein: "fish", carb: "potato",
-    effort: "quick", time: "30 min", calories: 560, tags: ["finnish", "fancy", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 560, tags: ["finnish", "fancy"], mealPrep: false,
     steps: [
       "Melt the butter in a pot and soften the sliced leek for 4-5 minutes.",
       "Add the chicken stock, diced potatoes, and allspice; simmer for 12-15 minutes until the potatoes are tender.",
@@ -2849,7 +2987,7 @@ const RECIPES = [
 
   { id: "gambian-domoda", name: "Domoda (Gambian Peanut Stew)",
     group: "peanut-stew", format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 640, tags: ["gambian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 640, tags: ["gambian"], mealPrep: true,
     steps: [
       "Brown the beef in a pot for 5-6 minutes.",
       "Add the sweet potato, carrot, canned tomatoes, and chili with enough water to cover; simmer for 20 minutes.",
@@ -2909,7 +3047,7 @@ const RECIPES = [
 
   { id: "guinean-kansiye", name: "Kansiye (Guinean Peanut & Okra Beef Stew)",
     group: "peanut-stew", format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 620, tags: ["guinean", "healthy"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 620, tags: ["guinean"], mealPrep: true,
     steps: [
       "Brown the beef in a pot for 5-6 minutes; add the onion and cook for 4-5 minutes.",
       "Add the canned tomatoes and enough water to cover; simmer for 15 minutes.",
@@ -2921,7 +3059,7 @@ const RECIPES = [
 
   { id: "guineabissauan-fish-stew", name: "Guinea-Bissauan Okra Fish Stew with Rice",
     group: "okra-fish-stew", format: "stew", protein: "fish", carb: "rice",
-    effort: "quick", time: "30 min", calories: 480, tags: ["guineabissauan", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 480, tags: ["guineabissauan"], mealPrep: false,
     steps: [
       "Heat the palm oil and soften the onion and garlic for 4-5 minutes.",
       "Add the canned tomatoes and okra and simmer for 8-10 minutes.",
@@ -2981,7 +3119,7 @@ const RECIPES = [
 
   { id: "icelandic-plokkfiskur", name: "Plokkfiskur (Icelandic Fish & Potato Stew)",
     format: "stew", protein: "fish", carb: "potato",
-    effort: "quick", time: "35 min", calories: 480, tags: ["icelandic", "healthy"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 480, tags: ["icelandic"], mealPrep: true,
     steps: [
       "Boil the cod gently in water for 8-10 minutes until just cooked through; reserve the cooking liquid and flake the fish.",
       "Boil the potatoes until tender, about 15 minutes; roughly mash.",
@@ -3029,7 +3167,7 @@ const RECIPES = [
 
   { id: "israeli-sabich", name: "Sabich (Israeli Fried Eggplant & Egg Pita)",
     meals: ["lunch", "dinner"], format: "wrap", protein: "egg", carb: "bread",
-    effort: "quick", time: "30 min", calories: 620, tags: ["israeli", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "30 min", calories: 620, tags: ["israeli", "vegetarian"], mealPrep: false,
     steps: [
       "Slice the eggplant and fry in the olive oil for 3-4 minutes per side until golden and soft.",
       "Boil the eggs for about 10 minutes, then cool, peel, and slice.",
@@ -3053,7 +3191,7 @@ const RECIPES = [
 
   { id: "japanese-nikujaga", name: "Nikujaga (Japanese Meat & Potato Stew)",
     format: "stew", protein: "beef", carb: "potato",
-    effort: "quick", time: "30 min", calories: 480, tags: ["japanese", "healthy"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 480, tags: ["japanese"], mealPrep: true,
     steps: [
       "Slice the beef thinly and brown in a pot for 3-4 minutes.",
       "Add the onion and carrot and cook for 3-4 minutes.",
@@ -3065,7 +3203,7 @@ const RECIPES = [
 
   { id: "jordanian-mujadara", name: "Mujadara (Jordanian Lentils & Rice with Caramelized Onions)",
     format: "rice-dish", protein: "lentils", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 480, tags: ["jordanian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 480, tags: ["jordanian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Rinse the lentils and simmer in plenty of water for 12-15 minutes until just tender but not mushy; drain.",
       "Thinly slice the onions and fry slowly in the olive oil for 20-25 minutes, stirring occasionally, until deeply caramelized.",
@@ -3093,7 +3231,7 @@ const RECIPES = [
 
   { id: "kenyan-nyama-choma-sukuma", name: "Nyama Choma with Sukuma Wiki (Kenyan Grilled Beef & Greens)",
     group: "grilled-steak", format: "grill", protein: "beef", carb: "none",
-    effort: "moderate", time: "35 min", calories: 520, tags: ["kenyan", "healthy"], mealPrep: false,
+    effort: "moderate", time: "35 min", calories: 520, tags: ["kenyan"], mealPrep: false,
     steps: [
       "Marinate the beef steaks in lemon juice, crushed garlic, cumin, smoked paprika and a tablespoon of olive oil for 15 minutes.",
       "Pan-sear or grill the steaks over high heat, 3-4 minutes per side, then rest and slice.",
@@ -3105,7 +3243,7 @@ const RECIPES = [
 
   { id: "kiribati-ika-mata", name: "Ika Mata (Kiribati Coconut Tuna Salad with Cassava Crisps)",
     group: "coconut-raw-fish", format: "salad", protein: "fish", carb: "none",
-    effort: "quick", time: "20 min", calories: 430, tags: ["kiribati", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 430, tags: ["kiribati", "cheap"], mealPrep: false,
     steps: [
       "Drain the tuna and flake it into a bowl (canned tuna stands in for the fresh raw tuna used locally).",
       "Stir in the coconut milk, lime juice, chopped chili and cilantro.",
@@ -3141,7 +3279,7 @@ const RECIPES = [
 
   { id: "laotian-larb", name: "Larb (Laotian Minced Beef Salad)",
     format: "salad", protein: "beef", carb: "rice",
-    effort: "quick", time: "25 min", calories: 420, tags: ["laotian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "25 min", calories: 420, tags: ["laotian", "cheap"], mealPrep: false,
     steps: [
       "Toast the raw rice in a dry pan over medium heat until golden, then grind to a coarse powder.",
       "Cook the ground beef in a dry pan, breaking it up, until browned through.",
@@ -3252,7 +3390,7 @@ const RECIPES = [
   // (either extensively covered already or too close to existing peanut-stew/Pacific-island/pap dishes).
   { id: "malagasy-romazava", name: "Romazava (Malagasy Beef & Greens Stew)",
     format: "stew", protein: "beef", carb: "rice",
-    effort: "moderate", time: "50 min", calories: 520, tags: ["malagasy", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 520, tags: ["malagasy"], mealPrep: true,
     steps: [
       "Brown the beef with the onion and garlic in a little oil.",
       "Add the grated ginger and canned tomatoes with enough water to cover; simmer 35 minutes until the beef is tender.",
@@ -3288,7 +3426,7 @@ const RECIPES = [
 
   { id: "maldivian-mas-huni", name: "Mas Huni (Maldivian Tuna & Coconut Salad with Flatbread)",
     group: "coconut-raw-fish", format: "salad", protein: "fish", carb: "bread",
-    effort: "quick", time: "15 min", calories: 400, tags: ["maldivian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "15 min", calories: 400, tags: ["maldivian", "cheap"], mealPrep: false,
     steps: [
       "Drain the tuna and flake it into a bowl.",
       "Mix in the desiccated coconut, finely chopped onion, lime juice and chopped chili.",
@@ -3348,7 +3486,7 @@ const RECIPES = [
 
   { id: "mozambican-matapa", name: "Matapa (Mozambican Peanut & Coconut Greens Stew)",
     group: "peanut-stew", format: "stew", protein: "seafood", carb: "rice",
-    effort: "moderate", time: "35 min", calories: 480, tags: ["mozambican", "healthy"], mealPrep: true,
+    effort: "moderate", time: "35 min", calories: 480, tags: ["mozambican"], mealPrep: true,
     steps: [
       "Sauté the onion and garlic until soft.",
       "Add the canned tomatoes and simmer 5 minutes.",
@@ -3360,7 +3498,7 @@ const RECIPES = [
 
   { id: "burmese-mohinga", name: "Mohinga (Burmese Fish & Rice Noodle Soup)",
     format: "soup", protein: "fish", carb: "noodles",
-    effort: "moderate", time: "40 min", calories: 500, tags: ["burmese", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 500, tags: ["burmese"], mealPrep: false,
     steps: [
       "Simmer the cod with the lemongrass, ginger, garlic and shallot in plenty of water for 15 minutes until the fish flakes easily.",
       "Lift out the fish and flake it; whisk the chickpea flour into the broth to thicken slightly.",
@@ -3384,7 +3522,7 @@ const RECIPES = [
 
   { id: "nepali-dal-bhat-tarkari", name: "Dal Bhat Tarkari (Nepali Lentils, Rice & Vegetable Curry)",
     group: "dal", format: "curry", protein: "lentils", carb: "rice",
-    effort: "moderate", time: "40 min", calories: 520, tags: ["nepali", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "moderate", time: "40 min", calories: 520, tags: ["nepali", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Simmer the lentils with half the turmeric and plenty of water for 15-18 minutes until soft, then lightly mash for the dal.",
       "Sauté the onion and garlic with the cumin and remaining turmeric.",
@@ -3444,7 +3582,7 @@ const RECIPES = [
 
   { id: "northkorean-naengmyeon", name: "Naengmyeon-Style Cold Noodles (North Korean Chilled Beef Broth Noodles)",
     format: "soup", protein: "beef", carb: "noodles",
-    effort: "moderate", time: "30 min (plus chilling)", calories: 460, tags: ["northkorean", "healthy"], mealPrep: false,
+    effort: "moderate", time: "30 min (plus chilling)", calories: 460, tags: ["northkorean"], mealPrep: false,
     steps: [
       "Chill the beef stock in the fridge, seasoned with rice vinegar and sugar, until very cold.",
       "Cook the rice noodles, used here instead of the traditional buckwheat naengmyeon noodles, according to the pack, then rinse under cold water until chilled.",
@@ -3456,7 +3594,7 @@ const RECIPES = [
 
   { id: "macedonian-tavce-gravce", name: "Tavče Gravče (North Macedonian Baked Beans)",
     group: "smoky-white-bean-stew", format: "bake", protein: "beans", carb: "none",
-    effort: "moderate", time: "55 min", calories: 480, tags: ["macedonian", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "moderate", time: "55 min", calories: 480, tags: ["macedonian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Sauté the onion and pepper in the olive oil until soft.",
       "Stir in the flour and smoked paprika and cook 1 minute.",
@@ -3615,7 +3753,7 @@ const RECIPES = [
 
   { id: "rwandan-isombe", name: "Isombe (Rwandan Cassava Leaf & Eggplant Stew)",
     group: "peanut-stew", format: "stew", protein: "none", carb: "rice",
-    effort: "moderate", time: "50 min", calories: 460, tags: ["rwandan", "healthy", "vegetarian"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 460, tags: ["rwandan", "vegetarian"], mealPrep: true,
     steps: [
       "Sauté the onion and garlic in the palm oil until soft.",
       "Add the diced eggplant and cook 5 minutes.",
@@ -3630,7 +3768,7 @@ const RECIPES = [
   // (extensively covered already, or too close to an existing dish/near-duplicate of a dish added elsewhere in this batch).
   { id: "kittitian-saltfish", name: "Stewed Saltfish with Spicy Plantains (Saint Kitts and Nevis)",
     group: "saltfish-plantain", format: "stew", protein: "fish", carb: "root",
-    effort: "moderate", time: "35 min", calories: 480, tags: ["kittitian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "35 min", calories: 480, tags: ["kittitian"], mealPrep: false,
     steps: [
       "Poach the cod in simmering water for 8 minutes until it flakes easily, then flake it; fresh cod stands in here for the salted, dried codfish traditionally used.",
       "Sauté the onion, pepper and chili in oil until soft.",
@@ -3642,7 +3780,7 @@ const RECIPES = [
 
   { id: "saintlucian-green-fig-saltfish", name: "Green Fig and Saltfish (Saint Lucian Plantain & Cod)",
     group: "saltfish-plantain", format: "stew", protein: "fish", carb: "root",
-    effort: "moderate", time: "40 min", calories: 460, tags: ["saintlucian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "40 min", calories: 460, tags: ["saintlucian"], mealPrep: false,
     steps: [
       "Boil the plantain, used in place of unripe green banana, in salted water for 15 minutes until just tender; slice.",
       "Poach the cod for 8 minutes until it flakes easily, then flake it.",
@@ -3654,7 +3792,7 @@ const RECIPES = [
 
   { id: "vincentian-breadfruit-saltfish", name: "Roast Breadfruit and Saltfish (Saint Vincent and the Grenadines)",
     group: "saltfish-plantain", format: "stew", protein: "fish", carb: "root",
-    effort: "moderate", time: "45 min", calories: 460, tags: ["vincentian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "45 min", calories: 460, tags: ["vincentian"], mealPrep: false,
     steps: [
       "Roast the sweet potato in place of breadfruit at 200°C for 30-35 minutes until tender; slice when cool enough to handle.",
       "Poach the cod for 8 minutes until it flakes easily, then flake it.",
@@ -3666,7 +3804,7 @@ const RECIPES = [
 
   { id: "samoan-oka-ia", name: "Oka i'a (Samoan Coconut Fish Salad)",
     group: "coconut-raw-fish", format: "salad", protein: "fish", carb: "none",
-    effort: "quick", time: "20 min", calories: 400, tags: ["samoan", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 400, tags: ["samoan", "cheap"], mealPrep: false,
     steps: [
       "Drain the tuna and flake it into a bowl (canned tuna stands in for the fresh raw fish used locally).",
       "Toss with the lime juice and let sit for 10 minutes.",
@@ -3678,7 +3816,7 @@ const RECIPES = [
 
   { id: "saotomean-calulu", name: "Calulu (São Toméan Fish, Okra & Palm Oil Stew)",
     group: "okra-fish-stew", format: "stew", protein: "fish", carb: "rice",
-    effort: "moderate", time: "45 min", calories: 480, tags: ["saotomean", "healthy"], mealPrep: true,
+    effort: "moderate", time: "45 min", calories: 480, tags: ["saotomean"], mealPrep: true,
     steps: [
       "Sauté the onion and garlic in the palm oil until soft.",
       "Add the canned tomatoes and dried anchovies and simmer 10 minutes.",
@@ -3726,7 +3864,7 @@ const RECIPES = [
 
   { id: "seychellois-fish-curry", name: "Seychellois Coconut Fish Curry",
     group: "coconut-fish-curry", format: "curry", protein: "fish", carb: "rice",
-    effort: "moderate", time: "35 min", calories: 500, tags: ["seychellois", "healthy"], mealPrep: false,
+    effort: "moderate", time: "35 min", calories: 500, tags: ["seychellois"], mealPrep: false,
     steps: [
       "Sauté the onion, garlic and ginger until fragrant.",
       "Stir in the curry powder and turmeric and cook 1 minute.",
@@ -3906,7 +4044,7 @@ const RECIPES = [
 
   { id: "togolese-fufu-okra", name: "Fufu with Okra & Fish Soup (Togo)",
     group: "okra-fish-stew", format: "porridge", protein: "fish", carb: "root",
-    effort: "moderate", time: "50 min", calories: 500, tags: ["togolese", "healthy"], mealPrep: true,
+    effort: "moderate", time: "50 min", calories: 500, tags: ["togolese"], mealPrep: true,
     steps: [
       "Boil the cassava until very soft, about 20 minutes, then mash and beat vigorously until smooth and stretchy (fufu).",
       "Meanwhile sauté the onion in the palm oil.",
@@ -3942,7 +4080,7 @@ const RECIPES = [
 
   { id: "turkish-mercimek-pilav", name: "Mercimek Pilavı (Turkish Bulgur & Lentil Pilaf)",
     format: "rice-dish", protein: "lentils", carb: "grain",
-    effort: "quick", time: "35 min", calories: 460, tags: ["turkish", "vegetarian", "cheap", "healthy"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 460, tags: ["turkish", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Simmer the red lentils in plenty of water for 10 minutes until just tender; drain.",
       "Sauté the onion in the olive oil and butter until deeply golden.",
@@ -3971,7 +4109,7 @@ const RECIPES = [
   // Zambia, Zimbabwe skipped (maize-porridge-with-stew concept already well covered by several other African recipes).
   { id: "ugandan-matooke", name: "Matooke (Ugandan Steamed Mashed Plantain)",
     format: "stew", protein: "none", carb: "root",
-    effort: "moderate", time: "45 min", calories: 460, tags: ["ugandan", "vegetarian", "cheap", "healthy"], mealPrep: false,
+    effort: "moderate", time: "45 min", calories: 460, tags: ["ugandan", "vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Peel the plantains, used here for Uganda's starchy matooke bananas, and cut into large chunks.",
       "Sauté the onion in oil until soft, then stir in the garlic and ginger for 1 minute.",
@@ -3983,7 +4121,7 @@ const RECIPES = [
 
   { id: "ukrainian-borscht", name: "Borscht (Ukrainian Beet & Cabbage Soup)",
     format: "soup", protein: "beef", carb: "potato",
-    effort: "moderate", time: "55 min", calories: 480, tags: ["ukrainian", "healthy"], mealPrep: true,
+    effort: "moderate", time: "55 min", calories: 480, tags: ["ukrainian"], mealPrep: true,
     steps: [
       "Brown the beef in a large pot, then add water to cover and simmer 25 minutes.",
       "Add the diced potatoes and carrot and cook 10 minutes.",
@@ -4083,7 +4221,7 @@ const RECIPES = [
 
   { id: "quark-berries-honey", name: "Quark with Berries & Honey", kind: "item", meals: ["breakfast"],
     group: "yogurt-bowl", format: "yogurt-bowl", protein: "dairy", carb: "none",
-    effort: "quick", time: "5 min", calories: 140, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 140, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Thaw the berries for a few minutes (or overnight in the fridge).",
       "Spoon the quark into bowls, top with the berries and drizzle with honey."
@@ -4092,7 +4230,7 @@ const RECIPES = [
 
   { id: "oatmeal-apple-cinnamon", name: "Oatmeal with Apple & Cinnamon", meals: ["breakfast"],
     group: "oats", format: "oats", protein: "dairy", carb: "grain",
-    effort: "quick", time: "10 min", calories: 335, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 335, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Bring the milk to a gentle simmer in a saucepan.",
       "Stir in the oats and cook for 4-5 minutes, stirring, until thick and creamy.",
@@ -4103,7 +4241,7 @@ const RECIPES = [
 
   { id: "overnight-oats", name: "Overnight Oats with Berries", meals: ["breakfast"],
     group: "oats", format: "oats", protein: "dairy", carb: "grain",
-    effort: "quick", time: "5 min (plus chilling)", calories: 320, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "5 min (plus chilling)", calories: 320, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Mix the oats, milk and yogurt in a bowl or three jars.",
       "Stir in the honey, top with the frozen berries, cover and refrigerate overnight.",
@@ -4157,7 +4295,7 @@ const RECIPES = [
 
   { id: "cheese-pepper-omelette", name: "Cheese & Pepper Omelette", meals: ["breakfast", "lunch"],
     format: "egg-dish", protein: "egg", carb: "none",
-    effort: "quick", time: "15 min", calories: 270, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "15 min", calories: 270, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Dice the bell pepper and soften it in half the butter for 3-4 minutes; set aside.",
       "Whisk the eggs with salt and pepper.",
@@ -4169,7 +4307,7 @@ const RECIPES = [
 
   { id: "avocado-toast-egg", name: "Avocado Toast with Fried Egg", meals: ["breakfast"],
     group: "eggs-on-bread", format: "toast", protein: "egg", carb: "bread",
-    effort: "quick", time: "10 min", calories: 395, tags: ["vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 395, tags: ["vegetarian"], mealPrep: false,
     steps: [
       "Toast the bread.",
       "Mash the avocados with the lime juice, salt and pepper.",
@@ -4180,7 +4318,7 @@ const RECIPES = [
 
   { id: "banana-oat-pancakes", name: "Banana Oat Pancakes", meals: ["breakfast"],
     group: "pancakes", format: "pancakes", protein: "egg", carb: "grain",
-    effort: "quick", time: "20 min", calories: 410, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 410, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Mash the bananas in a bowl, then whisk in the eggs.",
       "Stir in the oats and let the batter stand for 5 minutes.",
@@ -4191,7 +4329,7 @@ const RECIPES = [
 
   { id: "banana-berry-smoothie", name: "Banana Berry Smoothie", kind: "item", meals: ["breakfast", "snack"],
     format: "smoothie", protein: "dairy", carb: "none",
-    effort: "quick", time: "5 min", calories: 210, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 210, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Blend the bananas, frozen berries, yogurt and milk until smooth."
     ],
@@ -4228,7 +4366,7 @@ const RECIPES = [
 
   { id: "hummus-veggie-wrap", name: "Hummus & Crunchy Veg Wraps", kind: "item", meals: ["lunch"],
     format: "wrap", protein: "chickpeas", carb: "tortilla",
-    effort: "quick", time: "10 min", calories: 330, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 330, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Slice the cucumber and bell pepper into thin sticks.",
       "Spread each wrap with hummus, add the vegetables and lettuce, and roll up tightly."
@@ -4267,7 +4405,7 @@ const RECIPES = [
 
   { id: "couscous-feta-salad", name: "Couscous Salad with Feta & Cucumber", meals: ["lunch"],
     format: "salad", protein: "cheese", carb: "couscous",
-    effort: "quick", time: "15 min", calories: 475, tags: ["mediterranean", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "15 min", calories: 475, tags: ["mediterranean", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Pour 250 ml boiling water over the couscous, cover and leave for 5 minutes, then fluff with a fork.",
       "Dice the cucumber and bell pepper and crumble the feta.",
@@ -4287,7 +4425,7 @@ const RECIPES = [
 
   { id: "pumpkin-soup", name: "Pumpkin Soup with Bread", meals: ["lunch"],
     format: "soup", protein: "none", carb: "bread",
-    effort: "quick", time: "30 min", calories: 320, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "30 min", calories: 320, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Soften the chopped onion in the olive oil for 5 minutes.",
       "Add the pumpkin, the stock cube and about 700 ml water; simmer for 15 minutes until soft.",
@@ -4298,7 +4436,7 @@ const RECIPES = [
 
   { id: "three-bean-salad", name: "Three-Bean Salad", meals: ["lunch"],
     format: "salad", protein: "beans", carb: "none",
-    effort: "quick", time: "15 min", calories: 365, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "15 min", calories: 365, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Drain and rinse the white beans, kidney beans and chickpeas.",
       "Dice the bell pepper and very finely chop the onion.",
@@ -4309,13 +4447,13 @@ const RECIPES = [
   // Snacks
   { id: "apple-snack", name: "Apple", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "1 min", calories: 80, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "1 min", calories: 80, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [],
     use: [["apple",3]] },
 
   { id: "banana-snack", name: "Banana", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "1 min", calories: 105, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "1 min", calories: 105, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [],
     use: [["banana",3]] },
 
@@ -4343,7 +4481,7 @@ const RECIPES = [
 
   { id: "carrots-hummus", name: "Carrot Sticks with Hummus", kind: "item", meals: ["snack"],
     group: "veg-dip", format: "veg-dip", protein: "chickpeas", carb: "none",
-    effort: "quick", time: "5 min", calories: 180, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 180, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Peel the carrots, cut into sticks and serve with the hummus."
     ],
@@ -4351,7 +4489,7 @@ const RECIPES = [
 
   { id: "cucumber-cottage-cheese", name: "Cucumber with Cottage Cheese", kind: "item", meals: ["snack"],
     group: "veg-dip", format: "veg-dip", protein: "dairy", carb: "none",
-    effort: "quick", time: "5 min", calories: 85, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 85, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Slice the cucumber and serve with the cottage cheese and a twist of black pepper."
     ],
@@ -4378,7 +4516,7 @@ const RECIPES = [
 
   { id: "muesli-yogurt-berries", name: "Muesli with Yogurt & Berries", kind: "item", meals: ["breakfast"],
     group: "muesli", format: "cereal", protein: "dairy", carb: "grain",
-    effort: "quick", time: "5 min", calories: 310, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 310, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Thaw the berries for a few minutes.",
       "Spoon the yogurt into bowls and top with the muesli and berries."
@@ -4387,7 +4525,7 @@ const RECIPES = [
 
   { id: "bircher-muesli", name: "Bircher Muesli with Apple", meals: ["breakfast"],
     group: "muesli", format: "cereal", protein: "dairy", carb: "grain",
-    effort: "quick", time: "5 min (plus chilling)", calories: 320, tags: ["swiss", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "5 min (plus chilling)", calories: 320, tags: ["swiss", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Mix the muesli with the milk and yogurt.",
       "Coarsely grate the apple (skin on) and stir it in with the honey.",
@@ -4417,7 +4555,7 @@ const RECIPES = [
 
   { id: "cottage-cheese-tomato-toast", name: "Cottage Cheese & Tomato Toast", kind: "item", meals: ["breakfast"],
     format: "toast", protein: "dairy", carb: "bread",
-    effort: "quick", time: "5 min", calories: 240, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 240, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Toast the bread, spread with cottage cheese and top with sliced tomato, salt and pepper."
     ],
@@ -4457,7 +4595,7 @@ const RECIPES = [
 
   { id: "oatmeal-peanut-butter-banana", name: "Oatmeal with Peanut Butter & Banana", meals: ["breakfast"],
     group: "oats", format: "oats", protein: "nuts", carb: "grain",
-    effort: "quick", time: "10 min", calories: 420, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 420, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Bring the milk to a simmer, stir in the oats and cook for 4-5 minutes until creamy.",
       "Serve topped with sliced banana and a spoonful of peanut butter."
@@ -4466,7 +4604,7 @@ const RECIPES = [
 
   { id: "fruit-salad-yogurt", name: "Fruit Salad with Yogurt", kind: "item", meals: ["breakfast", "snack"],
     format: "fruit-bowl", protein: "dairy", carb: "none",
-    effort: "quick", time: "10 min", calories: 190, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 190, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Peel and cut the oranges and kiwis; dice the apple and slice the banana.",
       "Mix the fruit and serve with the yogurt."
@@ -4483,7 +4621,7 @@ const RECIPES = [
 
   { id: "hummus-egg-toast", name: "Hummus & Egg Toast", meals: ["breakfast", "lunch"],
     group: "eggs-on-bread", format: "toast", protein: "egg", carb: "bread",
-    effort: "quick", time: "15 min", calories: 360, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "15 min", calories: 360, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Boil the eggs for 8 minutes, cool in cold water, peel and slice.",
       "Toast the bread, spread with hummus and top with the egg and a pinch of chili flakes."
@@ -4493,7 +4631,7 @@ const RECIPES = [
   // Lunch
   { id: "chicken-avocado-wrap", name: "Chicken & Avocado Wraps", meals: ["lunch"],
     group: "chicken-wrap", format: "wrap", protein: "chicken", carb: "tortilla",
-    effort: "quick", time: "20 min", calories: 470, tags: ["healthy"], mealPrep: false,
+    effort: "quick", time: "20 min", calories: 470, tags: [], mealPrep: false,
     steps: [
       "Season the chicken and pan-fry for 6-7 minutes per side until cooked through; slice.",
       "Mash the avocado with the lime juice, salt and pepper.",
@@ -4503,7 +4641,7 @@ const RECIPES = [
 
   { id: "lentil-feta-salad", name: "Lentil Salad with Feta & Tomatoes", meals: ["lunch"],
     format: "salad", protein: "lentils", carb: "none",
-    effort: "quick", time: "25 min", calories: 420, tags: ["mediterranean", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "25 min", calories: 420, tags: ["mediterranean", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Simmer the lentils in plenty of water for 10-12 minutes until just tender (red lentils turn soft quickly), then drain and cool.",
       "Halve the cherry tomatoes, dice the cucumber and crumble the feta.",
@@ -4555,7 +4693,7 @@ const RECIPES = [
 
   { id: "minestrone", name: "Minestrone", meals: ["lunch", "dinner"],
     format: "soup", protein: "beans", carb: "pasta",
-    effort: "quick", time: "35 min", calories: 360, tags: ["italian", "vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "35 min", calories: 360, tags: ["italian", "vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Soften the chopped onion and garlic in the olive oil for 5 minutes.",
       "Add the diced vegetables, canned tomatoes, stock cube and 1 litre of water; simmer for 15 minutes.",
@@ -4566,7 +4704,7 @@ const RECIPES = [
 
   { id: "loaded-sweet-potato", name: "Loaded Sweet Potatoes with Black Beans", meals: ["lunch", "dinner"],
     format: "potato-plate", protein: "beans", carb: "root",
-    effort: "moderate", time: "50 min", calories: 520, tags: ["mexican", "vegetarian", "healthy"], mealPrep: false,
+    effort: "moderate", time: "50 min", calories: 520, tags: ["mexican", "vegetarian"], mealPrep: false,
     steps: [
       "Prick the sweet potatoes and bake at 200°C for 40-45 minutes until soft.",
       "Warm the drained black beans with the salsa.",
@@ -4587,7 +4725,7 @@ const RECIPES = [
 
   { id: "pita-feta-veg", name: "Pita with Hummus, Feta & Crunchy Veg", kind: "item", meals: ["lunch"],
     format: "wrap", protein: "cheese", carb: "bread",
-    effort: "quick", time: "10 min", calories: 430, tags: ["mediterranean", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 430, tags: ["mediterranean", "vegetarian"], mealPrep: false,
     steps: [
       "Warm the pitas, spread with hummus and fill with crumbled feta, cucumber and halved cherry tomatoes."
     ],
@@ -4596,31 +4734,31 @@ const RECIPES = [
   // Snacks
   { id: "orange-snack", name: "Orange", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "2 min", calories: 60, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "2 min", calories: 60, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [],
     use: [["oranges",3]] },
 
   { id: "pear-snack", name: "Pear", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "1 min", calories: 95, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "1 min", calories: 95, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [],
     use: [["pears",3]] },
 
   { id: "kiwi-snack", name: "Kiwi", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "2 min", calories: 45, tags: ["vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "2 min", calories: 45, tags: ["vegetarian"], mealPrep: false,
     steps: [],
     use: [["kiwis",3]] },
 
   { id: "mandarins-snack", name: "Mandarins", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "2 min", calories: 65, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "2 min", calories: 65, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [],
     use: [["mandarins",6]] },
 
   { id: "grapes-snack", name: "Grapes", kind: "item", meals: ["snack"],
     group: "fresh-fruit", format: "fruit", protein: "none", carb: "none",
-    effort: "quick", time: "1 min", calories: 75, tags: ["vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "1 min", calories: 75, tags: ["vegetarian"], mealPrep: false,
     steps: [],
     use: [["grapes",300]] },
 
@@ -4650,7 +4788,7 @@ const RECIPES = [
 
   { id: "crispbread-cottage-cheese", name: "Crispbread with Cottage Cheese", kind: "item", meals: ["snack"],
     format: "toast", protein: "dairy", carb: "bread",
-    effort: "quick", time: "2 min", calories: 110, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "2 min", calories: 110, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Spread the cottage cheese on the crispbread and season with black pepper."
     ],
@@ -4666,7 +4804,7 @@ const RECIPES = [
 
   { id: "tomato-mozzarella-bites", name: "Cherry Tomatoes with Mozzarella", kind: "item", meals: ["snack"],
     format: "veg-snack", protein: "cheese", carb: "none",
-    effort: "quick", time: "5 min", calories: 110, tags: ["italian", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 110, tags: ["italian", "vegetarian"], mealPrep: false,
     steps: [
       "Halve the tomatoes, tear the mozzarella into small pieces and toss with torn basil and a pinch of salt."
     ],
@@ -4674,7 +4812,7 @@ const RECIPES = [
 
   { id: "hard-boiled-eggs", name: "Hard-Boiled Eggs", meals: ["snack"],
     format: "egg-dish", protein: "egg", carb: "none",
-    effort: "quick", time: "12 min", calories: 80, tags: ["vegetarian", "healthy", "cheap"], mealPrep: true,
+    effort: "quick", time: "12 min", calories: 80, tags: ["vegetarian", "cheap"], mealPrep: true,
     steps: [
       "Boil the eggs for 9 minutes, cool them in cold water and peel. They keep in the fridge for 3 days."
     ],
@@ -4690,7 +4828,7 @@ const RECIPES = [
 
   { id: "pepper-hummus", name: "Bell Pepper Strips with Hummus", kind: "item", meals: ["snack"],
     group: "veg-dip", format: "veg-dip", protein: "chickpeas", carb: "none",
-    effort: "quick", time: "5 min", calories: 150, tags: ["vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 150, tags: ["vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Cut the peppers into strips and serve with the hummus."
     ],
@@ -4698,7 +4836,7 @@ const RECIPES = [
 
   { id: "salted-edamame", name: "Salted Edamame", meals: ["snack"],
     format: "veg-snack", protein: "beans", carb: "none",
-    effort: "quick", time: "6 min", calories: 120, tags: ["asian", "vegetarian", "healthy"], mealPrep: false,
+    effort: "quick", time: "6 min", calories: 120, tags: ["asian", "vegetarian"], mealPrep: false,
     steps: [
       "Boil the edamame for 4 minutes, drain and sprinkle with a little coarse salt."
     ],
@@ -4822,7 +4960,7 @@ const RECIPES = [
 
   { id: "salade-nicoise", name: "Salade Niçoise", meals: ["lunch"],
     format: "salad", protein: "fish", carb: "potato",
-    effort: "moderate", time: "30 min", calories: 430, tags: ["french", "mediterranean", "healthy"], mealPrep: false,
+    effort: "moderate", time: "30 min", calories: 430, tags: ["french", "mediterranean"], mealPrep: false,
     steps: [
       "Boil the potatoes until tender, about 15 minutes, adding the green beans for the last 4 minutes. Boil the eggs for 9 minutes. Cool everything.",
       "Whisk the olive oil with the mustard, the lemon juice, salt and pepper.",
@@ -4987,7 +5125,7 @@ const RECIPES = [
 
   { id: "scottish-porridge", name: "Scottish Porridge", meals: ["breakfast"],
     group: "oats", format: "oats", protein: "dairy", carb: "grain",
-    effort: "quick", time: "10 min", calories: 280, tags: ["british", "vegetarian", "healthy", "cheap"], mealPrep: false,
+    effort: "quick", time: "10 min", calories: 280, tags: ["british", "vegetarian", "cheap"], mealPrep: false,
     steps: [
       "Bring the oats, milk, 300 ml water and a good pinch of salt to the boil, stirring.",
       "Simmer for 5 minutes, stirring often, until thick and creamy.",
@@ -5019,7 +5157,7 @@ const RECIPES = [
 
   { id: "smoked-salmon-brown-bread", name: "Smoked Salmon on Brown Bread", kind: "item", meals: ["lunch"],
     format: "sandwich", protein: "fish", carb: "bread",
-    effort: "quick", time: "5 min", calories: 330, tags: ["irish", "healthy"], mealPrep: false,
+    effort: "quick", time: "5 min", calories: 330, tags: ["irish"], mealPrep: false,
     steps: [
       "Butter the bread (Irish brown soda bread if you can get it), top with smoked salmon and a few capers, and serve with lemon wedges and black pepper."
     ],

@@ -356,7 +356,7 @@ Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (
 
 ## 6e. Phase 9 — Ingredients and products, a health score, spices
 
-**Status:** in progress (15 November 2026); decisions in 6e.5. Done: 6e.1 (ingredient/product split: plans, costs and exports identical over 288 test scenarios). Next: 6e.2, the health score. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
+**Status:** in progress (15 November 2026); decisions in 6e.5. Done: 6e.1 (ingredient/product split: plans, costs and exports identical over 288 test scenarios), 6e.2 (health score). Next: 6e.3, spices. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
 
 Measured in the current data (364 recipes, 280 ingredients):
 - Every ingredient is also its one product: `ING.chicken` is both "chicken thighs" and "~600 g pack, €5.99". Two pack sizes of the same thing can't exist.
@@ -376,7 +376,9 @@ Costing picks, per ingredient, the cheapest mix of its products that covers what
 
 Migration: every current `ING` entry becomes one ingredient plus one product with the same key, so no recipe changes. The pantry stays by ingredient (amounts, not packs). `check-data.js` checks that every ingredient has at least one product and every product a real ingredient. The export's shopping list lists products and their ingredient; `price-age.js` works per product. This also makes a second store (Jumbo, Lidl) a data addition later, not a redesign.
 
-### 6e.2 The health score: what each number means
+### 6e.2 The health score: what each number means — done 15 November 2026
+
+As built: `ING_HEALTH` in `data.js` (a score, or `[score, "why"]` where it differs from the draft; 103 of 280 do), drafted by `tools/health-draft.js` and checked by `check-data.js`. Two changes from the plan below: the micronutrient-density lift was dropped (per 100 kcal it favours watery vegetables like cucumber over legumes and fish, so it made 5s random); instead Nutri-Score A splits into 5 (score −6 or lower) and 4, and refined starch is capped at 3. Liquid stock, wine and beer score a neutral 3: they're mostly water by weight, and stock's salt already counts through the salt rule. Recipe scores: 1 treat, 23 in moderation, 224 fine, 110 very healthy, 6 superfood; targets hit (kapsalon 2.3, white pasta dishes about 3, dal tadka 4.1). The "Healthier" goal uses health weight 4 (7 dinners: average 3.2 → 3.65 at about the same cost). Day and plan averages are weighted by calories.
 
 A score from 1 to 5 for every **ingredient**, and from it for every **recipe**, meal and day.
 

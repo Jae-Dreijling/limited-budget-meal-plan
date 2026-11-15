@@ -221,9 +221,13 @@ const TAG_META = {
   // ---- diet (authored) ----
   vegetarian: { category: "diet", label: "Vegetarian" },
 
+  // ---- health score (derived from recipeHealth, see deriveFacetTags) ----
+  health5: { category: "health", label: "5 · Superfood" },
+  health4: { category: "health", label: "4 · Very healthy" },
+  health3: { category: "health", label: "3 · Fine" },
+  health2: { category: "health", label: "2 · In moderation" },
+  health1: { category: "health", label: "1 · Treat" },
   // ---- health (authored) ----
-  healthy:              { category: "health", label: "Healthy" },
-  unhealthy:            { category: "health", label: "Indulgent" },
   "high-volume-low-cal": { category: "health", label: "High-Volume, Low-Cal" },
 
   // ---- price (authored) ----
@@ -289,6 +293,7 @@ function deriveFacetTags(recipe) {
   else derived.push("caloriesHearty");
 
   if (recipe.mealPrep) derived.push("mealprep");
+  derived.push(`health${recipeHealth(recipe).rounded}`);
   mealsOf(recipe).forEach(slot => derived.push(`meal-${slot}`));
   derived.push(recipe.effort);
 
@@ -953,9 +958,10 @@ function renderTagFilters() {
     tagChildSearchEl.hidden = true;
     return;
   }
+  // Alphabetical, except Health, which keeps its order (scores 5 to 1 first).
   const childTags = Object.keys(TAG_META)
     .filter(t => TAG_META[t].category === openCategory)
-    .sort((a, b) => TAG_META[a].label.localeCompare(TAG_META[b].label));
+    .sort((a, b) => (openCategory === "health" ? 0 : TAG_META[a].label.localeCompare(TAG_META[b].label)));
   const activeSet = isMealCategory(openCategory) ? mealTypeTags() : activeFilters[openCategory] || new Set();
   // Long lists (Cuisine has ~180) get a search box; short ones don't need it.
   tagChildSearchEl.hidden = childTags.length <= SEARCHABLE_TAG_LIST;
@@ -1145,9 +1151,10 @@ const WEIGHT_LABELS = {
   time: "Short prep time",
   pantry: "Use what I have",
   nutrition: "Vitamins & minerals",
+  health: "Health score",
 };
 // Slider range per weight; nutrition works on a different scale (see planning.js).
-const WEIGHT_MAX = { nutrition: 30 };
+const WEIGHT_MAX = { nutrition: 30, health: 8 };
 
 const goalCard = (key, label, help, active, disabled = false) => `
   <button type="button" class="pl-goal-card" ${key ? `data-goal="${key}"` : ""} aria-pressed="${active}"${disabled ? " disabled" : ""}>
@@ -1284,6 +1291,15 @@ pantryListEl.addEventListener("change", (e) => {
 const ICON_LOCK = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
 const ICON_LATER = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>';
 
+// Health score: a 1-5 badge, colored by score.
+const healthClass = (score) => `h${Math.min(5, Math.max(1, Math.round(score)))}`;
+function healthBadgeHTML(recipe, { long = false } = {}) {
+  const h = recipeHealth(recipe);
+  const title = `Health score ${h.score.toFixed(1)} of 5: ${h.label.toLowerCase()}. Worked out from its ingredients; open the recipe for why.`;
+  return `<span class="pl-health ${healthClass(h.score)}${long ? " long" : ""}" title="${title}">${long ? `Health ${h.rounded} · ${h.label}` : h.rounded}</span>`;
+}
+const entryItems = (entries) => entries.map(e => ({ recipe: recipeById(e.recipeId), portions: e.portions }));
+
 function mealRowHTML(e) {
   const r = recipeById(e.recipeId);
   const slot = SLOT_LABELS[e.slot].toLowerCase();
@@ -1292,6 +1308,7 @@ function mealRowHTML(e) {
       <span class="pl-meal-slot">${SLOT_LABELS[e.slot]}</span>
       <button type="button" class="pl-meal-name" data-action="open" title="Recipe, nutrition and variations">${escapeHtml(r.name)}</button>
       <span class="pl-meal-tail">
+        ${healthBadgeHTML(r)}
         <span class="pl-meal-kcal">${Math.round(r.calories * e.portions)} kcal</span>
         <input type="number" class="pl-input pl-meal-portions" data-field="portions" min="0.25" step="0.25" value="${e.portions}" title="Portions you eat (each meal is cooked for ${settings.servings})" aria-label="Portions of ${escapeHtml(r.name)}" />
         <button type="button" class="pl-icon-btn${e.locked ? " active" : ""}" data-action="lock" aria-pressed="${Boolean(e.locked)}" aria-label="Lock this meal"
@@ -1313,11 +1330,14 @@ function dayHTML(date, entries) {
   const coverage = target && entries.length
     ? ` · <span title="Average coverage of protein, fibre, vitamins and minerals for this day's meals (each capped at 100%)">${Math.round(100 * coverageShare(entryNutrition(entries), target))}% nutrients</span>`
     : "";
+  const dayHealth = averageHealth(entryItems(entries));
+  const health = dayHealth == null ? ""
+    : ` · <span class="pl-health-text ${healthClass(dayHealth)}" title="Average health score of this day's meals (1-5), weighted by their calories">health ${dayHealth.toFixed(1)}</span>`;
   return `
     <div class="pl-day" data-date="${date}">
       <div class="pl-day-head">
         <span class="pl-day-name">${dayLabel(date)}</span>
-        <span class="pl-day-meta">${Math.round(kcal)}${dailyKcalTarget() ? " / " + dailyKcalTarget() : ""} kcal${coverage}</span>
+        <span class="pl-day-meta">${Math.round(kcal)}${dailyKcalTarget() ? " / " + dailyKcalTarget() : ""} kcal${coverage}${health}</span>
       </div>
       <div class="pl-day-slots" title="Which meals Generate fills on this day">${slotChips(slotsForDay(date), "data-day-slot")}</div>
       ${entries.map(mealRowHTML).join("")}
@@ -1389,6 +1409,7 @@ function render() {
     ${nutritionHTML}
     <div class="pl-footer">
       <div><span class="label">Meals planned</span>${entries.length}</div>
+      <div title="Average health score of the planned meals, 1 (treat) to 5 (superfood), weighted by their calories. Pick the Healthier goal to raise it."><span class="label">Health</span><span class="pl-health-text ${healthClass(averageHealth(entryItems(entries)))}">${averageHealth(entryItems(entries)).toFixed(1)} of 5</span></div>
       <div title="Meals whose fresh produce is mostly in season on their date, by the Dutch season calendar. Plans lean toward these a little."><span class="label">In season</span>${entries.filter(e => isSeasonal(recipeById(e.recipeId), monthOf(e.date))).length} of ${entries.length}</div>
       <div><span class="label">Spent</span>${eur(result.spent)}</div>
       <div><span class="label">Budget left</span><span class="${result.remaining < 5 ? "over" : "under"}">${eur(result.remaining)}</span></div>
@@ -1534,6 +1555,27 @@ function recipeNutritionHTML(recipe) {
     <p class="pl-nutri-source">${n.missing.length ? `No nutrition data for: ${n.missing.join(", ")}. ` : ""}${NUTRITION_SOURCE}.</p>`;
 }
 
+// An ingredient's own score, small, before its name in the popup.
+function ingredientHealthHTML(key) {
+  const score = ingredientHealth(key);
+  const why = ingredientHealthWhy(key);
+  return `<span class="pl-health small ${healthClass(score)}" title="${escapeHtml(`${ING[key].name}: health ${score} of 5, ${HEALTH_LABELS[score].toLowerCase()}${why ? ` (${why})` : ""}`)}">${score}</span>`;
+}
+
+// Why a recipe has its health score: what lifts it and what pulls it down.
+function recipeHealthHTML(recipe) {
+  const h = recipeHealth(recipe);
+  const names = (keys) => keys.map(k => ING[k].name).join(" and ");
+  const parts = [
+    h.best.length ? `Lifted by ${names(h.best)}.` : "",
+    h.worst.length ? `Pulled down by ${names(h.worst)}.` : "",
+    h.salty ? `Over ${HEALTH_SALT_LIMIT} g salt per serving, which costs half a point.` : "",
+  ].filter(Boolean);
+  return `
+    <p class="pl-modal-section-title">Health score <span class="pl-health-text ${healthClass(h.score)}">${h.score.toFixed(1)} of 5 · ${h.label}</span></p>
+    <p class="pl-health-why">${parts.join(" ") || "Its ingredients all score about the same."} It's the average of its ingredients' scores (the small numbers by the ingredients), weighted half by weight and half by calories. Scale: 5 superfood, 4 very healthy, 3 fine, 2 in moderation, 1 treat.</p>`;
+}
+
 // Which meals a recipe can be: "Breakfast · Lunch", or "Any meal" for all.
 function mealTypesHTML(recipe) {
   const meals = mealsOf(recipe);
@@ -1548,7 +1590,7 @@ function renderRecipeModal(recipe) {
   const standaloneCost = planCost([recipe]).total;
   const usesPantry = recipe.use.some(([k]) => pantryStock[k] && pantryStock[k].state !== "staple");
   const ingredientsHTML = scaledUse(recipe).map(([k, amt]) =>
-    `<li><b>${ING[k].name}</b> — ${formatAmount(k, amt)}${pantryStock[k] ? ` <span class="pl-have">in pantry</span>` : ""}</li>`
+    `<li>${ingredientHealthHTML(k)}<b>${ING[k].name}</b> — ${formatAmount(k, amt)}${pantryStock[k] ? ` <span class="pl-have">in pantry</span>` : ""}</li>`
   ).join("");
   const tagsHTML = recipe.tags.map(t => `<span class="pl-modal-tag">${t}</span>`).join("");
   const stepsHTML = recipe.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("");
@@ -1589,6 +1631,7 @@ function renderRecipeModal(recipe) {
     <div class="pl-modal-badges">
       <span class="pl-badge ${recipe.effort}">${recipe.effort} · ${recipe.time}</span>
       ${mealTypesHTML(recipe)}
+      ${healthBadgeHTML(recipe, { long: true })}
       ${isSeasonal(recipe, month) ? `<span class="pl-season-badge" title="Most of its fresh produce is in season in ${monthName(month)} (Dutch season calendar)">In season</span>` : ""}
       ${recipe.mealPrep ? `<span class="pl-mealprep-badge">Meal-preppable</span>` : ""}
       ${isEaten ? `<span class="pl-eaten-badge">Back in rotation in ${daysLeft} day${daysLeft === 1 ? "" : "s"}</span>` : ""}
@@ -1606,6 +1649,8 @@ function renderRecipeModal(recipe) {
 
     <p class="pl-modal-section-title">Ingredients <span class="pl-modal-servings">for ${settings.servings} serving${settings.servings === 1 ? "" : "s"}</span></p>
     <ul class="pl-modal-ing-list">${ingredientsHTML}</ul>
+
+    ${recipeHealthHTML(recipe)}
 
     ${recipeNutritionHTML(recipe)}
 
