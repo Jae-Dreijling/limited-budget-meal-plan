@@ -356,14 +356,16 @@ Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (
 
 ## 6e. Phase 9 — Ingredients and products, a health score, spices
 
-**Status:** planned (15 November 2026); decisions in 6e.5. Next: 6e.1. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
+**Status:** in progress (15 November 2026); decisions in 6e.5. Done: 6e.1 (ingredient/product split: plans, costs and exports identical over 288 test scenarios). Next: 6e.2, the health score. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
 
 Measured in the current data (364 recipes, 280 ingredients):
 - Every ingredient is also its one product: `ING.chicken` is both "chicken thighs" and "~600 g pack, €5.99". Two pack sizes of the same thing can't exist.
 - Salt and black pepper aren't ingredients at all ("pantry basics are assumed on hand"). Of 321 cooked recipes, 130 use no spice ingredient and 99 use one; 84 mention salt, pepper or spices in their steps without listing them.
 - Health is a yes/no tag: 127 recipes "healthy", 22 "indulgent", the rest nothing.
 
-### 6e.1 Ingredients and products (data model, no visible change yet)
+### 6e.1 Ingredients and products (data model, no visible change yet) — done 15 November 2026
+
+As built: `ING` kept its name and now holds only `name` and `unit`; `PRODUCTS` is a list of `{ id, ingredient, label, size, price, checked, estimate?, store? }`. The old `// estimate` comments became `estimate` fields and each product's `checked` date came from git blame, so `price-age.js` now reads dates instead of git history. Every ingredient has one product for now; adding a second pack size is a data change only.
 
 Split `ING` into two lists:
 

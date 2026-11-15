@@ -1211,7 +1211,7 @@ function pantryRowHTML(key) {
   let amountHTML = "";
   if (state === "full") {
     amountHTML = `<input type="number" class="pl-input pl-pantry-amount" data-field="amount" min="1" step="1" value="${p.amount || 1}" aria-label="Number of packs" />
-      <span class="pl-pantry-unit">× ${escapeHtml(ing.packLabel)}</span>`;
+      <span class="pl-pantry-unit">× ${escapeHtml(usualProduct(key).label)}</span>`;
   } else if (state === "partial") {
     amountHTML = `<input type="number" class="pl-input pl-pantry-amount" data-field="amount" min="0" step="any" value="${p.amount}" aria-label="Amount left" />
       <span class="pl-pantry-unit">${plural(ing.unit, p.amount)}</span>`;
@@ -1221,7 +1221,7 @@ function pantryRowHTML(key) {
     : "";
   return `
     <div class="pl-pantry-row${p ? " owned" : ""}" data-key="${key}">
-      <div class="pl-pantry-name">${escapeHtml(ing.name)} <span class="pl-pantry-pack">${escapeHtml(ing.packLabel)}</span></div>
+      <div class="pl-pantry-name">${escapeHtml(ing.name)} <span class="pl-pantry-pack">${escapeHtml(usualProduct(key).label)}</span></div>
       <div class="pl-pantry-controls">
         <select class="pl-input" data-field="state" aria-label="Do you have ${escapeHtml(ing.name)}?">
           ${Object.entries(PANTRY_STATES).map(([s, label]) => `<option value="${s}"${s === state ? " selected" : ""}>${label}</option>`).join("")}
@@ -1269,7 +1269,7 @@ pantryListEl.addEventListener("change", (e) => {
     if (state === "none") delete pantryStock[key];
     else if (state === "staple") pantryStock[key] = { state };
     else if (state === "full") pantryStock[key] = { state, amount: 1, useSoon: Boolean(current && current.useSoon) };
-    else pantryStock[key] = { state, amount: Math.round(ING[key].packSize / 2), useSoon: Boolean(current && current.useSoon) };
+    else pantryStock[key] = { state, amount: Math.round(usualProduct(key).size / 2), useSoon: Boolean(current && current.useSoon) };
   } else if (field === "amount") {
     const n = Number(e.target.value);
     if (!(n > 0)) delete pantryStock[key];
@@ -1359,9 +1359,9 @@ function render() {
 
   const ledgerMeta = (row) => {
     const needed = `${formatAmount(row.key, row.amount)} needed`;
-    if (!row.fromPantry) return `${needed} → ${row.packs} × ${row.packLabel}`;
+    if (!row.fromPantry) return `${needed} → ${row.buyLabel}`;
     if (!row.packs) return `${needed} → in your pantry`;
-    return `${needed}, ${formatAmount(row.key, row.fromPantry)} from pantry → ${row.packs} × ${row.packLabel}`;
+    return `${needed}, ${formatAmount(row.key, row.fromPantry)} from pantry → ${row.buyLabel}`;
   };
   const ledgerHTML = result.ledger.map(row => `
     <div class="pl-ledger-row${row.fromPantry && !row.packs ? " covered" : ""}">

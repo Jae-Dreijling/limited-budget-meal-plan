@@ -155,7 +155,7 @@ No package manager, dependency list, or `node_modules` exists in this project. T
 ├── tools/build-nutrition.js    Regenerates nutrition.js from the NEVO CSV in sources/ (§2.4.5)
 ├── tools/check-data.js         Data checks, run in CI (§2.4.3)
 ├── tools/check-buttons.js      Icon-only buttons have a title and aria-label, run in CI (§2.9)
-├── tools/price-age.js          Lists prices not changed in N months, from git history (§2.4.4)
+├── tools/price-age.js          Lists product prices not checked in N months (§2.4.4)
 ├── .github/workflows/check-data.yml   GitHub Action: check-data, similarity, price-age on push / PR
 ├── sources/                    Raw source datasets (NEVO), local only, gitignored
 └── .gitignore
@@ -167,24 +167,36 @@ The split between `data.js` (content) and `app.js` (logic) is deliberate, so rec
 
 Two in-memory JavaScript objects, defined in `data.js`, hold all content. Nothing is fetched at runtime; both are loaded as static script content.
 
-### 2.4.1 `ING` — Ingredient master list
+### 2.4.1 `ING` (ingredients) and `PRODUCTS`
 
-A dictionary keyed by a short ingredient ID. Each entry describes how that ingredient is actually sold, so cost can be computed in whole packs rather than fractional grams.
+Since November 2026 what a recipe **uses** and what you **buy** are separate. `ING` is the ingredient list: what recipes refer to, with everything that belongs to the food itself (nutrition via `ING_NUTRITION`, `SEASON`, `LONG_KEEPING`, and from Phase 9 the health score). `PRODUCTS` is what shops sell, for pricing only; an ingredient can have several (a 400 g and a 700 g pack of chicken breast).
 
 ```js
 ING = {
   <key>: {
     name: string,        // display name, e.g. "chicken thighs"
-    unit: string,        // base unit of measure: "g" | "ml" | "clove" | "onion" | "tbsp" |
-                          // "tsp" | "can" | "cube" | "egg" | "slice" | "pepper" | ... (~40 distinct units)
-    packSize: number,    // how many units come in one retail pack
-    packLabel: string,   // human-readable pack description, e.g. "1 kg net (~6 onions)"
-    price: number,       // price of ONE pack, in euros
+    unit: string,        // unit recipes measure it in: "g" | "ml" | "clove" | "onion" | "tbsp" |
+                         // "tsp" | "can" | "cube" | "egg" | "slice" | "pepper" | ... (~45 distinct units)
   }
 }
+PRODUCTS = [
+  {
+    id: string,          // unique; products migrated from the old single-pack ING keep the
+                         // ingredient key ("chicken"), new ones use key-size ("chicken-700g")
+    ingredient: string,  // the ING key it is a pack of
+    label: string,       // as sold, e.g. "1 kg net (~6 onions)"
+    size: number,        // how many of the ingredient's units are in it
+    price: number,       // euros for one pack
+    checked: "YYYY-MM-DD", // when the price was last checked (tools/price-age.js)
+    estimate?: true | string, // no real listing found; a string says why
+    store?: string,      // default Albert Heijn
+  }
+]
 ```
 
-Currently: **248 ingredients** defined, drawn from Dutch cooking plus dozens of national cuisines added in country-by-country batches (see Appendix B for the current count of distinct cuisine tags).
+The first product listed for an ingredient is its **usual pack**: the pantry counts "unopened packs" in it, and pantry stock and leftovers not tied to a bought pack are valued at its price per unit (`usualProduct`, `unitPriceOf` in `planning.js`).
+
+Currently: **280 ingredients** and **280 products** (one each, from the migration), drawn from Dutch cooking plus dozens of national cuisines added in country-by-country batches (see Appendix B for the current count of distinct cuisine tags).
 
 ### 2.4.2 `RECIPES` — Recipe list
 
@@ -228,16 +240,16 @@ Most recipes were researched against real published recipes for their dish and c
 
 ### 2.4.3 Data model constraints (checked by `tools/check-data.js`)
 
-- Every `use` key in a recipe must exist in `ING`.
+- Every `use` key in a recipe must exist in `ING`. Every ingredient has at least one product, every product a real ingredient, a unique id, a positive size and price, a valid `checked` date and only known fields; an ingredient carries only `name` and `unit` (a price or pack on it is an error).
 - The `amount` in a recipe's `use` entry must be expressed in the *same unit* as that ingredient's `unit` field (e.g. garlic is always counted in cloves, never bulbs).
 - These constraints are **not validated at runtime**. A typo or unit mismatch will silently produce wrong costs rather than an error. This is a known gap (see §2.10). In practice, every batch of new content added so far has been validated ad hoc with a one-off Node script that checks for dangling ingredient references and duplicate recipe IDs before shipping; that script isn't checked into the repo.
 - Every recipe needs `format`, `protein` and `carb`, and every `group` should have at least two recipes. `node tools/similarity.js` checks both, and lists ungrouped recipe pairs with high ingredient overlap so new recipes can be grouped or reconsidered before shipping. It runs in CI next to `tools/check-data.js`, which fails the build on broken data (unknown ingredient keys, duplicate ids, missing variety fields or meal types, invalid effort tiers, ingredients without a NEVO mapping or grams per unit, `nutrition.js` out of date, groups with one recipe) and warns about suspicious amounts (over 40 spoons, over 450 g of one ingredient per serving) and calories far from the old estimate. Warnings show as annotations in GitHub; they don't fail the build.
 
 ### 2.4.4 Price sourcing status
 
-Ingredient prices are checked against real Dutch supermarket listings, primarily Albert Heijn, via web search against `ah.nl` (not a live scrape, since AH.nl and Jumbo.nl are JS-heavy SPAs that don't respond to a simple fetch). A small number of ingredients, mostly specialty items from toko/international stores, have no clean listing available and carry a hand-estimated price instead; these are flagged with an inline `// estimate` comment directly in `data.js` at the point they're defined, rather than tracked in a separate list here.
+Ingredient prices are checked against real Dutch supermarket listings, primarily Albert Heijn, via web search against `ah.nl` (not a live scrape, since AH.nl and Jumbo.nl are JS-heavy SPAs that don't respond to a simple fetch). A small number of ingredients, mostly specialty items from toko/international stores, have no clean listing available and carry a hand-estimated price instead; these carry `estimate` on their product (`true` or a note saying why), and the export marks them (`price_is_estimate`).
 
-Because sourcing was done via cached search snippets rather than a live price feed, and because supermarkets run frequent promotions, any given price should be read as "roughly correct as of when it was checked," not "current." There is no mechanism in the app to re-verify or flag staleness; see the Future Ideas doc for a proposed fix.
+Because sourcing was done via cached search snippets rather than a live price feed, and because supermarkets run frequent promotions, any given price should be read as "roughly correct as of when it was checked," not "current." Each product's `checked` date says when; `tools/price-age.js` lists products not checked for 6 months (a warning in CI), oldest and most used first. After re-checking a price, update its `checked` date even if the price was right. (Until November 2026 the age came from `git blame` on the ingredient's line; the migration copied those dates into `checked`.)
 
 **Calories and nutrition** are calculated from NEVO ingredient data (§2.4.5). The original hand-estimated `calories` are kept as `caloriesEstimate` at runtime and only used for the two recipes where less than 90% of the weight has NEVO data. The footer states that figures are planning aids, not medical or dietary advice.
 
@@ -256,9 +268,9 @@ Source: **NEVO online 2025/9.0** (RIVM), the Dutch food composition database: 2,
 
 Given a set of recipes, this function:
 1. Sums the required amount of every ingredient across all recipes in that set (same unit as defined in `ING`).
-2. For each ingredient, computes `packs = ceil(totalAmount / packSize)`.
-3. Costs that ingredient as `packs × price`.
-4. Returns the total cost and a per-ingredient breakdown.
+2. For each ingredient, buys the cheapest mix of its products that covers it: `buyFor(key, amount)`. With one product that's `ceil(amount / size)` packs; with several it tries every count of each product but the smallest-last one, which covers the rest, and keeps the cheapest (ties: less bought, then fewer packs). Needing 900 g with 400 g (€4.29) and 700 g (€6.99) packs buys one of each, €11.28. Results are cached per ingredient and amount.
+3. Costs that ingredient as the sum of what it buys.
+4. Returns the total cost and a per-ingredient breakdown (`amount`, `fromPantry`, `packs`, `cost`, `bought`, `buy`: the products and counts). The ledger shows the mix ("1 × 400 g tray + 1 × 700 g tray"); what's left in bought packs is valued at what was paid.
 
 This fixes a bug identified early in development: ingredient cost must be based on cumulative demand across the whole plan, rounded up to whole packs, not priced per-recipe in isolation. A recipe needing 300g of pasta and another needing 300g of the same pasta must jointly trigger a second 500g bag, not be treated as two independent "sub-pack" purchases.
 
@@ -521,7 +533,7 @@ Every button that shows only an icon (lock, swap ⇄, not for a month, remove ×
 - **No automated tests.** Correctness currently relies on manual review of the cost/matching logic plus ad hoc validation scripts and manual browser smoke tests after each content/feature change.
 - **Servings scale linearly.** Recipes are written for 3 servings and scaled by `servings / 3` (`scaledUse` in `planning.js`); things that don't scale linearly (spices, a single egg in a batter, cooking times) are not adjusted.
 - **Non-optimal solver.** See §2.5.6. Fine at the current recipe-pool size, especially with filtering narrowing the live pool, but won't scale to guaranteeing best-possible plans if the recipe list grows much larger.
-- **Prices are not live.** See §2.4.4. `tools/price-age.js` lists prices whose line in `data.js` hasn't changed in 6 months (shown as a CI warning), so re-checking against AH can start with the most-used ones; the re-check itself is by hand.
+- **Prices are not live.** See §2.4.4. `tools/price-age.js` lists products whose `checked` date is 6+ months old (shown as a CI warning), so re-checking against AH can start with the most-used ones; the re-check itself is by hand.
 - **Calories are unsourced estimates** across the board. See §2.4.4. This also means the auto-derived Calories facet category (§2.5.3) inherits that same uncertainty, even though the bucketing arithmetic itself is exact.
 - **No verified allergen or vegan data.** Deliberately not offered as a filter. Main Protein's "Plant-Based" bucket only guarantees the absence of the specific meat/fish ingredient keys listed in `PROTEIN_INGREDIENT_MAP` (§2.5.3). It is not a vetted vegetarian or vegan claim and must not be read as one; see the Future Ideas doc for what a real allergen pass would require before shipping.
 - **Facet child counts are static, not live-faceted.** See §2.5.5. A count shown while a drawer is open doesn't shrink to reflect filters already active in other categories.
@@ -592,7 +604,7 @@ There are **no meal times**; a `time` left on old planner entries is dropped on 
 - **Popup:** opened from a meal it knows that meal (`modalEntryId`): Variations' "Swap in" replaces just that meal, and "Pick a different …" is a searchable list of that meal type's recipes. Opened elsewhere, "Swap in" replaces every meal on screen with that recipe.
 - **Beside the week** (below it on phones): the shopping ledger. Below: the nutrition drawer (per person, portions included, against the slot-share target), totals (meals, spent, budget left, left in packs), Save menu and **Export for ItGetsBetter** (optional).
 - **Saved menus** store meals by day number (`{ day, slot, recipeId, portions }`) and load onto the current start date, resizing the range to the menu's length and replacing those days. Dinner-only menus from before meal slots still load.
-- **Export** (`itgetsbetter-meal-plan`, version 1; `buildItGetsBetterExport` in `planning.js`): `time` always `null`, entries sorted by date and meal, simple items as recipes with their (possibly empty) `steps`, `nutrition_per_portion` from NEVO, `source.nutrition_data` with the NEVO reference. Since October 2026 it carries everything the app knows, in fields ItGetsBetter's v1 importer ignores (checked against its `parseMealPlanFile`): `nutrition_per_portion` has all 26 NEVO nutrients plus salt (`kcal`, `protein_g` … `vitamin_c_mg`, µg as `ug`; the v1 fields first, unknown as `null`); each recipe adds `kind`, `meal_types`, `effort`, `time`, `meal_prep`, `dish_type`, `main_protein`, `main_carb`, `variation_group`, `servings_as_written`, `cost_on_its_own_eur`, `nutrition_percent_of_daily_target`, `nutrition_coverage` and `nutrition_missing_ingredients`; each ingredient adds `ingredient_id`, `original_unit`, `grams`, `pack` (label, size, unit, price), `nevo_code` and `season_months` (its `unit` stays g/ml/tbsp/tsp/piece for ItGetsBetter); each plan row adds `recipe_name`, `kcal` (portions included), `locked` and `in_season`; `settings` holds every setting that shaped the plan: budget, servings (and as written), plan goal and its weights, repeat meals and their limit, similar recipes, the seasonal lean, the nutrition profile, recipes on "not for a month" (with the date they come back), and from the page (`generationSettings` in `app.js`) the meals each day, days with other meals, active filters (category and tags, by label), favorites only and fixed meals. Rule: any new option that changes what Generate picks is shown in Settings or the planner and added here; and the file adds `summary` (days, meals, budget, spent, budget left, left in packs, seasonal meals, average nutrient coverage), `nutrition_targets` (basis and per-day values), `nutrition_total_per_person`, `daily_totals` (every nutrient and the cost per day), `shopping_list` and `shopping_summary`, and `pantry`. Money: each shopping row has needed amount, from pantry, amount to buy, packs, pack label/size/price, price per unit and per kg or litre, cost, value used, amount and value left over, whether it keeps, pantry state and which meals use it; `shopping_summary` has items, packs, total, value used, value left over (all and perishable only), pantry value used and budget left; each plan row has `cost_eur`, its share of the shopping cost (each ingredient's cost split over the meals by the amount they use, so meal and day costs add up to what's spent); `summary` adds cost per meal and per day; `pantry` lists what you have with amounts and value. Backups and saved-menu exports use the same function. Saved menus keep the servings and generation settings they were saved with (`servings`, `generation`), and a menu's export uses those (`withServings`), not the current setting; older menus fall back to the current servings and just their meals each day.
+- **Export** (`itgetsbetter-meal-plan`, version 1; `buildItGetsBetterExport` in `planning.js`): `time` always `null`, entries sorted by date and meal, simple items as recipes with their (possibly empty) `steps`, `nutrition_per_portion` from NEVO, `source.nutrition_data` with the NEVO reference. Since October 2026 it carries everything the app knows, in fields ItGetsBetter's v1 importer ignores (checked against its `parseMealPlanFile`): `nutrition_per_portion` has all 26 NEVO nutrients plus salt (`kcal`, `protein_g` … `vitamin_c_mg`, µg as `ug`; the v1 fields first, unknown as `null`); each recipe adds `kind`, `meal_types`, `effort`, `time`, `meal_prep`, `dish_type`, `main_protein`, `main_carb`, `variation_group`, `servings_as_written`, `cost_on_its_own_eur`, `nutrition_percent_of_daily_target`, `nutrition_coverage` and `nutrition_missing_ingredients`; each ingredient adds `ingredient_id`, `original_unit`, `grams`, `pack` (its usual product: label, size, unit, price), `products` (every product it's sold as: id, label, size, unit, price, store, when checked, whether estimated), `nevo_code` and `season_months` (its `unit` stays g/ml/tbsp/tsp/piece for ItGetsBetter); each plan row adds `recipe_name`, `kcal` (portions included), `locked` and `in_season`; `settings` holds every setting that shaped the plan: budget, servings (and as written), plan goal and its weights, repeat meals and their limit, similar recipes, the seasonal lean, the nutrition profile, recipes on "not for a month" (with the date they come back), and from the page (`generationSettings` in `app.js`) the meals each day, days with other meals, active filters (category and tags, by label), favorites only and fixed meals. Rule: any new option that changes what Generate picks is shown in Settings or the planner and added here; and the file adds `summary` (days, meals, budget, spent, budget left, left in packs, seasonal meals, average nutrient coverage), `nutrition_targets` (basis and per-day values), `nutrition_total_per_person`, `daily_totals` (every nutrient and the cost per day), `shopping_list` and `shopping_summary`, and `pantry`. Money: each shopping row has needed amount, from pantry, amount to buy, packs, pack label/size/price (the first product bought), `buy` (the mix as text) and `products_to_buy` (each product with its count), price per unit and per kg or litre, cost, value used, amount and value left over, whether it keeps, pantry state and which meals use it; `shopping_summary` has items, packs, total, value used, value left over (all and perishable only), pantry value used and budget left; each plan row has `cost_eur`, its share of the shopping cost (each ingredient's cost split over the meals by the amount they use, so meal and day costs add up to what's spent); `summary` adds cost per meal and per day; `pantry` lists what you have with amounts and value. Backups and saved-menu exports use the same function. Saved menus keep the servings and generation settings they were saved with (`servings`, `generation`), and a menu's export uses those (`withServings`), not the current setting; older menus fall back to the current servings and just their meals each day.
 
 Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks, €120 budget): about €113 of shopping and €13.60 left in packs per week, with 15 of 2,600 meals left empty because the budget ran out.
 
@@ -616,12 +628,12 @@ Measured over 100 simulated weeks (7 breakfasts, 7 lunches, 7 dinners, 5 snacks,
 
 ## Appendix B — Current Content Inventory
 
-- Ingredients defined: 280 (248 + 32 breakfast/lunch/snack ingredients added October 2026)
+- Ingredients defined: 280 (248 + 32 breakfast/lunch/snack ingredients added October 2026), with 280 products (one per ingredient so far)
 - Recipes and simple items defined: 364 (272 can be dinner, 44 breakfast, 67 lunch, 35 snack)
 - Distinct authored tags in use: 187, across 5 authored categories (Cuisine, Diet, Health, Price, Occasion); Cuisine alone accounts for 179 of them, spanning national dishes from most of the world's countries
 - Derived facet categories (zero authoring cost): Main Protein (6 buckets), Calories (3 buckets), Effort (3 buckets), Practical → Meal-Preppable
 - Effort tiers: quick / moderate / involved (31 recipes currently `involved`)
 - Serving size: recipes written for 3, scalable to 1–50 in Settings
 - Currency/market: EUR, Netherlands supermarket estimates (see §2.4.4 for sourcing status)
-- Service worker cache version: `tally-and-thyme-v22` (network-first, see §2.10)
+- Service worker cache version: `tally-and-thyme-v23` (network-first, see §2.10)
 - Nutrition: NEVO online 2025/9.0, 267 of 280 ingredients mapped, 26 nutrients

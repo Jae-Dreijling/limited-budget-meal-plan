@@ -13,10 +13,15 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const browserStubs = "const localStorage = { getItem: () => null, setItem() {} };\n";
-const { ING, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = new Function(
-  read("data.js") + "\n" + read("nutrition.js") + "\n" + browserStubs + read("planning.js") +
-  "\nreturn { ING, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
-)();
+// Products are checked before planning.js runs, since it indexes them at load.
+const { PRODUCTS: RAW_PRODUCTS, ING: RAW_ING } = new Function(read("data.js") + "\nreturn { PRODUCTS, ING };")();
+const { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams } = (() => {
+  if (!RAW_ING || !Object.keys(RAW_ING).every(k => RAW_PRODUCTS.some(p => p.ingredient === k))) return { ING: RAW_ING, PRODUCTS: RAW_PRODUCTS, broken: true };
+  return new Function(
+    read("data.js") + "\n" + read("nutrition.js") + "\n" + browserStubs + read("planning.js") +
+    "\nreturn { ING, PRODUCTS, RECIPES, LONG_KEEPING, SEASON, ING_NUTRITION, NUTRITION, MEAL_SLOTS, recipeNutrition, ingredientGrams };"
+  )();
+})();
 
 const inCI = Boolean(process.env.GITHUB_ACTIONS);
 
@@ -37,12 +42,41 @@ const warnings = [];
 const error = (msg) => errors.push(msg);
 const warn = (msg) => warnings.push(msg);
 
+// ---------- Products ----------
+const productIds = new Set();
+for (const p of PRODUCTS) {
+  const where = `product ${p.id || "(no id)"}`;
+  if (!p.id) error(`${where}: needs an id`);
+  if (productIds.has(p.id)) error(`${where}: duplicate id`);
+  productIds.add(p.id);
+  if (!ING[p.ingredient]) error(`${where}: no such ingredient "${p.ingredient}"`);
+  if (!p.label) error(`${where}: needs a label`);
+  if (!(p.size > 0)) error(`${where}: size must be a positive number`);
+  if (!(p.price > 0)) error(`${where}: price must be a positive number`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.checked || "") || Number.isNaN(Date.parse(p.checked))) error(`${where}: checked must be a date like "2026-11-15"`);
+  else if (Date.parse(p.checked) > Date.now() + 86400000) error(`${where}: checked date ${p.checked} is in the future`);
+  if (p.estimate !== undefined && p.estimate !== true && !(typeof p.estimate === "string" && p.estimate)) error(`${where}: estimate must be true or a note`);
+  if (p.store !== undefined && !(typeof p.store === "string" && p.store)) error(`${where}: store must be a name`);
+  const known = ["id", "ingredient", "label", "size", "price", "checked", "estimate", "store"];
+  Object.keys(p).filter(k => !known.includes(k)).forEach(k => error(`${where}: unknown field "${k}"`));
+}
+for (const key of Object.keys(ING)) {
+  const own = PRODUCTS.filter(p => p.ingredient === key);
+  if (!own.length) error(`ingredient ${key}: no product to buy it as`);
+  const labels = own.map(p => p.label);
+  if (new Set(labels).size !== labels.length) error(`ingredient ${key}: two products with the same label`);
+}
+if (errors.length) {
+  // planning.js can't load without a product for every ingredient.
+  errors.forEach(m => console.log(inCI ? `::error::${m}` : `ERROR ${m}`));
+  process.exit(1);
+}
+
 // ---------- Ingredients ----------
 const MASS_UNITS = ["g", "ml"];
 for (const [key, ing] of Object.entries(ING)) {
-  if (!ing.name || !ing.unit || !ing.packLabel) error(`ingredient ${key}: needs name, unit and packLabel`);
-  if (!(ing.packSize > 0)) error(`ingredient ${key}: packSize must be a positive number`);
-  if (!(ing.price > 0)) error(`ingredient ${key}: price must be a positive number`);
+  if (!ing.name || !ing.unit) error(`ingredient ${key}: needs name and unit`);
+  Object.keys(ing).filter(k => !["name", "unit"].includes(k)).forEach(k => error(`ingredient ${key}: "${k}" belongs on a product (PRODUCTS), not the ingredient`));
   const mapping = ING_NUTRITION[key];
   if (!mapping) { error(`ingredient ${key}: no ING_NUTRITION entry (use [null] if NEVO has no match)`); continue; }
   const [code, grams] = mapping;

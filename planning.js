@@ -27,8 +27,74 @@ function formatAmount(key, amt) {
   return `${n} ${plural(u, n)}`;
 }
 
+// ---------- Products ----------
+// Recipes use ingredients (ING); shops sell products (PRODUCTS in data.js),
+// one or more per ingredient. The first product listed is the usual pack.
+const PRODUCTS_OF = {};
+PRODUCTS.forEach(p => { (PRODUCTS_OF[p.ingredient] = PRODUCTS_OF[p.ingredient] || []).push(p); });
+const PRODUCT_BY_ID = Object.fromEntries(PRODUCTS.map(p => [p.id, p]));
+const usualProduct = (key) => PRODUCTS_OF[key][0];
+// Price per unit of the ingredient, from its usual pack: what pantry stock
+// and leftovers in no particular pack are worth.
+const unitPriceOf = (key) => usualProduct(key).price / usualProduct(key).size;
+
+// The cheapest mix of an ingredient's products that covers `amount` (in the
+// ingredient's unit): { items: [{ product, count }], packs, cost, size }.
+// Ties go to less bought, then fewer packs. With one product that's simply
+// rounding up to whole packs; with a few it tries every count of each
+// product but the last, which covers the rest. Cached, since the generator
+// prices the same amounts over and over.
+const buyCache = new Map();
+function buyFor(key, amount) {
+  if (!(amount > 1e-9)) return { items: [], packs: 0, cost: 0, size: 0 };
+  const cacheKey = `${key}|${Math.round(amount * 1e6)}`;
+  const cached = buyCache.get(cacheKey);
+  if (cached) return cached;
+  const products = PRODUCTS_OF[key];
+  const packsOf = (rem, size) => Math.max(0, Math.ceil(rem / size - 1e-9));
+  let best;
+  if (products.length === 1) {
+    const count = packsOf(amount, products[0].size);
+    best = { counts: [count], cost: count * products[0].price, size: count * products[0].size, packs: count };
+  } else {
+    const order = products.map((p, i) => i).sort((a, b) => products[b].size - products[a].size);
+    const counts = new Array(products.length).fill(0);
+    const better = (c) => !best || c.cost < best.cost - 1e-9 ||
+      (Math.abs(c.cost - best.cost) <= 1e-9 && (c.size < best.size - 1e-9 || (Math.abs(c.size - best.size) <= 1e-9 && c.packs < best.packs)));
+    const search = (j, rem, cost, size, packs) => {
+      const i = order[j];
+      const p = products[i];
+      if (j === order.length - 1) {
+        counts[i] = packsOf(rem, p.size);
+        const c = { cost: cost + counts[i] * p.price, size: size + counts[i] * p.size, packs: packs + counts[i] };
+        if (better(c)) best = { ...c, counts: [...counts] };
+        return;
+      }
+      for (let n = 0, max = packsOf(rem, p.size); n <= max; n++) {
+        counts[i] = n;
+        search(j + 1, Math.max(0, rem - n * p.size), cost + n * p.price, size + n * p.size, packs + n);
+      }
+      counts[i] = 0;
+    };
+    search(0, amount, 0, 0, 0);
+  }
+  const result = {
+    items: products.map((product, i) => ({ product, count: best.counts[i] })).filter(x => x.count > 0),
+    packs: best.packs,
+    cost: best.cost,
+    size: best.size,
+  };
+  if (buyCache.size > 50000) buyCache.clear();
+  buyCache.set(cacheKey, result);
+  return result;
+}
+// "2 × 500 g" or "1 × 700 g + 1 × 400 g"; "0 × <usual pack>" when nothing is bought.
+const buyLabel = (key, buy) => buy.items.length
+  ? buy.items.map(x => `${x.count} × ${x.product.label}`).join(" + ")
+  : `0 × ${usualProduct(key).label}`;
+
 // Cost of a set of recipes: sums real quantity needed per ingredient,
-// then rounds UP to whole packs before pricing.
+// then buys the cheapest whole packs that cover it (buyFor).
 //
 // `leftover` is the euro value of what's still in the bought packs after
 // the plan, counting only ingredients that spoil once opened. Long-keeping
@@ -40,7 +106,7 @@ const isLongKeeping = (key) => LONG_KEEPING.has(key) || LONG_KEEPING_UNITS.inclu
 // ---------- Pantry ----------
 // What the user already has, by ingredient key:
 //   { state: "staple" }                 always on hand, always free
-//   { state: "full", amount: packs }    unopened packs
+//   { state: "full", amount: packs }    unopened packs of the usual product
 //   { state: "partial", amount: n }     n of the ingredient's unit left
 //   useSoon: true                       should be used up first
 // Owned stock is free in planCost up to the amount owned; only the rest is
@@ -52,7 +118,7 @@ function pantryHas(key) {
   const p = pantryStock[key];
   if (!p) return 0;
   if (p.state === "staple") return Infinity;
-  if (p.state === "full") return (p.amount || 1) * ING[key].packSize;
+  if (p.state === "full") return (p.amount || 1) * usualProduct(key).size;
   return p.amount || 0;
 }
 
@@ -78,15 +144,15 @@ function planCost(recipes) {
   let leftover = 0;
   let pantryUsed = 0;
   Object.entries(totals).forEach(([k, amt]) => {
-    const ing = ING[k];
-    const unitPrice = ing.price / ing.packSize;
+    const unitPrice = unitPriceOf(k);
     const have = pantryHas(k);
     const fromPantry = Math.min(amt, have);
-    const packs = Math.max(0, Math.ceil((amt - fromPantry) / ing.packSize - 1e-9));
-    const cost = packs * ing.price;
-    breakdown[k] = { amount: amt, fromPantry, packs, cost };
+    const buy = buyFor(k, amt - fromPantry);
+    const { packs, cost } = buy;
+    breakdown[k] = { amount: amt, fromPantry, packs, cost, bought: buy.size, buy };
     total += cost;
-    if (!isLongKeeping(k)) leftover += (packs * ing.packSize - (amt - fromPantry)) * unitPrice;
+    // What's left in bought packs is worth what was paid for it.
+    if (!isLongKeeping(k) && buy.size) leftover += (buy.size - (amt - fromPantry)) * (cost / buy.size);
     const p = pantryStock[k];
     if (p && p.state !== "staple") {
       pantryUsed += fromPantry * unitPrice * (p.useSoon ? USE_SOON_FACTOR : 1);
@@ -95,7 +161,7 @@ function planCost(recipes) {
   });
   // Use-soon stock the plan doesn't touch at all is still about to go off.
   Object.entries(pantryStock).forEach(([k, p]) => {
-    if (p.useSoon && p.state !== "staple" && !totals[k] && ING[k]) leftover += pantryHas(k) * ING[k].price / ING[k].packSize;
+    if (p.useSoon && p.state !== "staple" && !totals[k] && ING[k]) leftover += pantryHas(k) * unitPriceOf(k);
   });
   return { total, leftover, pantryUsed, breakdown };
 }
@@ -110,10 +176,13 @@ function buildPlanResult(selected, budgetAmount, requested) {
     .map(([key, v]) => ({
       key,
       name: ING[key].name,
-      packLabel: ING[key].packLabel,
+      packLabel: (v.buy.items[0] ? v.buy.items[0].product : usualProduct(key)).label,
+      buyLabel: buyLabel(key, v.buy),
+      buy: v.buy.items.map(x => ({ productId: x.product.id, count: x.count })),
       amount: v.amount,
       fromPantry: v.fromPantry,
       packs: v.packs,
+      bought: v.bought,
       cost: v.cost,
       meals: selected.filter(r => r.use.some(u => u[0] === key)).length,
     }))
@@ -675,7 +744,7 @@ function takeFromPantry(recipe) {
     const p = pantryStock[k];
     if (!p || p.state === "staple") return;
     const left = pantryHas(k) - amt;
-    const packSize = ING[k].packSize;
+    const packSize = usualProduct(k).size;
     if (left <= 0) delete pantryStock[k];
     // Taking whole packs out of unopened ones leaves the rest unopened.
     else if (p.state === "full" && amt % packSize === 0) pantryStock[k] = { ...p, amount: left / packSize };
@@ -750,7 +819,8 @@ function exportIngredient([key, amount]) {
     return { name: ing.name, amount, unit: ing.unit, note: null };
   }
   let note = ing.unit;
-  if (ing.packSize === 1 && /\d/.test(ing.packLabel) && ing.packLabel.includes(ing.unit)) note = ing.packLabel; // "400 g can"
+  const pack = usualProduct(key);
+  if (pack.size === 1 && /\d/.test(pack.label) && pack.label.includes(ing.unit)) note = pack.label; // "400 g can"
   else if (ing.unit === "piece" || ing.name.includes(ing.unit)) note = null; // "tortilla wraps" + "wrap" says nothing new
   return { name: ing.name, amount, unit: "piece", note };
 }
@@ -791,8 +861,9 @@ function exportNutrition(r) {
 }
 
 // Ingredients: ItGetsBetter's fields (name, amount, unit, note) as before,
-// plus the app's own detail: its key, the unit as written, grams, the pack
-// it's bought in, its NEVO food and the months it's in season.
+// plus the app's own detail: its key, the unit as written, grams, its usual
+// pack and every product it's sold as, its NEVO food and the months it's in
+// season.
 function exportIngredientFull([key, amount]) {
   const ing = ING[key];
   const map = HAS_NUTRITION ? ING_NUTRITION[key] : null;
@@ -801,7 +872,8 @@ function exportIngredientFull([key, amount]) {
     ingredient_id: key,
     original_unit: ing.unit,
     grams: map ? Math.round(ingredientGrams(key, amount)) : null,
-    pack: { label: ing.packLabel, size: ing.packSize, unit: ing.unit, price_eur: ing.price },
+    pack: { label: usualProduct(key).label, size: usualProduct(key).size, unit: ing.unit, price_eur: usualProduct(key).price },
+    products: PRODUCTS_OF[key].map(exportProduct),
     nevo_code: map ? map[0] : null,
     season_months: HAS_SEASONS && SEASON[key] ? [...SEASON[key]] : null,
   };
@@ -853,9 +925,22 @@ const APP_NAME = "Tally and Thyme";
 // the meals that use it, by the amount each uses, so meal costs add up to
 // what's spent; pantry stock is free and lowers every share alike.
 // Prices per kg (g), per litre (ml) or per the ingredient's own unit.
+// A product as the export lists it.
+function exportProduct(p) {
+  return {
+    product_id: p.id,
+    label: p.label,
+    size: p.size,
+    unit: ING[p.ingredient].unit,
+    price_eur: p.price,
+    store: p.store || "Albert Heijn",
+    price_checked: p.checked,
+    price_is_estimate: Boolean(p.estimate),
+  };
+}
 function unitPrices(key) {
   const ing = ING[key];
-  const perUnit = ing.price / ing.packSize;
+  const perUnit = unitPriceOf(key);
   return {
     price_per_unit_eur: Math.round(perUnit * 10000) / 10000,
     price_per_kg_eur: ing.unit === "g" ? roundEuro(perUnit * 1000) : null,
@@ -874,10 +959,10 @@ function exportPantry() {
     ingredient_id: k,
     name: ING[k].name,
     state: EXPORT_PANTRY_STATES[p.state] || p.state,
-    amount: p.state === "staple" ? null : p.state === "full" ? (p.amount || 1) * ING[k].packSize : p.amount || 0,
+    amount: p.state === "staple" ? null : pantryHas(k),
     unit: ING[k].unit,
     use_soon: Boolean(p.useSoon),
-    value_eur: p.state === "staple" ? null : roundEuro(pantryHas(k) * ING[k].price / ING[k].packSize),
+    value_eur: p.state === "staple" ? null : roundEuro(pantryHas(k) * unitPriceOf(k)),
   }));
 }
 function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget = null, generation = null } = {}) {
@@ -890,9 +975,11 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
   const result = buildPlanResult(planned.map(recipeOf), budget ?? Infinity, planned.length);
   const breakdown = planCost(planned.map(recipeOf)).breakdown;
   const shares = mealCostShares(planned.map(recipeOf), breakdown);
-  const bought = (row) => row.packs * ING[row.key].packSize;
+  const bought = (row) => row.bought;
   const used = (row) => row.amount - row.fromPantry;
-  const unitPrice = (key) => ING[key].price / ING[key].packSize;
+  // Value of what's used or left: at what was paid when bought, else the usual pack's price.
+  const paidPrice = (row) => (row.bought ? row.cost / row.bought : unitPriceOf(row.key));
+  const firstProduct = (row) => (row.buy[0] ? PRODUCT_BY_ID[row.buy[0].productId] : usualProduct(row.key));
   const items = planned.map(e => ({ recipe: recipeOf(e), portions: e.portions || 1 }));
   const total = HAS_NUTRITION ? sumNutrition(items) : null;
   const target = HAS_NUTRITION && planned.length
@@ -970,14 +1057,17 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
         from_pantry: row.fromPantry ? Math.round(row.fromPantry * 100) / 100 : 0,
         to_buy_amount: Math.round(used(row) * 100) / 100,
         packs_to_buy: row.packs,
+        // The first product bought (or the usual one); products_to_buy has the full mix.
         pack_label: row.packLabel,
-        pack_size: ING[row.key].packSize,
-        pack_price_eur: ING[row.key].price,
+        pack_size: firstProduct(row).size,
+        pack_price_eur: firstProduct(row).price,
+        buy: row.buyLabel,
+        products_to_buy: row.buy.map(b => ({ ...exportProduct(PRODUCT_BY_ID[b.productId]), count: b.count })),
         ...unitPrices(row.key),
         cost_eur: roundEuro(row.cost),
-        value_used_eur: roundEuro(Math.min(used(row), bought(row)) * unitPrice(row.key)),
+        value_used_eur: roundEuro(Math.min(used(row), bought(row)) * paidPrice(row)),
         left_over_amount: Math.round(Math.max(0, leftAmount) * 100) / 100,
-        left_over_value_eur: roundEuro(Math.max(0, leftAmount) * unitPrice(row.key)),
+        left_over_value_eur: roundEuro(Math.max(0, leftAmount) * paidPrice(row)),
         keeps_long: isLongKeeping(row.key),
         in_pantry: pantryStock[row.key] ? EXPORT_PANTRY_STATES[pantryStock[row.key].state] || pantryStock[row.key].state : null,
         used_in_meals: row.meals,
@@ -988,10 +1078,10 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
       items: result.ledger.filter(row => row.packs > 0).length,
       packs: result.ledger.reduce((n, row) => n + row.packs, 0),
       total_eur: roundEuro(result.spent),
-      value_used_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.min(used(row), bought(row)) * unitPrice(row.key), 0)),
-      value_left_over_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.max(0, bought(row) - used(row)) * unitPrice(row.key), 0)),
+      value_used_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.min(used(row), bought(row)) * paidPrice(row), 0)),
+      value_left_over_eur: roundEuro(result.ledger.reduce((sum, row) => sum + Math.max(0, bought(row) - used(row)) * paidPrice(row), 0)),
       value_left_over_perishable_eur: roundEuro(result.leftover),
-      from_pantry_value_eur: roundEuro(result.ledger.reduce((sum, row) => sum + (Number.isFinite(row.fromPantry) ? row.fromPantry : 0) * unitPrice(row.key), 0)),
+      from_pantry_value_eur: roundEuro(result.ledger.reduce((sum, row) => sum + (Number.isFinite(row.fromPantry) ? row.fromPantry : 0) * unitPriceOf(row.key), 0)),
       budget_eur: budget,
       budget_left_eur: budget == null ? null : roundEuro(budget - result.spent),
       prices: "Ballpark Albert Heijn (NL) prices from when each ingredient was added; packs rounded up to whole packs",

@@ -18,7 +18,7 @@ tools/similarity.js    manual check for near-duplicate recipes (not deployed con
 tools/build-nutrition.js  rebuilds nutrition.js from the NEVO CSV in sources/ (not in git)
 tools/check-data.js    data checks (ingredient references, units, nutrition mapping, odd amounts); run in CI
 tools/check-buttons.js every icon-only button has hover text (title) and an aria-label; run in CI
-tools/price-age.js     lists ingredients whose price hasn't changed in N months (default 6), from git history
+tools/price-age.js     lists products whose price wasn't checked in N months (default 6), from their checked dates
 .github/workflows/     GitHub Action running the data checks on every push and pull request
 manifest.json          makes it installable (name, icons, colors)
 sw.js                  service worker, caches the app so it works offline
