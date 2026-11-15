@@ -104,9 +104,9 @@
         <div class="pl-setting">
           <div class="pl-setting-text">
             <label class="pl-setting-label" for="servingsInput">Servings per meal</label>
-            <span class="pl-setting-help">How many servings you cook each meal; amounts, packs and prices scale with it. Recipes are written for 3.</span>
+            <span class="pl-setting-help">How many servings you cook each meal: type any whole number from 1 to 50. Amounts, packs and prices scale with it. Recipes are written for 3.</span>
           </div>
-          <select id="servingsInput" class="pl-input pl-servings-input"></select>
+          <input type="number" id="servingsInput" class="pl-input pl-servings-input" min="1" max="50" step="1" inputmode="numeric" />
         </div>
         <div class="pl-setting pl-setting-profile">
           <div class="pl-setting-text">

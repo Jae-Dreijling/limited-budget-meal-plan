@@ -843,7 +843,10 @@ function exportRecipe(r) {
 // app knows about the plan rides along in fields ItGetsBetter's v1
 // importer ignores: per-meal kcal and season, a summary (budget, cost,
 // leftovers), daily nutrient totals, the targets used and the shopping list.
-// `budget` is the plan's budget, when there is one.
+// `budget` is the plan's budget, when there is one; `generation` is what
+// the page used to generate the plan (meals each day, filters, fixed
+// meals; see generationSettings in app.js), when known. Rule: every
+// setting that changes a generated plan appears in the export's settings.
 const APP_NAME = "Tally and Thyme";
 
 // Money in the export. Each ingredient's shopping cost is shared out over
@@ -877,7 +880,7 @@ function exportPantry() {
     value_eur: p.state === "staple" ? null : roundEuro(pantryHas(k) * ING[k].price / ING[k].packSize),
   }));
 }
-function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget = null } = {}) {
+function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget = null, generation = null } = {}) {
   const planned = entries
     .filter(e => RECIPES.some(r => r.id === e.recipeId))
     .sort((a, b) => a.date.localeCompare(b.date) || MEAL_SLOTS.indexOf(a.slot) - MEAL_SLOTS.indexOf(b.slot));
@@ -902,12 +905,19 @@ function buildItGetsBetterExport(entries, from, to, kcalTarget = null, { budget 
     source: { app: APP_NAME, exported_at: now.toISOString().replace(/\.\d{3}Z$/, "Z"), nutrition_data: HAS_NUTRITION ? NUTRITION_SOURCE : null },
     range: { from, to },
     settings: {
+      budget_eur: budget,
       daily_kcal_target: kcalTarget,
       servings_per_meal: settings.servings,
+      servings_as_written: RECIPE_SERVINGS,
       plan_goal: settings.goal,
+      plan_goal_weights: { ...goalWeights() },
       repeat_meals: Boolean(settings.repeats),
+      repeat_limit: settings.repeats ? { max_times: MAX_REPEATS, within_days: REPEAT_WINDOW_DAYS } : null,
       similar_recipes: settings.strictGroups ? "strict" : "soft",
+      seasonal_produce: HAS_SEASONS ? "gentle lean toward produce in season (always on)" : null,
       nutrition_profile: settings.profile ? { ...settings.profile } : null,
+      not_for_a_month: Object.entries(loadEatenLog()).map(([id, at]) => ({ recipe_id: id, until: isoDate(new Date(at + EATEN_COOLDOWN_DAYS * 86400000)) })),
+      ...(generation || {}),
     },
     recipes: recipeIds.map(id => exportRecipe(RECIPES.find(r => r.id === id))),
     plan: planned.map(e => {
@@ -1024,7 +1034,7 @@ const SETTINGS_KEY = "tallyAndThymeSettings";
 // profile:      null (EU label values) or { sex: "female" | "male",
 //               age: PROFILE_AGES, activity: ACTIVITY_PAL key, weight: kg
 //               or null } for personal targets (see Personal targets).
-const MAX_SERVINGS = 8;
+const MAX_SERVINGS = 50;
 const DEFAULT_SETTINGS = { strictGroups: false, repeats: false, goal: DEFAULT_GOAL, weights: { ...PLAN_GOALS[DEFAULT_GOAL].weights }, mealSlots: ["dinner"], servings: RECIPE_SERVINGS, profile: null };
 
 function loadSettings() {
@@ -1060,4 +1070,18 @@ function setServings(n) {
   settings = { ...settings, servings: n };
   servingScale = n / RECIPE_SERVINGS;
   persistSettings(settings);
+}
+// Whole servings from 1 to MAX_SERVINGS, or null for anything else.
+function parseServings(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_SERVINGS ? n : null;
+}
+// Runs fn as if each meal were cooked for n servings (a saved menu's own
+// household size), without changing the setting.
+function withServings(n, fn) {
+  if (!parseServings(n) || n === settings.servings) return fn();
+  const saved = { settings, servingScale };
+  settings = { ...settings, servings: n };
+  servingScale = n / RECIPE_SERVINGS;
+  try { return fn(); } finally { ({ settings, servingScale } = saved); }
 }

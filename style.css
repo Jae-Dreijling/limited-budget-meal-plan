@@ -458,7 +458,7 @@ body {
 }
 .pl-link-btn:hover { text-decoration-color: var(--mustard); }
 .pl-kcal-input { width:110px; }
-.pl-servings-input { width:auto; }
+.pl-servings-input { width:90px; }
 .pl-setting-profile { align-items:flex-start; }
 .pl-tab-panel .pl-setting + .pl-setting { border-top:1px solid var(--rule); padding-top:12px; }
 .pl-profile-fields { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; flex: 1 1 320px; }

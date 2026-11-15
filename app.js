@@ -328,6 +328,29 @@ function matchesActiveFilters(recipe) {
   );
 }
 
+// Everything on the page that shapes a generated plan, for the export's
+// settings (see buildItGetsBetterExport). A new option that changes what
+// Generate picks belongs here, and in Settings or the planner where people
+// can see it.
+function generationSettings() {
+  return {
+    meals_each_day: [...state.pattern],
+    days_with_other_meals: Object.entries(state.dayPatterns)
+      .filter(([date]) => date >= state.range.from && date <= state.range.to)
+      .map(([date, slots]) => ({ date, meals: [...slots] })),
+    filters: Object.entries(activeFilters).map(([category, tags]) => ({
+      category: TAG_CATEGORIES.find(c => c.key === category)?.label || category,
+      any_of: [...tags].map(t => TAG_META[t]?.label || t),
+    })),
+    favorites_only: favoritesOnly,
+    fixed_meals: state.fixed.filter(f => recipeById(f.recipeId)).map(f => ({
+      slot: f.slot,
+      recipe_id: f.recipeId,
+      weekdays: f.weekdays.map(i => WEEKDAYS[i] || i),
+    })),
+  };
+}
+
 // Recipes that aren't on an "eaten" cooldown.
 function availableRecipes() {
   const eatenLog = loadEatenLog();
@@ -422,6 +445,8 @@ function saveMenu(name) {
     plan: entries.map(e => ({ date: e.date, slot: e.slot, time: null, portions: e.portions, recipe_id: e.recipeId })),
     slots: [...state.pattern],
     budget: state.budget,
+    servings: settings.servings,
+    generation: generationSettings(),
     spent: planResult().spent,
     savedAt: Date.now(),
   });
@@ -436,9 +461,13 @@ function menuPicks(menu) {
 }
 const menuDays = (menu) => datesInRange(menu.range.from, menu.range.to).length;
 // The menu as an ItGetsBetter file, on the dates it was saved for.
+// Cooked for the servings it was saved with; menus saved before that was
+// kept use the current setting.
 function menuExport(menu) {
   const entries = menu.plan.map(p => ({ date: p.date, slot: p.slot, portions: p.portions || 1, recipeId: p.recipe_id }));
-  return buildItGetsBetterExport(entries, menu.range.from, menu.range.to, state.kcalTarget, { budget: menu.budget ?? null });
+  const generation = menu.generation || { meals_each_day: [...(menu.slots || ["dinner"])] };
+  return withServings(menu.servings, () =>
+    buildItGetsBetterExport(entries, menu.range.from, menu.range.to, state.kcalTarget, { budget: menu.budget ?? null, generation }));
 }
 function deleteMenu(id) {
   persistSavedMenus(loadSavedMenus().filter(m => m.id !== id));
@@ -976,12 +1005,16 @@ tagChildrenEl.addEventListener("click", (e) => {
 });
 
 const servingsInput = document.getElementById("servingsInput");
-servingsInput.innerHTML = Array.from({ length: MAX_SERVINGS }, (_, i) => i + 1)
-  .map(n => `<option value="${n}">${n} serving${n === 1 ? "" : "s"}${n === RECIPE_SERVINGS ? " (as written)" : ""}</option>`).join("");
+servingsInput.max = MAX_SERVINGS;
+// Typed in: any whole number from 1 to MAX_SERVINGS. Anything else goes back
+// to the current value.
 servingsInput.addEventListener("change", () => {
-  setServings(Number(servingsInput.value));
+  const n = parseServings(servingsInput.value);
+  if (n && n !== settings.servings) {
+    setServings(n);
+    render();
+  }
   renderSettings();
-  render();
 });
 // Nutrition targets: average adult (EU label values) or a personal profile.
 const profileEls = {
@@ -1372,7 +1405,7 @@ function render() {
 
   resultsEl.querySelector(".pl-plan-nutrition")?.addEventListener("toggle", (e) => { nutritionOpen = e.target.open; });
   document.getElementById("exportPlanBtn").addEventListener("click", () => {
-    const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget });
+    const data = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget, generation: generationSettings() });
     downloadJSON(data, `itgetsbetter-meal-plan-${isoDate(new Date())}.json`);
     document.getElementById("exportStatus").textContent = `Exported ${data.plan.length} meal${data.plan.length === 1 ? "" : "s"} for ${state.range.from} to ${state.range.to}.`;
   });
@@ -1772,7 +1805,7 @@ const IMPORT_NOTICE_KEY = "tallyAndThymeImportNotice";
 const knownRecipeIds = (ids) => (Array.isArray(ids) ? ids : []).filter(id => typeof id === "string" && recipeById(id));
 
 function buildBackup() {
-  const file = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget });
+  const file = buildItGetsBetterExport(entriesInRange(), state.range.from, state.range.to, state.kcalTarget, { budget: state.budget, generation: generationSettings() });
   file.tally_and_thyme = {
     version: BACKUP_VERSION,
     plan: state,

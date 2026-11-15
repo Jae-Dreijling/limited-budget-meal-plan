@@ -1,7 +1,7 @@
 # Tally and Thyme — Roadmap: Variety, Plan Goals, Pantry, Full-Day Planning, Nutrition
 
-**Status:** Phases 1–7 done (October 2026); Phase 8 in progress
-**Last updated:** 30 October 2026
+**Status:** Phases 1–7 done (October 2026); Phase 8 in progress; Phase 9 proposed (November 2026)
+**Last updated:** 15 November 2026
 
 ## How to use this document
 
@@ -354,9 +354,72 @@ Today: 268 dinners covering most countries, but breakfasts, lunches and snacks (
 
 ---
 
+## 6e. Phase 9 — Ingredients and products, a health score, spices
+
+**Status:** planned (15 November 2026); decisions in 6e.5. Next: 6e.1. Comes before the remaining recipe batches of 6d.5, so new recipes are written with products, health scores and spices from the start.
+
+Measured in the current data (364 recipes, 280 ingredients):
+- Every ingredient is also its one product: `ING.chicken` is both "chicken thighs" and "~600 g pack, €5.99". Two pack sizes of the same thing can't exist.
+- Salt and black pepper aren't ingredients at all ("pantry basics are assumed on hand"). Of 321 cooked recipes, 130 use no spice ingredient and 99 use one; 84 mention salt, pepper or spices in their steps without listing them.
+- Health is a yes/no tag: 127 recipes "healthy", 22 "indulgent", the rest nothing.
+
+### 6e.1 Ingredients and products (data model, no visible change yet)
+
+Split `ING` into two lists:
+
+- **`INGREDIENTS`**: what a recipe uses. Name, the unit recipes measure it in, grams per unit, NEVO mapping, **health score**, season months, keeps long. Example: `chickenbreast`, measured in g.
+- **`PRODUCTS`**: what you buy. Each product belongs to one ingredient and has a label, a size (in that ingredient's unit), a price, optionally a store, whether the price is an estimate, and when it was last checked. Example: chicken breast 400 g €4.29 and chicken breast 700 g €6.99, both products of `chickenbreast`.
+
+Costing picks, per ingredient, the cheapest mix of its products that covers what the plan needs (needing 900 g: 700 + 400 g, or 2 × 700 g, whichever is cheaper; ties go to less left over). With 1–4 products per ingredient this is a small search, cached per amount. The shopping list then lists products ("1 × chicken breast 700 g, 1 × chicken breast 400 g").
+
+Migration: every current `ING` entry becomes one ingredient plus one product with the same key, so no recipe changes. The pantry stays by ingredient (amounts, not packs). `check-data.js` checks that every ingredient has at least one product and every product a real ingredient. The export's shopping list lists products and their ingredient; `price-age.js` works per product. This also makes a second store (Jumbo, Lidl) a data addition later, not a redesign.
+
+### 6e.2 The health score: what each number means
+
+A score from 1 to 5 for every **ingredient**, and from it for every **recipe**, meal and day.
+
+| Score | Label | What it means | Typical ingredients |
+|---|---|---|---|
+| **5** | Superfood | Whole, unprocessed and packed with nutrients for its calories: fibre, vitamins, minerals, protein or healthy fats, with hardly any salt, sugar or saturated fat. | Spinach, kale, broccoli, lentils, beans, chickpeas, oily fish (salmon, mackerel), berries, unsalted nuts and seeds |
+| **4** | Very healthy | Whole or lightly processed, good nutrients, few downsides. Everyday foods you can eat freely. | Most vegetables and fruit, oats, brown rice, wholemeal bread, eggs, chicken breast, white fish, tofu, plain yogurt, canned tomatoes, olive oil |
+| **3** | Fine | Refined or plainer staples: fine in normal portions, not much extra goodness. | White rice, pasta, white bread, potatoes, lean mince, milk, tortillas, most sauces without much sugar |
+| **2** | In moderation | Clearly high in saturated fat, salt or sugar, or processed, but with some nutritional value. | Cheese, butter, cream, coconut milk, sausages, bacon, stock cubes, soy sauce, sweetened yogurt, white sugar |
+| **1** | Treat | Greasy, calorie-heavy and nutrient-poor; usually ultra-processed or deep-fried. | Deep-fry croquettes, crisps, sweets, chocolate and speculoos spread, mayonnaise, frying fat, soft drinks, biscuits |
+
+**How an ingredient gets its score:** a draft computed from its NEVO values per 100 g with the Nutri-Score (2023 version) points: energy, saturated fat, sugars and salt count against; fibre, protein and the fruit/vegetable/legume share count for. Nutri-Score A–E maps to 5–1. Two adjustments: ultra-processed foods lose a point, and high micronutrient density (vitamins and minerals per 100 kcal) can lift a whole food to 5. Then every draft is reviewed by hand; a score that differs from the draft keeps a one-line reason ("olive oil: 4, healthy fats despite the calories"). Ingredients without NEVO data are scored by hand. Spices and herbs get a score, but in a recipe they weigh almost nothing.
+
+**How a recipe gets its score:** the average of its ingredients' scores, each weighted half by its share of the recipe's grams and half by its share of the calories. Grams alone would let a salad's oil disappear; calories alone would let the oil drown out the vegetables. More than 2.5 g salt per serving costs half a point. Rounded to a whole number for the badge; the exact value is kept for sorting and the export. Targets the tuning has to hit: fries with mayonnaise about 1–2, white pasta with tomato sauce about 3, lentil and spinach curry about 4–5.
+
+**Where it shows:** a 1–5 badge on every meal row and in the recipe popup (with the "why": its best and worst ingredients), the average for each day and the whole plan, a "Health score" filter, optionally a plan-goal weight, and in the export: per ingredient, per recipe, per plan row, per day and for the plan (rule in §7).
+
+### 6e.3 Spices: salt, pepper and the rest
+
+1. New ingredients and products: salt, ground black pepper, and the common dried spices still missing (for example ground ginger, chili powder, mustard seed, fennel seed, bay leaves, dried rosemary, caraway), each with a real AH jar, NEVO mapping where it exists, and a health score.
+2. **Spice pass over all 321 cooked recipes**, in batches: add the salt, pepper, spices and herbs the authentic dish uses, in tsp or pinches, starting with the 84 whose steps already mention them and the 130 with none. Steps get the amounts too ("1 tsp cumin"). Simple items (fruit, yogurt) are left alone.
+3. **Cost: a full jar, like any product, unless it's in the pantry.** Spices you have (pantry "always have" or "some left") cost nothing; a spice you don't have means buying the jar. So plans for someone with no spices listed would lean away from spiced dishes, the Pantry gets a **"Spice rack"** shortcut: one click marks the common spices (salt, pepper, and the most-used dried spices) as always have, and each can be unticked. The shopping list shows bought jars as normal rows, kept long, so their leftover never counts as waste.
+
+Each batch passes `check-data.js` and `similarity.js`. `check-data.js` also gets a check that every cooked recipe lists salt or a salty ingredient, unless marked as not needing it.
+
+### 6e.4 Order
+
+1. 6e.1 ingredient/product split (migration only; plans and prices must come out identical).
+2. 6e.2 health scores for all 280 ingredients (draft computed, then reviewed in groups), recipe score, UI, filter, export.
+3. 6e.3 spice ingredients, then the spice pass in batches.
+4. Then back to the regional recipe batches (6d.5, batch 2 onward), written with products, scores and spices.
+
+### 6e.5 Decisions (15 November 2026)
+
+- Health scale: as in 6e.2, NEVO draft (Nutri-Score style) then reviewed by hand.
+- Spices: full jar, like any product; free when in the pantry; a "Spice rack" pantry shortcut.
+- Health score: replaces the hand-set Healthy/Indulgent tags (derived: 4–5 healthy, 1–2 indulgent); a Health score filter; a "Healthier" plan-goal weight; day and plan averages shown.
+- Order: products, then health score, then spices (6e.4).
+
+---
+
 ## 7. Throughout
 
 - Update `Tally-and-Thyme-SAD.md` at the end of each phase.
+- **Every setting that changes a generated plan is visible and exported.** Any new option or change that affects what Generate picks (or how a plan is costed or sized) must be shown in Settings or the planner, and included in the ItGetsBetter export's `settings` (via `buildItGetsBetterExport` in `planning.js`, or `generationSettings` in `app.js` for page state). Saved menus keep these too. Decided 15 November 2026.
 - Remove ideas from `Tally-and-Thyme-Future-Ideas.md` once covered here (Lock a recipe, Partial regenerate, Fuller nutrition data, the first step of multi-week pantry tracking, the validation script).
 - Bump the service-worker cache version in `sw.js` whenever shipped files change, so installed copies update.
 - New files (`nutrition.js`, `settings`-related code) must be added to the service-worker precache list.
